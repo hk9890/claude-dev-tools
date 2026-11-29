@@ -22,7 +22,7 @@ A park is a task with the label `kind:park`: an agent that picks it brings this 
      f=$(find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" -maxdepth 2 -name '${CLAUDE_SESSION_ID}.jsonl'); jq -r --arg s "$(basename "$(dirname "$f")")" 'select(.cwd) | .cwd | select(gsub("[^A-Za-z0-9]"; "-") == $s)' "$f" | head -1
      ```
 
-     Where it prints nothing, ask the user for the directory. Where `<dir>` is under `/tmp/`, stop: it is gone before the park resumes, so offer the user `/tasks:tasks-handover`. Where `<dir>` is under `.claude/worktrees/`, tell the user that the park can resume only while that worktree exists.
+     Where it prints nothing, ask the user for the directory. Where `<dir>` is under `.claude/worktrees/`, tell the user that the park can resume only while that worktree exists.
    - `<project>` is the revier project whose `.project.path` holds `<dir>`, the deepest one where several do. Where this prints nothing, ask the user:
 
      ```bash
