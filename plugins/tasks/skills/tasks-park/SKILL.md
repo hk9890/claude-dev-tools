@@ -29,7 +29,7 @@ A park is a task with the label `kind:park`: an agent that picks it brings this 
      revier list --json | jq -r --arg d '<dir>' '[.[] | select(.project.remote == null) | .project | select(.path as $p | $d + "/" | startswith($p + "/"))] | max_by(.path | length) // empty | "\(.name) \(.path)"'
      ```
 
-5. Write the body. A new agent continues from the summary when the transcript is gone, so name only durable paths: a path under `/tmp/`, the session scratchpad included, is gone by then, and the gate refuses it. Add `--dir <dir>` to the command only where `<dir>` is not the project path.
+5. Write the body. A new agent continues from the summary when the transcript is gone, so point it at durable files: one under `/tmp/`, the session scratchpad included, can be gone by then. Add `--dir <dir>` to the command only where `<dir>` is not the project path.
 
    ```
    ## Context
@@ -56,7 +56,7 @@ A park is a task with the label `kind:park`: an agent that picks it brings this 
    - [ ] revier agent wait <address> --until idle --json prints <id> as its session
    ```
 
-   Fill every placeholder but `<address>`, which only the resuming agent knows. The lines that gate checks, the `Session:` line, the resume command with the same id, and no `/tmp/` path, are a copy of "Filing a park" in `taskmgr guide filing`, from the task-writing package. A change to them in one is a change to both.
+   Fill every placeholder but `<address>`, which only the resuming agent knows. The lines that the gate checks, the `Session:` line and the resume command with the same id, are a copy of "Filing a park" in `taskmgr guide filing`, from the task-writing package. A change to them in one is a change to both.
 6. File it, with a title that names the work, and the body on standard input:
 
    ```bash

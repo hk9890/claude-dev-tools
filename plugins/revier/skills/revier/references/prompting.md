@@ -55,14 +55,14 @@ To bring back a Claude Code conversation in a new agent tab, as a `kind:park` ta
 0. Where `<id>` equals `$CLAUDE_CODE_SESSION_ID`, the conversation is this one and it already runs: report that and stop here.
 1. The transcript: `find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" -maxdepth 2 -name '<id>.jsonl'`. Where it prints nothing, the result is "conversation gone": report it and stop here.
 2. The directory, where `<dir>` is given: `test -d '<dir>'`. Where it fails, the result is "directory gone": report it and stop here.
-3. The conversation is not live. A live conversation resumed a second time runs twice, so each check must exit 0 and print nothing. A non-zero exit means the check did not run: report its error and stop here.
+3. The conversation is not live. A live conversation resumed a second time runs twice, so both checks must run, and the command must exit 0 and print nothing. A non-zero exit means a check did not run: report its error and stop here.
 
    ```bash
-   set -o pipefail; revier list --json | jq -r --arg id <id> '.[] | .project.name as $n | .agents[]? | select(.state.session == $id) | "\($n):\(.target):\(.panel)"'
-   set -o pipefail; claude agents --json | jq -r --arg id <id> '.[] | select(.sessionId == $id) | "\(.name) in \(.cwd)"'
+   set -o pipefail; revier list --json | jq -r --arg id <id> '.[] | .project.name as $n | .agents[]? | select(.state.session == $id) | "\($n):\(.target):\(.panel)"' \
+     && claude agents --json | jq -r --arg id <id> '.[] | select(.sessionId == $id) | "\(.name) in \(.cwd)"'
    ```
 
-   The default `claude agents --json` lists the live sessions, the set this check needs. Where one prints a line, report it as the agent that holds the conversation and stop here.
+   The default `claude agents --json` lists the live sessions, the set this check needs. Where the command prints a line, report it as the agent that holds the conversation and stop here.
 4. `revier list --json <project>` has `.home`. Where it has none, give the user `revier open <project>` and stop here.
 5. Resume it, with `--no-focus` directly after `agent new`, and keep stdout, the `<agent>` address, apart from stderr:
 
