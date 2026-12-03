@@ -59,7 +59,7 @@ const wordOf = (token: Token | undefined) => (token && 'word' in token ? token.w
 const textOf = (token: Token) => ('word' in token ? token.word : 'quoted' in token ? token.quoted : '|')
 const isWords = (list: Token[]) => list.every(token => 'word' in token)
 
-// The werft surface as `werft --json help` prints it from the first werft release after v0.9.1
+// The werft surface as `werft --json help` prints it from werft v0.10.0
 // on: the global flags, and each command with its flags and whether an agent may run it unasked,
 // with any arguments, and harm no lease of another agent. A flag of the user, such as
 // `images --prune` or `lease --view`, keeps its question.

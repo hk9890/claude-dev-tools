@@ -33,7 +33,7 @@ function leasesIn(listed: ProcessRunResult): Lease[] {
 }
 
 // The commands and flags of the installed werft, read on each check so that a new werft counts at
-// once. A werft before the first release after v0.9.1 shows none, and every werft command asks.
+// once. A werft before v0.10.0 shows none, and every werft command asks.
 const surfaceOf = ($: EngineInterface): Promise<Surface | undefined> =>
   $.process.run(['werft', '--json', 'help'], { cwd: '/', timeoutMs: 10_000 }).then(shown => (shown.exitCode === 0 ? surfaceIn(shown.stdout) : undefined))
 
@@ -130,7 +130,7 @@ export const register: Register = on => {
     const surface = isWerft ? await surfaceOf($) : undefined
 
     if (isWerft && !surface) {
-      $.ui.log('werft: `werft --json help` shows no agent commands, so each werft command asks: the mod needs the first werft release after v0.9.1', { to: 'debug' })
+      $.ui.log('werft: `werft --json help` shows no agent commands, so each werft command asks: the mod needs werft v0.10.0 or later', { to: 'debug' })
     }
 
     const found = isAsked ? agentCommand(command ?? '', surface) : undefined

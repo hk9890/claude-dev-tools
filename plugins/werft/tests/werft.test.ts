@@ -546,7 +546,7 @@ for (const command of ASKED) {
   })
 }
 
-const NO_SURFACE_LOG = 'werft: `werft --json help` shows no agent commands, so each werft command asks: the mod needs the first werft release after v0.9.1'
+const NO_SURFACE_LOG = 'werft: `werft --json help` shows no agent commands, so each werft command asks: the mod needs werft v0.10.0 or later'
 
 // A werft that adds a command or a flag needs no release of the plugin.
 const withSurface = (lease: object[], ...added: object[]) =>
