@@ -1,7 +1,7 @@
-import type { Register, ToolCheckResult } from 'claude-code'
+import type { EngineInterface, Register, ToolCheckResult } from 'claude-code'
 
 const OPENS_WINDOW =
-  "This command opens a browser window on the user's screen, and web-dev runs every browser headless. Where a sign-in needs a visible window, give the user the exact `cd <scratch> && playwright-cli -s=<session> open --headed <url>` to run in their own terminal, and tell them to leave the window open until you have saved the state; once they have signed in, `state-save` the state, `close`, and go on headless with `state-load`."
+  "This command opens a browser window on the user's screen, and web-dev runs every browser of its own headless. Where the app needs the user's own sign-in, use the user's Chrome through the chrome-devtools MCP tools, in a tab you open in the background."
 const DEVTOOLS_WINDOW =
   'This chrome-devtools command opens a visible Chrome on the user\'s screen, or attaches to one that runs. Start it as `chrome-devtools start --headless --isolated --performanceCrux=false`.'
 const BROWSER_WINDOW =
@@ -9,17 +9,20 @@ const BROWSER_WINDOW =
 const LIGHTHOUSE_HEADED =
   'This Lighthouse run opens a visible Chrome on the user\'s screen. Run it with `--chrome-flags="--headless=new"` (with `=`) and without `--view`.'
 const TEST_WINDOW =
-  'This Playwright Test command opens a browser window or its report on the user\'s screen. Run tests as `CI=1 npx playwright test`, without `--ui`, `--headed` or `--debug`, and read a report or a trace from its files.'
+  'This Playwright Test command opens a browser window or its report on the user\'s screen. On Linux, run tests as `DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test`, where a headed browser then fails instead of opening; elsewhere as `CI=1 npx playwright test`, which can change retries, timeouts and projects. Run them without `--ui`, `--headed` or `--debug`, and read a report or a trace from its files.'
 const LIGHTHOUSE_ATTACH =
   'This Lighthouse run attaches to a Chrome that already runs, which may be the user\'s own. Drop `--port` and `--hostname`, so Lighthouse starts its own headless Chrome.'
+const ATTACHES =
+  'This playwright-cli command attaches to a browser that already runs, which may be the user\'s own or another session\'s. For the user\'s Chrome, use the chrome-devtools MCP tools; for your own, `playwright-cli -s=<your session> open --browser=chrome`.'
 const CLOSES_OTHERS =
   'This command stops the browsers of every session on this machine, not only the ones of this session. Close your own browser with `playwright-cli -s=<your session> close`.'
 const NO_SESSION =
   'This playwright-cli command names no session, so it acts on the shared default browser, which another session or the user may own. Add `-s=<your session>`.'
 
 // The guard is best effort, not complete: it reads the command line as written. A command that
-// another program runs passes, such as `bash -c '...'`, `sh -c '...'`, `eval`, a heredoc fed to a
-// shell, or a wrapper not in WRAPPER (`nice`, `stdbuf`, `flock`, `watch`). So does a package runner
+// another program runs passes, such as `bash -c '...'`, `sh -c '...'`, `eval`, `env -S '...'`, a
+// heredoc fed to a shell, a wrapper not in WRAPPER (`nice`, `stdbuf`, `flock`, `watch`), or one
+// after an assignment whose value holds a nested command substitution. So does a package runner
 // with an option that takes a value (`pnpm --filter web exec`, `npm --prefix web exec`, `yarn
 // workspace web`), and an `export` in an earlier command is not seen.
 
@@ -43,13 +46,14 @@ const QUOTED = '\u0002'
 const QUOTED_SEPARATORS = /[\s;&|()`]/g
 
 // A command sits in command position: first on a line or after `;`, `&`, `|`, `(` or a backtick,
-// then past any assignment (`A=b cmd`), keyword (`do cmd`) or wrapper that runs its arguments
-// (`timeout 30 cmd`). The match ends at a `;`, `&` or `|`, so it holds the arguments of that one
-// command. It is captured in a lookahead: a command substitution in those arguments is a match of
-// its own, and refusal() reads the arguments without it.
-const ASSIGNMENT = String.raw`\w+=\S*`
+// then past any assignment (`A=b cmd`, `A=$(date +%s) cmd`), keyword (`do cmd`) or wrapper that runs
+// its arguments, with the values of its options (`timeout -s KILL 30 cmd`, `env -u DISPLAY cmd`,
+// `xargs -I {} cmd`). The match ends at a `;`, `&` or `|`, so it holds the
+// arguments of that one command. It is captured in a lookahead: a command substitution in those
+// arguments is a match of its own, and refusal() reads the arguments without it.
+const ASSIGNMENT = String.raw`\w+=(?:\$\([^()]*\)|\`[^\`]*\`|\S)*`
 const KEYWORD = String.raw`if|then|elif|else|while|until|do|time|!|\{`
-const WRAPPER = String.raw`(?:command(?!\s+-[vV])|exec|env|nohup|setsid|timeout|xargs)(?:\s+(?:-\S+|\d\S*))*`
+const WRAPPER = String.raw`(?:command(?!\s+-[vV])|exec|env|nohup|setsid|timeout|xargs)(?:\s+(?:(?:-[uCSsIadE]|--unset|--chdir|--split-string|--signal|--kill-after|--replace|--arg-file|--delimiter|--eof)\s+[^-\s]\S*|-\S+|\d\S*))*`
 const LEAD = String.raw`(?:^|[;&|(\`])\s*(?:(?:${ASSIGNMENT}|${KEYWORD}|${WRAPPER})\s+)*`
 const LEADING = new RegExp(String.raw`^[;&|(\`]?\s*(?:(?:${ASSIGNMENT}|${KEYWORD}|${WRAPPER})\s+)*`)
 
@@ -88,11 +92,28 @@ const ASSIGNS = (name: string) => new RegExp(String.raw`(?:^|[\s;&|(\`])${name}=
 const SETS_CI = ASSIGNS('CI')
 const SETS_PWDEBUG = ASSIGNS('PWDEBUG')
 const SETS_SESSION = ASSIGNS('PLAYWRIGHT_CLI_SESSION')
+// On Linux a headed browser started with both display variables empty fails instead of opening a
+// window. Unset is not empty: Chromium then falls back to wayland-0. So the last assignment of each
+// counts, and an env option that unsets or clears a variable (`-u`, `-i`, `-`) or sets one from a
+// string (`-S`) leaves the run unproven.
+const CHANGES_ENV = /(?:^|\s)(?:-[A-Za-z]*[iuS]|--ignore-environment|--unset|--split-string|-(?=\s|$))/
+const lastValue = (assigned: string, name: string) => {
+  const values = Array.from(assigned.matchAll(new RegExp(String.raw`(?:^|[\s;&|(\`])${name}=(\S*)`, 'g')), ([, value = '']) => value)
 
+  return values[values.length - 1]?.replace(QUOTED, '')
+}
+const hidesWindows = (assigned: string) =>
+  !CHANGES_ENV.test(assigned) &&
+  lastValue(assigned, 'DISPLAY') === '' &&
+  lastValue(assigned, 'WAYLAND_DISPLAY') === '' &&
+  lastValue(assigned, 'PLAYWRIGHT_HTML_OPEN') === 'never'
+
+const HEADED = /^--headed(?:=(?!false$).*)?$/
 // --extension, --cdp and --endpoint drive a browser that already runs, the user's too.
-const HEADED = /^--(?:headed(?:=(?!false$).*)?|extension(?:=.*)?|cdp(?:=.*)?|endpoint(?:=.*)?)$/
+const ATTACH_FLAG = /^--(?:extension|cdp|endpoint)(?:=.*)?$/
 // playwright-cli reads the same settings from the environment.
-const HEADED_ENV = new RegExp(String.raw`(?:^|\s)PLAYWRIGHT_MCP_(?:HEADLESS=${QUOTED}?(?:false|0)(?:\s|$)|CDP_ENDPOINT=|EXTENSION=)`)
+const HEADED_ENV = new RegExp(String.raw`(?:^|\s)PLAYWRIGHT_MCP_HEADLESS=${QUOTED}?(?:false|0)(?:\s|$)`)
+const ATTACH_ENV = /(?:^|\s)PLAYWRIGHT_MCP_(?:CDP_ENDPOINT|EXTENSION)=/
 // The subcommand is the first word that is not a flag or the value of one.
 const VALUE_FLAGS = new Set(['-s', '--session', '--config', '--browser', '--device', '--profile', '--idle-timeout', '--host', '--port'])
 const SUBCOMMANDS = new Set([
@@ -115,7 +136,9 @@ const ALL_SESSIONS_SUBCOMMANDS = new Set(['close-all', 'kill-all'])
 // Subcommands that act on no browser session.
 const SESSION_FREE_SUBCOMMANDS = new Set(['', 'list', 'install', 'install-browser', 'attach'])
 const NAMES_SESSION = /^(?:-s|--session)(?:=|$)/
-const HELP = /^(?:--help|-h|--version)$/
+// A help or version flag prints and exits only as the last word, after at most a session and a
+// subcommand: after `--` or after an option that takes a value it is an argument.
+const ASKS_HELP = /^(?:\s+(?:-s|--session)=\S+)?(?:\s+[a-z][\w-]*)?\s+(?:--help|-h|--version)$/
 
 // --autoConnect, --browserUrl and --wsEndpoint drive a browser that already runs, the user's too.
 // The CLI takes each flag in camel case and in kebab case.
@@ -151,16 +174,25 @@ function runnable(command: string) {
 }
 
 // Lighthouse launches a visible Chrome unless its --chrome-flags value says headless, and --view
-// opens its report in the user's browser; --version and --help launch nothing.
+// opens its report in the user's browser.
 function opensLighthouseWindow(words: string) {
   if (/\s--view(?!=false)(?![\w-])/.test(words)) {
     return true
   }
 
-  return !/\s--(?:version|help)(?![\w-])/.test(words) && !/\s--chrome-flags=\S*--headless(?!=false)(?![\w-])/.test(words)
+  return !/\s--chrome-flags=\S*--headless(?!=false)(?![\w-])/.test(words)
 }
 
-function testRunnerRefusal(assigned: string, words: string) {
+// --list lists the tests and runs none, but not after `--` or as the value of an option.
+function listsOnly(args: string[]) {
+  const list = args.indexOf('--list')
+  const end = args.includes('--') ? args.indexOf('--') : args.length
+  const before = args[list - 1] ?? ''
+
+  return list >= 0 && list < end && (before === 'test' || !/^-[\w-]+$/.test(before))
+}
+
+function testRunnerRefusal(assigned: string, words: string, linux: boolean) {
   const args = words.replace(IS_TEST_RUNNER, '').trim().split(/\s+/).filter(Boolean)
   const subcommand = args.find(arg => !arg.startsWith('-')) ?? ''
   const windowFlag = args.some((arg, i) => TEST_WINDOW_FLAG.test(arg) && !(arg === '--debug' && args[i + 1] === 'cli'))
@@ -169,7 +201,11 @@ function testRunnerRefusal(assigned: string, words: string) {
     return TEST_WINDOW
   }
 
-  return subcommand === 'test' && !SETS_CI.test(assigned) ? TEST_WINDOW : undefined
+  if (subcommand !== 'test' || listsOnly(args) || SETS_CI.test(assigned)) {
+    return undefined
+  }
+
+  return linux && hidesWindows(assigned) ? undefined : TEST_WINDOW
 }
 
 function subcommandOf(args: string[]) {
@@ -192,13 +228,17 @@ function playwrightRefusal(assigned: string, words: string) {
     return CLOSES_OTHERS
   }
 
+  if (args.some(arg => ATTACH_FLAG.test(arg)) || ATTACH_ENV.test(assigned)) {
+    return ATTACHES
+  }
+
   if (WINDOW_SUBCOMMANDS.has(subcommand) || args.some(arg => HEADED.test(arg)) || HEADED_ENV.test(assigned)) {
     return OPENS_WINDOW
   }
 
   const namesSession = args.some(arg => NAMES_SESSION.test(arg)) || SETS_SESSION.test(assigned)
 
-  return namesSession || SESSION_FREE_SUBCOMMANDS.has(subcommand) || args.some(arg => HELP.test(arg)) ? undefined : NO_SESSION
+  return namesSession || SESSION_FREE_SUBCOMMANDS.has(subcommand) ? undefined : NO_SESSION
 }
 
 // A substitution in the arguments is a match of its own: read the arguments with each one as one
@@ -216,7 +256,7 @@ function withoutSubstitutions(words: string) {
 
 // The deny reason for one command, or undefined where it opens no window and touches no other
 // session's browser.
-function refusal(run: string) {
+function refusal(run: string, linux: boolean) {
   const assigned = run.match(LEADING)?.[0] ?? ''
   const words = withoutSubstitutions(run.slice(assigned.length)).trim()
 
@@ -232,6 +272,14 @@ function refusal(run: string) {
     return /\s(?:https?:\/\/|file:)|\.html?(?:\s|$)/.test(words) ? OPENS_WINDOW : undefined
   }
 
+  // An opener passes --help on to the browser it starts; every tool past this point prints its
+  // help or version and exits.
+  const tool = [IS_DEVTOOLS, IS_LIGHTHOUSE, IS_PLAYWRIGHT, IS_TEST_RUNNER].find(pattern => pattern.test(words))
+
+  if (tool && ASKS_HELP.test(words.replace(tool, ''))) {
+    return undefined
+  }
+
   if (IS_DEVTOOLS.test(words)) {
     return VISIBLE_DEVTOOLS.test(words) ? DEVTOOLS_WINDOW : undefined
   }
@@ -245,17 +293,26 @@ function refusal(run: string) {
   }
 
   if (!IS_PLAYWRIGHT.test(words) && IS_TEST_RUNNER.test(words)) {
-    return testRunnerRefusal(assigned, words)
+    return testRunnerRefusal(assigned, words, linux)
   }
 
   return playwrightRefusal(assigned, words)
 }
 
-function refusalOf(command: string) {
+function refusalOf(command: string, linux: boolean) {
   return runnable(command)
     .split(/\r?\n/)
-    .flatMap(line => Array.from(line.matchAll(WATCHED), ([, run = '']) => refusal(run)))
+    .flatMap(line => Array.from(line.matchAll(WATCHED), ([, run = '']) => refusal(run, linux)))
     .find(reason => reason !== undefined)
+}
+
+// A failed read counts as another platform, so the guard stays and denies more, not less.
+async function runsOnLinux($: EngineInterface) {
+  try {
+    return (await $.session.info()).platform === 'linux'
+  } catch {
+    return false
+  }
 }
 
 // The mode's own question, which the mod may answer; one from a rule, a hook or a setting of the
@@ -264,8 +321,8 @@ const isModeAsk = (verdict: ToolCheckResult) => verdict.decision === 'ask' && !v
 
 export const register: Register = on => {
   // No .catch: where the guard fails, the engine skips it, so the command runs, and reports the failure.
-  on('tool.call', { tool: ['Bash', 'Monitor'] }, ($, e, next) => {
-    const reason = refusalOf(e.command ?? '')
+  on('tool.call', { tool: ['Bash', 'Monitor'] }, async ($, e, next) => {
+    const reason = refusalOf(e.command ?? '', await runsOnLinux($))
 
     if (reason) {
       $.ui.toast('web-dev blocked a browser command')

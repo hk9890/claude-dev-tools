@@ -20,11 +20,12 @@ const ESCAPED = /\\[\s\S]/g
 const SUBSTITUTION = /\$\(|`/
 
 // `revier` must sit in command position: first on a line or after `;`, `&`, `|`, `(` or a
-// backtick, then past any assignment (`A=b revier`), keyword (`do revier`) or wrapper that runs its
-// arguments (`timeout 30 revier`). A development build run by path (`./bin/revier`) passes. The
-// match ends at a `;`, `&` or `|`, so it holds the arguments of that one command. It is captured in
-// a lookahead: a command substitution in those arguments is a match of its own.
-const ASSIGNMENT = String.raw`\w+=\S*`
+// backtick, then past any assignment (`A=b revier`, `A=$(date +%s) revier`), keyword (`do
+// revier`) or wrapper that runs its arguments (`timeout 30 revier`). A development build run by
+// path (`./bin/revier`) passes. The match ends at a `;`, `&` or `|`, so it holds the arguments of
+// that one command. It is captured in a lookahead: a command substitution in those arguments is a
+// match of its own.
+const ASSIGNMENT = String.raw`\w+=(?:\$\([^()]*\)|\`[^\`]*\`|\S)*`
 const KEYWORD = String.raw`if|then|elif|else|while|until|do|time|!|\{`
 const WRAPPER = String.raw`(?:command|exec|env|nohup|setsid|timeout|xargs|revier\s+each\s+--)(?:\s+(?:-\S+|\d\S*))*`
 const LEAD = String.raw`(?:^|[;&|(\`])\s*(?:(?:${ASSIGNMENT}|${KEYWORD}|${WRAPPER})\s+)*`

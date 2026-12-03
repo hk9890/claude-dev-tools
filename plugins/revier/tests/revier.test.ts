@@ -28,6 +28,7 @@ const DENIED = [
   'revier agent new -p dt-assist-cli',
   'revier agent focus dt-assist-cli:home:24',
   'revier agent close dt-assist-cli:home:24',
+  'X=$(echo a b) revier open demo',
   'revier shell new -p dt-assist-cli',
   'revier session restore',
   'revier session restore monday',
