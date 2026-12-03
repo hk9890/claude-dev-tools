@@ -71,12 +71,20 @@ NAMED_KEYS=" up down left right home end pageup pagedown insert delete backspace
 MODIFIERS=" ctrl alt shift super meta hyper "
 if [ "$command" = key ]; then
   past_action=0
+  skip_value=0
   for arg in "$@"; do
     if [ "$past_action" = 0 ]; then
       case "$arg" in press | down | up | repeat) past_action=1 ;; esac
       continue
     fi
-    case "$arg" in -*) continue ;; esac
+    if [ "$skip_value" = 1 ]; then
+      skip_value=0
+      continue
+    fi
+    case "$arg" in
+      --session | --failure-artifacts | --failure-artifact-mode | --diagnostic-context) skip_value=1; continue ;;
+      -*) continue ;;
+    esac
     key="${arg##*+}"
     [ -z "$key" ] && key=+
     lower=$(printf '%s' "$key" | tr '[:upper:]' '[:lower:]')
@@ -94,10 +102,13 @@ if [ "$command" = key ]; then
 fi
 
 # A misread subcommand must not start a program outside the sandbox: any `run` or `open` before
-# `--` counts.
+# `--` counts, and so does a bare `--`, tui-test's shorthand for run.
 spawn=""
 for arg in "$@"; do
-  [ "$arg" = -- ] && break
+  if [ "$arg" = -- ]; then
+    [ -z "$spawn" ] && spawn=run
+    break
+  fi
   case "$arg" in run | open) spawn="$arg" ;; esac
 done
 

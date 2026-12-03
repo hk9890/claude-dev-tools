@@ -11,7 +11,7 @@ const LIVE_KITTY =
 const DISPLAY_SERVER =
   "This command starts a display server or a compositor, or injects input, on the user's machine, where it can open a window on their screen or type into their windows. Send keys with `key press` through the tui-drive skill's wrapper; a real kitty runs only inside the /tui-dev:tui-kitty container."
 const CONTAINER_UNSAFE =
-  "This tui-dev container would reach the user's display, session bus, docker daemon, devices or files. Start it as the tui-kitty skill says. This guard requires `--network none`, and refuses `--privileged`, a host PID, IPC, UTS or user namespace, the variables DISPLAY, WAYLAND_DISPLAY, DBUS_SESSION_BUS_ADDRESS, XAUTHORITY, SSH_AUTH_SOCK and KITTY_LISTEN_ON, `--env-file`, `--env-host`, `--volumes-from`, `--device`, a relative mount source, and a mount of /, /tmp, /run, /var, /home, /root, the home directory itself, a display or bus socket, or the docker socket."
+  "This tui-dev container would reach the user's display, session bus, docker daemon, devices or files. Start it as the tui-kitty skill says. This guard requires `--network none`, and refuses `--privileged`, `--cap-add`, an unconfined or unlabelled `--security-opt`, a PID, IPC, UTS or user namespace of the host or another container, the variables DISPLAY, WAYLAND_DISPLAY, DBUS_SESSION_BUS_ADDRESS, XAUTHORITY, SSH_AUTH_SOCK and KITTY_LISTEN_ON, `--env-file`, `--env-host`, `--volumes-from`, `--device`, a relative mount source, and a mount of /, /tmp, /run, /var, /home, /root, the home directory itself, a display or bus socket, or the docker socket."
 const FOREIGN_CONTAINER =
   'This container belongs to another Claude session. Act only on `tui-dev-<this session id>`.'
 const ALL_CONTAINERS =
@@ -296,9 +296,11 @@ function runRefusal(rest: string[], id: string) {
   const mounts = [...(values.get('-v') ?? []), ...(values.get('--volume') ?? []), ...flags.filter(arg => /^-v[^-]/.test(arg)).map(arg => arg.slice(2))]
     .map(spec => spec.split(':')[0] ?? '')
     .concat((values.get('--mount') ?? []).flatMap(spec => /(?:^|,)(?:source|src)=([^,]*)/.exec(spec)?.[1] ?? []))
-  const refusedFlag = flags.some(arg => /^--(?:privileged|env-host|env-file|volumes-from|device)(?:=|$)/.test(arg))
+  const refusedFlag = flags.some(arg => /^--(?:privileged|env-host|env-file|volumes-from|device|cap-add)(?:=|$)/.test(arg))
+  const unconfined = (values.get('--security-opt') ?? []).some(opt => /unconfined|label[=:]disable/.test(opt))
+  const sharedNamespace = namespaces.some(value => value === 'host' || value.startsWith('container:'))
 
-  if (network.length !== 1 || network[0] !== 'none' || namespaces.includes('host') || refusedFlag) {
+  if (network.length !== 1 || network[0] !== 'none' || sharedNamespace || unconfined || refusedFlag) {
     return CONTAINER_UNSAFE
   }
 

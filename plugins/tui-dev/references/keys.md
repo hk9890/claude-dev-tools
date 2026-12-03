@@ -20,4 +20,4 @@ Send one chord per call where its effect matters. Between two Escapes, wait for 
 ## Keys no terminal of this plugin can test
 
 - A key the window manager or a global hotkey takes never reaches the app's terminal. Report it as not testable here.
-- kitty's own `map` lines act on a key before the app sees it, so a key the user's kitty maps reaches the app in neither route: the app's behaviour for it is tested, the user's kitty is not.
+- In the user's own kitty, its `map` lines act on a key before the app sees it. Neither route shows that: the headless terminal is not kitty, and the kitty of `tui-kitty` starts with its maps cleared. A key the user's kitty maps is tested for the app only.
