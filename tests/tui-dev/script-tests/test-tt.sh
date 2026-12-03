@@ -80,6 +80,9 @@ if /usr/bin/bwrap --ro-bind / / true 2>/dev/null; then
   assert_contains "cuts the network by default" "ARG: --unshare-net" "$out"
   assert_contains "empties /run" "ARG: /run" "$out"
   assert_not_contains "keeps the network with --network" "--unshare-net" "$(run --network --session claude-s1 run -- ./app)"
+  assert_contains "sandboxes a run after an option it does not know" "ARG: /usr/bin/bwrap" "$(run --session claude-s1 --other value run -- ./app)"
+  assert_contains "hides every session's tui-test home" "ARG: $WORK/cache/tui-dev" "$out"
+  assert_contains "drops TUI_TEST_HOME for the program" "ARG: --unsetenv" "$out"
   assert_contains "refuses open under the sandbox" "open starts a shell" "$(run --session claude-s1 open)"
   assert_contains "refuses a run with no program" "run needs -- <program>" "$(run --session claude-s1 run ./app)"
 else

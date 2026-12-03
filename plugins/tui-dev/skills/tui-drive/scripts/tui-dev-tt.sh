@@ -93,17 +93,30 @@ if [ "$command" = key ]; then
   done
 fi
 
-if [ "$sandbox" = 1 ] && { [ "$command" = run ] || [ "$command" = open ]; }; then
+# A misread subcommand must not start a program outside the sandbox: any `run` or `open` before
+# `--` counts.
+spawn=""
+for arg in "$@"; do
+  [ "$arg" = -- ] && break
+  case "$arg" in run | open) spawn="$arg" ;; esac
+done
+
+if [ "$sandbox" = 1 ] && [ -n "$spawn" ]; then
   /usr/bin/bwrap --ro-bind / / true 2>/dev/null || stop "bubblewrap at /usr/bin/bwrap does not run here (missing, or user namespaces denied). Ask the user to install the distro package bubblewrap, or let the run docs name --no-sandbox with a reason."
-  [ "$command" = run ] || refuse "open starts a shell, which has no -- <program> to sandbox; use run -- <program>"
-  bw=(/usr/bin/bwrap --ro-bind / / --proc /proc --tmpfs /run --tmpfs /tmp)
+  [ "$spawn" = run ] || refuse "open starts a shell, which has no -- <program> to sandbox; use run -- <program>"
+  # The tui-test homes of every session hold their daemons' sockets: the app sees none of them,
+  # only its own home, runtime, config, cache and state directories.
+  bw=(/usr/bin/bwrap --ro-bind / / --proc /proc --tmpfs /run --tmpfs /tmp --tmpfs "${XDG_CACHE_HOME:-$HOME/.cache}/tui-dev")
   for dir in .ssh .gnupg .password-store .tui-test; do
     [ -d "$HOME/$dir" ] && bw+=(--tmpfs "$HOME/$dir")
   done
   for dir in "${writable[@]}"; do bw+=(--bind "$dir" "$dir"); done
-  bw+=(--bind "$state" "$state" --setenv HOME "$state/home" --unshare-ipc --unshare-pid --die-with-parent)
+  for dir in home run config cache data tmux; do bw+=(--bind "$state/$dir" "$state/$dir"); done
+  bw+=(--setenv HOME "$state/home" --unsetenv TUI_TEST_HOME --unshare-ipc --unshare-pid --die-with-parent)
   if [ "$network" = 1 ]; then
-    [ -d /run/systemd/resolve ] && bw+=(--ro-bind /run/systemd/resolve /run/systemd/resolve)
+    # /run is empty in the sandbox: resolv.conf often points into it.
+    resolv=$(readlink -f /etc/resolv.conf)
+    case "$resolv" in /run/*) bw+=(--ro-bind "$resolv" "$resolv") ;; esac
   else
     bw+=(--unshare-net)
   fi

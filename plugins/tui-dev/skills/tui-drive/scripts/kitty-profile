@@ -48,7 +48,8 @@ def read_settings(path, settings, seen):
                 pattern = os.path.expandvars(os.path.expanduser(value))
                 if not os.path.isabs(pattern):
                     pattern = os.path.join(here, pattern)
-                for included in sorted(glob.glob(pattern)):
+                # kitty's own example is `globinclude kitty.d/**/*.conf`, where ** also matches no directory.
+                for included in sorted(glob.glob(pattern, recursive=True)):
                     read_settings(included, settings, seen)
             else:
                 settings[key] = value

@@ -48,6 +48,13 @@ if python3 -c 'import tomllib' 2>/dev/null; then
   if python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$WORK/out.toml"; then ok "the profile parses as TOML"; else fail "the profile parses as TOML"; fi
 fi
 
+# kitty's documented `globinclude kitty.d/**/*.conf` also reads kitty.d/*.conf.
+mkdir -p "$WORK/kitty/kitty.d"
+printf 'color2 #A6E3A1\n' > "$WORK/kitty/kitty.d/theme.conf"
+printf 'globinclude kitty.d/**/*.conf\n' >> "$WORK/kitty/kitty.conf"
+KITTY_CONFIG_DIRECTORY="$WORK/kitty" python3 "$SCRIPT" "$WORK/glob.toml" >/dev/null 2>&1
+assert_contains "reads a top-level file of a ** globinclude" 'green = "#A6E3A1"' "$(cat "$WORK/glob.toml")"
+
 # kitty takes `cursor none` and colour names; tui-test takes hex only.
 printf 'cursor none\ncolor1 red\nfont_size 12.\n' >> "$WORK/kitty/kitty.conf"
 out=$(KITTY_CONFIG_DIRECTORY="$WORK/kitty" python3 "$SCRIPT" "$WORK/odd.toml" 2>&1)
