@@ -680,7 +680,7 @@ async function main() {
   truthy('orchestration: a timed-out baseline aborts as too slow, not as red (gate ordering)',
     slow.ret && /too slow/.test(slow.ret.abort_reason || ''), `got ${slow.ret && slow.ret.abort_reason}`);
 
-  // ── triage contract: bin/triage-plan.py links proposals to findings by id ────────
+  // ── triage contract: libexec/triage-plan.py links proposals to findings by id ────────
   {
     const s = helpers.REPORT_SCHEMA.properties;
     const finding = s.findings.items;

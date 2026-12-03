@@ -1,4 +1,4 @@
-"""Unit tests for plugins/project-auto-work/bin/triage-plan.py and triage-file.py.
+"""Unit tests for plugins/project-auto-work/libexec/triage-plan.py and triage-file.py.
 
 Run by test-triage-scripts.sh. triage-file.py is driven against a stub taskmgr on PATH
 that logs its argv, so no store is touched.
@@ -12,7 +12,7 @@ import sys
 import tempfile
 import unittest
 
-BIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../plugins/project-auto-work/bin')
+BIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../plugins/project-auto-work/libexec')
 
 
 def load(name):

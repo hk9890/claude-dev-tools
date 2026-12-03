@@ -9,7 +9,7 @@ and attributes defined here — without reading `style.css` or `app.js`.
 1. Claude renders the content as semantic HTML inside `#content`, based on
    `feedback-template.html` (also in this references directory).
 2. Each commentable unit of content carries a unique `data-block-id`.
-3. The file is served by `bin/server.js`, which injects a CSRF token and serves
+3. The file is served by `libexec/server.js`, which injects a CSRF token and serves
    the skill's assets from `assets/feedback/` and `assets/shared/`.
 4. `assets/feedback/app.js` watches for text selections inside `#content`. When
    the user selects text, a floating 💬 button appears at the selection; clicking

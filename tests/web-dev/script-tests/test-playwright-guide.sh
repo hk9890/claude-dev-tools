@@ -5,7 +5,7 @@ set -uo pipefail
 
 REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 [[ -n "$REPO_ROOT" ]] || { printf 'FAIL: cannot resolve repo root from %s\n' "${BASH_SOURCE[0]}" >&2; exit 1; }
-SCRIPT="$REPO_ROOT/plugins/web-dev/bin/web-dev-playwright-guide"
+SCRIPT="$REPO_ROOT/plugins/web-dev/libexec/web-dev-playwright-guide"
 
 PASS=0
 FAIL=0

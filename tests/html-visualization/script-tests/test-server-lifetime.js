@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * test-server-lifetime.js — server-side lifetime tests for bin/server.js.
+ * test-server-lifetime.js — server-side lifetime tests for libexec/server.js.
  *
  * Invoked by test-server-lifetime.sh; do NOT run directly (use that wrapper).
  *
@@ -32,7 +32,7 @@ const http = require('http');
 const { spawn } = require('child_process');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
-const SERVER    = path.join(REPO_ROOT, 'plugins', 'html-visualization', 'bin', 'server.js');
+const SERVER    = path.join(REPO_ROOT, 'plugins', 'html-visualization', 'libexec', 'server.js');
 
 let PASS = 0;
 let FAIL = 0;

@@ -65,9 +65,10 @@ Every skill is loaded with a `Base directory for this skill: <absolute path>` li
 - A file one skill owns sits under that skill; one shared by two or more skills sits at the plugin root ([OVERVIEW.md](OVERVIEW.md)), reached with `<base directory for this skill>/../../<dir>/<file>`. Shared content takes this layout, not a skill of its own ([decision 0003](decisions/0003-files-that-skills-of-one-plugin-share-live-at-the-plugin-root.md)).
 - Say in the skill that the plugin-root layout applies, or the `../..` reads as a mistake.
 - A workflow two skills launch sits in the plugin-root `references/`, as `project-auto-work`'s `triage.js` does. A plugin-root `workflows/` holds only a workflow launched by name ([decision 0003](decisions/0003-files-that-skills-of-one-plugin-share-live-at-the-plugin-root.md)).
-- `html-visualization` is the worked example: its three mode skills climb `../..` to `references/` and `bin/server.js`.
+- An executable the plugin runs sits in the plugin-root `libexec/` and runs by its path, never from `bin/` on PATH ([decision 0003](decisions/0003-files-that-skills-of-one-plugin-share-live-at-the-plugin-root.md)).
+- `html-visualization` is the worked example: its three mode skills climb `../..` to `references/` and `libexec/server.js`.
 - Never `find` the plugin: it can select a stale cached version. Print the path you build ([State across `Bash` calls](#state-across-bash-calls)).
-- `$CLAUDE_PLUGIN_ROOT` is substituted in hook commands and `settings.json` only — it is not in a `Bash` call's environment.
+- `${CLAUDE_PLUGIN_ROOT}` is substituted in hook commands, `settings.json`, and a skill's `` !`…` `` lines and `allowed-tools` — it is not in a `Bash` call's environment. `web-dev`'s `web-drive` runs `"${CLAUDE_PLUGIN_ROOT}/libexec/web-dev-playwright-guide"` that way.
 - Stop and tell the user when a needed file is missing; never improvise a path.
 
 ### Reaching another plugin's files
@@ -100,7 +101,7 @@ A mod is a plugin whose `hooks/hooks.json` names a hooks module under `modules`;
 
 - **Worked examples** — `keep-awake-linux` (a child process, timers, and a pane a timer refreshes), `worktree-flow` (a `tool.call` guard), `tasks` (a command, a pane, and a `$.state` contract).
 - **Layout** — `hooks/hooks.json` holds `{ "modules": ["./register.ts"] }`, `.tsx` when the module draws. Tests go in `plugins/<plugin>/tests/*.test.ts`, where `claude plugin test` reads them ([TESTING.md](TESTING.md)). A module that keeps `$.state` values declares them in `types/index.d.ts`, named in `plugin.json` as `"types"`.
-- **One code path** — a behaviour moves to the module whole: delete the settings hook and its `bin/` script in the same change.
+- **One code path** — a behaviour moves to the module whole: delete the settings hook and its script in the same change.
 - **Validate early** — run `claude plugin validate --strict plugins/<plugin>` after every edit ([TESTING.md](TESTING.md#mod-tests--claude-plugin-test)). It refuses an event name that is not a string literal, a `$` call not written in full (`$.ui.status(...)`, never `const ui = $.ui`), and `$` passed anywhere but a top-level function of the same file.
 - **Where nothing draws** — panes and the status line show in the terminal and the desktop app only. Do not settle it at `session.start`: the desktop app joins after it, with a `session.attach` event, and can leave. Read `$.session.surfaces()` when the feature runs: `tasks` does at each `/tasks-board` and answers as text where neither is attached.
 - **Command names** — a name registered with `$.command.register` is global, and `/tasks` is Claude Code's own.

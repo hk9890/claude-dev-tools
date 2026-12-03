@@ -69,10 +69,10 @@ plugin root and create a unique per-invocation temp directory under
 # Substitute the absolute path the harness printed as "Base directory for this
 # skill:" when it loaded the mode skill (html-visualize-ask, -feedback, or -page).
 # That base directory is <plugin root>/skills/html-visualize-<mode>, so ../.. is
-# the plugin root, where bin/ and references/ sit — this is the plugin-root
+# the plugin root, where libexec/ and references/ sit — this is the plugin-root
 # layout, not the usual per-skill one.
 PLUGIN_ROOT=$(cd "<base directory for this skill>/../.." 2>/dev/null && pwd)
-if [ -f "$PLUGIN_ROOT/bin/server.js" ] \
+if [ -f "$PLUGIN_ROOT/libexec/server.js" ] \
   && HTML_DIR=$(mktemp -d "<session-tmp>/<mode>-XXXXXX") \
   && echo "$PLUGIN_ROOT" > "$HTML_DIR/.plugin-root"; then
   echo "plugin root: $PLUGIN_ROOT"
@@ -149,7 +149,7 @@ exits and re-invokes Claude with the feedback file.
 **Start the server as a background process (`run_in_background: true`)**:
 
 ```bash
-node "$(cat "$HTML_DIR/.plugin-root")/bin/server.js" "$HTML_DIR/feedback.html" --mode ask
+node "$(cat "$HTML_DIR/.plugin-root")/libexec/server.js" "$HTML_DIR/feedback.html" --mode ask
 ```
 
 On startup the server prints two lines:
@@ -188,7 +188,7 @@ optionally send a message back, but Claude does not block on it.
 **Start the server as a background process (`run_in_background: true`)**:
 
 ```bash
-node "$(cat "$HTML_DIR/.plugin-root")/bin/server.js" "$HTML_DIR/visualization.html" --mode visualize
+node "$(cat "$HTML_DIR/.plugin-root")/libexec/server.js" "$HTML_DIR/visualization.html" --mode visualize
 ```
 
 On startup the server prints one line (visualize prints no Feedback file line):
@@ -226,7 +226,7 @@ tab keeps working.
 **Start the server as a background process (`run_in_background: true`)**:
 
 ```bash
-node "$(cat "$HTML_DIR/.plugin-root")/bin/server.js" "$HTML_DIR/review.html" --mode feedback
+node "$(cat "$HTML_DIR/.plugin-root")/libexec/server.js" "$HTML_DIR/review.html" --mode feedback
 ```
 
 On startup the server prints two lines:
@@ -264,7 +264,7 @@ After each `action: "apply"` round, once `review.html` is rewritten, re-serve on
 the **same port** (`run_in_background: true`):
 
 ```bash
-node "$(cat "$HTML_DIR/.plugin-root")/bin/server.js" "$HTML_DIR/review.html" --mode feedback --port "$(cat "$HTML_DIR/.port")"
+node "$(cat "$HTML_DIR/.plugin-root")/libexec/server.js" "$HTML_DIR/review.html" --mode feedback --port "$(cat "$HTML_DIR/.port")"
 ```
 
 If the port is momentarily unavailable, wait ~1 s and retry once.
@@ -323,7 +323,7 @@ TLS-terminating forwarder (Codespaces, VS Code forwarded ports, ngrok). Re-serve
 with that name allow-listed:
 
 ```bash
-node "$(cat "$HTML_DIR/.plugin-root")/bin/server.js" "$HTML_DIR/review.html" --mode feedback --port "$(cat "$HTML_DIR/.port")" --host devbox.corp.example
+node "$(cat "$HTML_DIR/.plugin-root")/libexec/server.js" "$HTML_DIR/review.html" --mode feedback --port "$(cat "$HTML_DIR/.port")" --host devbox.corp.example
 ```
 
 `--host` is repeatable and **adds to** the defaults rather than replacing them. A

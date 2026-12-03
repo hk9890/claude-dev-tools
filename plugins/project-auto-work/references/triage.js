@@ -9,7 +9,7 @@ export const meta = {
 }
 
 // args: { repoRoot, scratchDir, planDir, tool, serial, fixes: [n], filed: [n], bodies: [n], match: [n], design: [n], earlier: {id: design} } — printed by
-// bin/triage-plan.py. Each n names <planDir>/item-<n>.json.
+// libexec/triage-plan.py. Each n names <planDir>/item-<n>.json.
 
 // ---------------------------------------------------------------------------
 // Pure helpers — unit-tested via tests/project-auto-work/script-tests/test-triage.js.
