@@ -81,6 +81,7 @@ const ALLOWED = [
   'tui-test --help',
   'tui-dev-tt --session claude-s1 run --cols 120 --rows 40 -- ./bin/app',
   'tui-dev-tt --writable /tmp/x --session claude-s1 run -- ./bin/app',
+  'tui-dev-tt --writable=/tmp/x --session claude-s1 run -- ./bin/app',
   'tui-dev-tt --session=claude-s1 text',
   'tui-dev-tt --session claude-s1-review key press Alt+Space',
   'cd /tmp/s && tui-dev-tt --session claude-s1 screenshot /tmp/s/x.png',

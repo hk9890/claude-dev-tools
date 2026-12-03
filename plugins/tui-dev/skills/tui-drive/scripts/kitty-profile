@@ -10,6 +10,7 @@ come from fc-match. Prints the out path and the font files, or a line that says 
 import glob
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -20,6 +21,8 @@ COLOR_NAMES = [
     "bright_blue", "bright_magenta", "bright_cyan", "bright_white",
 ]
 FONT_STYLES = ["regular", "bold", "italic", "bold italic"]
+HEX_COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+FONT_SIZE = re.compile(r"^\d+(?:\.\d+)?$")
 
 
 def config_dir():
@@ -89,21 +92,23 @@ def main():
     if not settings:
         sys.exit("kitty-profile: no kitty config at %s; screenshots keep tui-test's default palette" % conf)
 
+    # tui-test takes hex colours only; kitty also takes names and `none`.
+    pairs = [(key, key) for key in ("foreground", "background", "cursor")]
+    pairs += [("color%d" % i, name) for i, name in enumerate(COLOR_NAMES)]
     lines = ["# Made by tui-dev kitty-profile", "[profiles.kitty.colors]"]
-    for key in ("foreground", "background", "cursor"):
-        if key in settings:
-            lines.append("%s = %s" % (key, toml_string(settings[key])))
-    for i, name in enumerate(COLOR_NAMES):
-        if "color%d" % i in settings:
-            lines.append("%s = %s" % (name, toml_string(settings["color%d" % i])))
+    skipped = []
+    for kitty_key, toml_key in pairs:
+        value = settings.get(kitty_key)
+        if value is None:
+            continue
+        if HEX_COLOR.match(value):
+            lines.append("%s = %s" % (toml_key, toml_string(value)))
+        else:
+            skipped.append("%s %s" % (kitty_key, value))
 
     lines += ["", "[recording.style]"]
-    size = settings.get("font_size", "")
-    try:
-        float(size)
-        lines.append("font_size = %s" % size)
-    except ValueError:
-        pass
+    if FONT_SIZE.match(settings.get("font_size", "")):
+        lines.append("font_size = %s" % settings["font_size"])
 
     family = family_of(settings.get("font_family", ""))
     files = []
@@ -121,6 +126,8 @@ def main():
         f.write("\n".join(lines))
     print("Profile: %s (use: run --config %s --profile kitty)" % (out, out))
     print("Font files: %s" % (", ".join(files) if files else "none found, tui-test's bundled font draws"))
+    if skipped:
+        print("Kept tui-test's default for these settings, which are not hex colours: %s" % ", ".join(skipped))
 
 
 if __name__ == "__main__":

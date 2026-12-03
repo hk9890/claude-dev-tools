@@ -48,6 +48,13 @@ if python3 -c 'import tomllib' 2>/dev/null; then
   if python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$WORK/out.toml"; then ok "the profile parses as TOML"; else fail "the profile parses as TOML"; fi
 fi
 
+# kitty takes `cursor none` and colour names; tui-test takes hex only.
+printf 'cursor none\ncolor1 red\nfont_size 12.\n' >> "$WORK/kitty/kitty.conf"
+out=$(KITTY_CONFIG_DIRECTORY="$WORK/kitty" python3 "$SCRIPT" "$WORK/odd.toml" 2>&1)
+assert_contains "names the settings it skips" "cursor none, color1 red" "$out"
+if grep -qE 'cursor = "none"|red = "red"|font_size = 12\.$' "$WORK/odd.toml"; then fail "writes only hex colours and a TOML number"; else ok "writes only hex colours and a TOML number"; fi
+sed -i '/^cursor none$/d; /^color1 red$/d; /^font_size 12\.$/d' "$WORK/kitty/kitty.conf"
+
 # kitty 0.36 and later write the font as `family="..." features="..."`.
 printf 'font_family family="JetBrains Mono" features="+zero"\n' >> "$WORK/kitty/kitty.conf"
 KITTY_CONFIG_DIRECTORY="$WORK/kitty" python3 "$SCRIPT" "$WORK/new.toml" >/dev/null 2>&1
