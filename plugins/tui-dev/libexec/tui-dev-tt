@@ -20,12 +20,18 @@ command -v tui-test >/dev/null 2>&1 || stop "tui-test is not on PATH. Ask the us
 [ "$(uname -s)" = Linux ] || stop "tui-dev runs on Linux only."
 [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || stop "CLAUDE_CODE_SESSION_ID is not set, so this session has no tui-test home of its own."
 
+add_writable() {
+  [ -d "$1" ] || refuse "--writable names no directory: '$1'"
+  writable+=("$(cd "$1" && pwd -P)")
+}
+
 writable=()
 network=0
 sandbox=1
 while [ $# -gt 0 ]; do
   case "$1" in
-    --writable) [ $# -ge 2 ] || refuse "--writable needs a directory"; writable+=("$(cd "$2" && pwd -P)"); shift 2 ;;
+    --writable) [ $# -ge 2 ] || refuse "--writable needs a directory"; add_writable "$2"; shift 2 ;;
+    --writable=*) add_writable "${1#--writable=}"; shift ;;
     --network) network=1; shift ;;
     --no-sandbox) sandbox=0; shift ;;
     *) break ;;
@@ -34,7 +40,7 @@ done
 
 state="${XDG_CACHE_HOME:-$HOME/.cache}/tui-dev/$CLAUDE_CODE_SESSION_ID"
 (umask 077 && mkdir -p "$state/tt" "$state/run" "$state/home/.local/share" "$state/config" "$state/cache" "$state/data" "$state/tmux")
-# The app's home is a scratch directory; it still sees the user's fonts, read-only under the sandbox.
+# Under the sandbox the app's home is this scratch directory, where it still sees the user's fonts.
 [ -d "$HOME/.local/share/fonts" ] && [ ! -e "$state/home/.local/share/fonts" ] && ln -s "$HOME/.local/share/fonts" "$state/home/.local/share/fonts"
 
 # The subcommand is the first word that is not an option or the value of one.
@@ -48,7 +54,9 @@ for ((i = 0; i < ${#args[@]}; i++)); do
   esac
 done
 
+# The words after `--` are the program's own.
 for arg in "$@"; do
+  [ "$arg" = -- ] && break
   case "$arg" in
     --all) refuse "--all reaches the sessions of other agents; close your own with --session <name> close" ;;
     --add) refuse "skill --add writes into the project; read the guide with tui-test skill" ;;

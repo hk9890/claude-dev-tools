@@ -9,7 +9,7 @@ const LIVE_KITTY =
 const DISPLAY_SERVER =
   "This command starts a display server or a compositor, or injects input, on the user's machine, where it can open a window on their screen or type into their windows. Send keys with `key press` through the tui-drive skill's wrapper; a real kitty runs only inside the /tui-dev:tui-kitty container."
 const CONTAINER_UNSAFE =
-  "This tui-dev container would reach the user's display, session bus, docker daemon or files. Start it as the tui-kitty skill says: `--network none`, `--cap-drop ALL`, `--security-opt no-new-privileges`, no `--privileged`, no host PID or IPC, no DISPLAY, WAYLAND_DISPLAY or DBUS_SESSION_BUS_ADDRESS, and mounts of the kitty install, the kitty config copy, the font dirs, the app and the output dir only."
+  "This tui-dev container would reach the user's display, session bus, docker daemon or files. Start it as the tui-kitty skill says: `--network none`, `--cap-drop ALL`, `--security-opt no-new-privileges`, no `--privileged`, no host PID or IPC, no DISPLAY, WAYLAND_DISPLAY or DBUS_SESSION_BUS_ADDRESS, and no mount of /tmp, /run, the home directory itself, a display or bus socket, or the docker socket."
 const FOREIGN_CONTAINER =
   'This container belongs to another Claude session. Act only on `tui-dev-<this session id>`.'
 

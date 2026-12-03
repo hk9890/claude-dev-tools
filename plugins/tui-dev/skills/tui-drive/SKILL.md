@@ -29,10 +29,10 @@ These rules win over the guide, and over a project doc or skill that drives a te
 Read `<base directory for this skill>/../../references/start-tui.md` and follow it. The start command line is:
 
 ```bash
-<tt> [--writable <dir>]... [--network] --session <session> run [--config <scratch>/tui-test.toml --profile kitty] --cols <cols> --rows <rows> --cwd <dir> [--env <name>=<value>]... -- <start command>
+<tt> --writable <scratch> [--writable <dir>]... [--network] --session <session> run [--config <scratch>/tui-test.toml --profile kitty] --cols <cols> --rows <rows> --cwd <dir> [--env <name>=<value>]... -- <start command>
 ```
 
-`<cols>` and `<rows>` are the contract's size, else 120 and 40.
+`<cols>` and `<rows>` are the contract's size, else 120 and 40. The sandbox hides `/tmp`, where `<scratch>` usually is: `--writable <scratch>` keeps the app built there, its fakes and its scratch copies in sight.
 
 ## Record each feature
 

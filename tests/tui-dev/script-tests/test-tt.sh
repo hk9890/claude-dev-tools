@@ -62,6 +62,9 @@ assert_contains "refuses an unknown modifier" "unknown modifier 'Cmd'" "$(run --
 assert_contains "passes a plus key" "ARG: +" "$(run --session claude-s1 key press +)"
 
 assert_contains "refuses --all" "--all reaches the sessions of other agents" "$(run close --all)"
+assert_contains "passes --all to the program after --" "ARG: --all" "$(run --no-sandbox --session claude-s1 run -- ./app --all)"
+assert_contains "refuses a writable dir that does not exist" "--writable names no directory" "$(run --writable "$WORK/none" --session claude-s1 text)"
+assert_contains "takes --writable=DIR" "ARG: text" "$(run --writable="$WORK/data" --session claude-s1 text)"
 assert_contains "refuses skill --add" "writes into the project" "$(run skill --add)"
 assert_contains "refuses monitor" "monitor prints the app's raw output" "$(run --session claude-s1 monitor)"
 

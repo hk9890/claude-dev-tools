@@ -8,7 +8,9 @@ with the files it includes (include, globinclude); a later setting wins, as in k
 come from fc-match. Prints the out path and the font files, or a line that says what is missing.
 """
 import glob
+import json
 import os
+import shlex
 import subprocess
 import sys
 
@@ -49,6 +51,23 @@ def read_settings(path, settings, seen):
                 settings[key] = value
 
 
+def toml_string(value):
+    """A TOML basic string: JSON's escaping is valid TOML for these values."""
+    return json.dumps(value, ensure_ascii=False)
+
+
+def family_of(value):
+    """The family of a font_family setting: kitty 0.36+ writes `family="X" features="..."`."""
+    try:
+        words = shlex.split(value)
+    except ValueError:
+        return value
+    for word in words:
+        if word.startswith("family="):
+            return word[len("family="):]
+    return value
+
+
 def font_file(family, style):
     try:
         out = subprocess.run(
@@ -70,28 +89,32 @@ def main():
     if not settings:
         sys.exit("kitty-profile: no kitty config at %s; screenshots keep tui-test's default palette" % conf)
 
-    lines = ["# Made by tui-dev kitty-profile from %s" % conf, "[profiles.kitty.colors]"]
+    lines = ["# Made by tui-dev kitty-profile", "[profiles.kitty.colors]"]
     for key in ("foreground", "background", "cursor"):
         if key in settings:
-            lines.append('%s = "%s"' % (key, settings[key]))
+            lines.append("%s = %s" % (key, toml_string(settings[key])))
     for i, name in enumerate(COLOR_NAMES):
         if "color%d" % i in settings:
-            lines.append('%s = "%s"' % (name, settings["color%d" % i]))
+            lines.append("%s = %s" % (name, toml_string(settings["color%d" % i])))
 
     lines += ["", "[recording.style]"]
-    if "font_size" in settings:
-        lines.append("font_size = %s" % settings["font_size"])
+    size = settings.get("font_size", "")
+    try:
+        float(size)
+        lines.append("font_size = %s" % size)
+    except ValueError:
+        pass
 
-    family = settings.get("font_family", "")
+    family = family_of(settings.get("font_family", ""))
     files = []
     if family and family != "monospace":
         for style in FONT_STYLES:
             found = font_file(family, style)
             if found and found not in files:
                 files.append(found)
-        lines += ["", "[recording.style.font]", 'family = "%s"' % family]
+        lines += ["", "[recording.style.font]", "family = %s" % toml_string(family)]
         if files:
-            lines.append("files = [%s]" % ", ".join('"%s"' % f for f in files))
+            lines.append("files = [%s]" % ", ".join(toml_string(f) for f in files))
 
     lines += ["", "[recording.style.window]", "title_bar = false", ""]
     with open(out, "w", encoding="utf-8") as f:

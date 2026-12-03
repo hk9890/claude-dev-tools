@@ -44,6 +44,18 @@ assert_contains "maps color15" 'bright_white = "#A6ADC8"' "$toml"
 assert_contains "takes the font size" "font_size = 13" "$toml"
 assert_contains "drops the title bar" "title_bar = false" "$toml"
 
+if python3 -c 'import tomllib' 2>/dev/null; then
+  if python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$WORK/out.toml"; then ok "the profile parses as TOML"; else fail "the profile parses as TOML"; fi
+fi
+
+# kitty 0.36 and later write the font as `family="..." features="..."`.
+printf 'font_family family="JetBrains Mono" features="+zero"\n' >> "$WORK/kitty/kitty.conf"
+KITTY_CONFIG_DIRECTORY="$WORK/kitty" python3 "$SCRIPT" "$WORK/new.toml" >/dev/null 2>&1
+assert_contains "reads the family of the new font form" 'family = "JetBrains Mono"' "$(cat "$WORK/new.toml")"
+if python3 -c 'import tomllib' 2>/dev/null; then
+  if python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$WORK/new.toml"; then ok "the new font form parses as TOML"; else fail "the new font form parses as TOML"; fi
+fi
+
 assert_contains "a missing config says so" "no kitty config" \
   "$(KITTY_CONFIG_DIRECTORY="$WORK/none" python3 "$SCRIPT" "$WORK/x.toml" 2>&1)"
 
