@@ -15,7 +15,7 @@ A park is a task with the label `kind:park`: an agent that picks it brings this 
 1. Where `revier:revier` is not in the available skills, stop: a park needs revier to resume. Offer the user `/tasks:tasks-handover`, which hands the work to a new agent. Otherwise call the Skill tool with `revier:revier`, even where it loaded earlier in this session. Where its Installed line says STOP or shows a revier older than 0.28.0, which its resume step needs, stop and offer `/tasks:tasks-handover` too.
 2. Run `taskmgr hook list`. The gate is its hook `pkg:task-writing:park-body`, which refuses a park body that cannot bring its session back. Where it lists no such hook, tell the user that this store does not check a park body, and write the body of step 5 all the same.
 3. The `<id>` is `${CLAUDE_SESSION_ID}`.
-4. Find the start directory and the project. Both commands need `jq`: where `command -v jq` prints nothing, say so and ask the user for `<dir>` and `<project>`.
+4. Find the start directory and the project. Both commands need `jq`: where `command -v jq` prints nothing, say so and ask the user for `<dir>`, `<project>` and `<project-path>`.
    - `<dir>` is the directory that `claude --resume` finds the transcript from: the first `cwd` that maps to the name of the folder that holds the transcript. A session that entered a worktree moved its transcript to the worktree's folder, so its first `cwd` is the wrong one, and so is `$PWD`, which moves with each `cd`:
 
      ```bash
