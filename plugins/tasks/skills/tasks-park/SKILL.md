@@ -44,8 +44,9 @@ A park is a task with the label `kind:park`: an agent that picks it brings this 
    Next: <what comes next>
 
    ## Recommended action
-   Resume the session in a revier tab, through the "Resume a session" step of the revier skill,
-   which first checks that the session does not run elsewhere:
+   Resume the session in a revier tab: call the Skill tool with `revier:revier`, even where it
+   loaded earlier in your session, and follow its "Resume a session" section, which first checks
+   that the session does not run elsewhere:
 
        revier agent new --no-focus -p <project> --resume <id> [--dir <dir>]
 
@@ -56,7 +57,7 @@ A park is a task with the label `kind:park`: an agent that picks it brings this 
    - [ ] revier agent wait <address> --until idle --json prints <id> as its session
    ```
 
-   Fill every placeholder but `<address>`, which only the resuming agent knows. The lines that the gate checks, the `Session:` line and the resume command with the same id, are a copy of "Filing a park" in `taskmgr guide filing`, from the task-writing package. A change to them in one is a change to both.
+   Fill every placeholder but `<address>`, which only the resuming agent knows. The `Session:` line, the call of `revier:revier`, and the resume command with the same id are a copy of "Filing a park" in `taskmgr guide filing`, from the task-writing package. A change to them in one is a change to both.
 6. File it, with a title that names the work, and the body on standard input:
 
    ```bash
