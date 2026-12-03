@@ -50,7 +50,7 @@ An agent at `attention` shows a dialog, often a permission question, so the answ
 
 ## Resume a session
 
-To bring back a Claude Code conversation in a new agent tab, as a `kind:park` task asks, take its session `<id>`, its `<project>`, and its start `<dir>` where it names one. The step needs revier 0.28.0 or later, for `agent wait --json`: on an older one, tell the user to update revier and stop here. `find`, `test`, `jq` and `claude agents` are outside the tools this skill runs without a prompt, so steps 1 to 3 ask the user for permission. Step 3 needs `jq` and the `claude` CLI: where `command -v` prints nothing for one, report that the live check cannot run, name the tool, and stop here.
+To bring back a Claude Code conversation in a new agent tab, take its session `<id>`, its `<project>`, and its start `<dir>` where it names one. The step needs revier 0.28.0 or later, for `agent wait --json`: on an older one, tell the user to update revier and stop here. `find`, `test`, `jq` and `claude agents` are outside the tools this skill runs without a prompt, so steps 1 to 3 ask the user for permission. Step 3 needs `jq` and the `claude` CLI: where `command -v` prints nothing for one, report that the live check cannot run, name the tool, and stop here.
 
 0. Where `<id>` equals `$CLAUDE_CODE_SESSION_ID`, the conversation is this one and it already runs: report that and stop here.
 1. The transcript: `find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" -maxdepth 2 -name '<id>.jsonl'`. Where it prints nothing, the result is "conversation gone": report it and stop here.
