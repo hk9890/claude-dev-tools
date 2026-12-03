@@ -11,7 +11,7 @@ const LIVE_KITTY =
 const DISPLAY_SERVER =
   "This command starts a display server or a compositor, or injects input, on the user's machine, where it can open a window on their screen or type into their windows. Send keys with `key press` through the tui-drive skill's wrapper; a real kitty runs only inside the /tui-dev:tui-kitty container."
 const CONTAINER_UNSAFE =
-  "This tui-dev container would reach the user's display, session bus, docker daemon, devices or files. Start it as the tui-kitty skill says. This guard requires `--network none`, and refuses `--privileged`, `--cap-add`, an unconfined or unlabelled `--security-opt`, a PID, IPC, UTS or user namespace of the host or another container, the variables DISPLAY, WAYLAND_DISPLAY, DBUS_SESSION_BUS_ADDRESS, XAUTHORITY, SSH_AUTH_SOCK and KITTY_LISTEN_ON, `--env-file`, `--env-host`, `--volumes-from`, `--device`, a relative mount source, and a mount of /, /tmp, /run, /var, /home, /root, the home directory itself, a display or bus socket, or the docker socket."
+  "This tui-dev container would reach the user's display, session bus, docker daemon, devices or files. Start it as the tui-kitty skill says. This guard requires `--network none`, and refuses `--privileged`, `--cap-add`, `--device-cgroup-rule`, an unconfined or unlabelled `--security-opt`, a PID, IPC, UTS, user or cgroup namespace of the host, another container or a path, the variables DISPLAY, WAYLAND_DISPLAY, DBUS_SESSION_BUS_ADDRESS, XAUTHORITY, SSH_AUTH_SOCK and KITTY_LISTEN_ON, `--env-file`, `--env-host`, `--volumes-from`, `--device`, a relative mount source, and a mount of /, /tmp, /run, /var, /home, /root, the home directory itself, its .ssh, .gnupg or .password-store, a display or bus socket, or the docker socket."
 const FOREIGN_CONTAINER =
   'This container belongs to another Claude session. Act only on `tui-dev-<this session id>`.'
 const ALL_CONTAINERS =
@@ -264,7 +264,7 @@ function canonicalSource(source: string) {
 }
 
 const FORBIDDEN_EXACT = new Set(['/', '/tmp', '/run', '/var', '/var/run', '/home', '/root', '/~'])
-const FORBIDDEN_UNDER = /^(?:\/tmp\/\.X11-unix|\/run\/user|\/var\/run\/docker\.sock|\/run\/docker\.sock|\/run\/podman|\/run\/dbus|\/var\/run\/dbus)(?:\/|$)|wayland-|\/bus$|docker\.sock/
+const FORBIDDEN_UNDER = /^(?:\/~|\/home\/[^/]+|\/root)\/(?:\.ssh|\.gnupg|\.password-store)(?:\/|$)|^(?:\/tmp\/\.X11-unix|\/run\/user|\/var\/run\/docker\.sock|\/run\/docker\.sock|\/run\/podman|\/run\/dbus|\/var\/run\/dbus)(?:\/|$)|wayland-|\/bus$|docker\.sock/
 
 function forbiddenSource(source: string) {
   const canonical = canonicalSource(source)
@@ -276,7 +276,9 @@ function forbiddenSource(source: string) {
   return !canonical.startsWith('volume:') && (FORBIDDEN_EXACT.has(canonical) || /^\/home\/[^/]+$/.test(canonical) || FORBIDDEN_UNDER.test(canonical))
 }
 
-function runRefusal(rest: string[], id: string) {
+function runRefusal(words: string[], id: string) {
+  // Grouped short flags, such as `-itv /:/h`: the last one may take the next word as its value.
+  const rest = words.flatMap(arg => (/^-[a-z]{2,}$/.test(arg) ? [...arg.slice(1)].map(letter => `-${letter}`) : [arg]))
   const { at, values } = scan(rest, RUN_VALUE_FLAGS)
   // The flags end at the image: the words after it are the program's own.
   const flags = rest.slice(0, at)
@@ -290,15 +292,16 @@ function runRefusal(rest: string[], id: string) {
     return FOREIGN_CONTAINER
   }
 
-  const namespaces = ['--pid', '--ipc', '--uts', '--userns'].flatMap(flag => values.get(flag) ?? [])
+  const namespaces = ['--pid', '--ipc', '--uts', '--userns', '--cgroupns'].flatMap(flag => values.get(flag) ?? [])
   const network = [...(values.get('--network') ?? []), ...(values.get('--net') ?? [])]
   const env = [...(values.get('-e') ?? []), ...(values.get('--env') ?? []), ...flags.filter(arg => /^-e[^-]/.test(arg)).map(arg => arg.slice(2))]
   const mounts = [...(values.get('-v') ?? []), ...(values.get('--volume') ?? []), ...flags.filter(arg => /^-v[^-]/.test(arg)).map(arg => arg.slice(2))]
     .map(spec => spec.split(':')[0] ?? '')
     .concat((values.get('--mount') ?? []).flatMap(spec => /(?:^|,)(?:source|src)=([^,]*)/.exec(spec)?.[1] ?? []))
-  const refusedFlag = flags.some(arg => /^--(?:privileged|env-host|env-file|volumes-from|device|cap-add)(?:=|$)/.test(arg))
+  const refusedFlag = flags.some(arg => /^--(?:privileged|env-host|env-file|volumes-from|device|device-cgroup-rule|cap-add)(?:=|$)/.test(arg))
   const unconfined = (values.get('--security-opt') ?? []).some(opt => /unconfined|label[=:]disable/.test(opt))
-  const sharedNamespace = namespaces.some(value => value === 'host' || value.startsWith('container:'))
+  // podman's `ns:<path>` joins any namespace, the host's too.
+  const sharedNamespace = namespaces.some(value => value === 'host' || value.startsWith('container:') || value.startsWith('ns:'))
 
   if (network.length !== 1 || network[0] !== 'none' || sharedNamespace || unconfined || refusedFlag) {
     return CONTAINER_UNSAFE
