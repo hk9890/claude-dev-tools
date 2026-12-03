@@ -47,6 +47,8 @@ Depend on a specific technology only where the dependency is declared:
 - A CLI tool used only where it is installed → check for it at the step that uses it, name the missing tool, and state what the caller does without it. `project-auto-work`'s triage is the worked example: without `taskmgr` it relays the report instead of filing it.
 - A whole platform → name the plugin for it, so the constraint is visible before install. `keep-awake-linux` is the worked example: logind is the point of the plugin, and where `systemd-inhibit` is absent its mod holds nothing and says so once in a toast.
 
+A call of another plugin's skill says in plain words what the caller wants, and acts only on what that skill reports. It never names that skill's steps, sections or exact result words: their plugin changes them without notice. `tasks-start` is the worked example: it asks `revier:revier` to resume a session, and the resume steps stay in `revier`.
+
 ## Declaring plugin dependencies
 
 The harness auto-installs every plugin listed in `plugin.json`'s `dependencies` at the parent's scope, and chains enable/disable ([full behavior](https://code.claude.com/docs/en/plugin-dependencies)).
