@@ -70,10 +70,10 @@ To bring back a Claude Code conversation in a new agent tab, as a `kind:park` ta
    revier agent new --no-focus -p <project> --resume <id> [--dir <dir>]
    ```
 
-6. A stderr line with "was not resumed" or "has written no transcript" is a failed resume, also with exit 0: the tab holds an empty agent. Report the line, tell the user to close that tab, because a hook of this plugin refuses `agent close`, and stop here.
+6. A stderr line with "was not resumed" or "has written no transcript" is a failed resume, also with exit 0: the tab holds an empty agent. Report the line, tell the user to close that tab, because a hook of this plugin refuses `agent close`, and stop here. On another non-zero exit, report the message of revier and stop here.
 7. Confirm the conversation with `revier agent wait <agent> --until idle --timeout 30 --json`. It ends in one of these ways:
    - It prints `idle` with a `.session` equal to `<id>`: the resume holds. Report the address.
-   - It prints `idle` with an empty `.session`: revier has not matched the agent yet, so run the `wait` again, for up to one minute.
+   - It prints `idle` with an empty `.session`: revier has not matched the agent yet, so run the `wait` again, for up to one minute. After one minute, report the address and that revier has not matched the session: a failed resume. Stop here.
    - It prints `idle` with another `.session`: the resume failed. Report both ids and the address, tell the user to close that tab as in step 6, and stop here.
    - It prints `attention` or `unknown`, or exits 2 with the agent at one of them in `revier list --json <project>`: the tab can show a dialog of the harness, such as a trust question for the directory. Read it with `revier agent read <agent> --screen`, ask the user to answer it in that tab, then run the `wait` again.
    - It exits 2 with the agent at `running`: the harness still loads the conversation, so run the `wait` again.
