@@ -12,7 +12,7 @@ With no page, ask the user which page to measure. With `--compare <git-ref>`, me
 
 ## 1. Check the tools
 
-Where a `chrome-devtools` or `lighthouse` call fails because the command is not found, read `<base directory for this skill>/../../references/troubleshooting.md` and follow it. The `../..` is the plugin-root layout: `web-drive` and `doctor` read the same file. Where `lighthouse` stays missing, measure the traces only, and report that the score was skipped.
+Where a `chrome-devtools` or `lighthouse` call fails because the command is not found, read `<base directory for this skill>/../../references/troubleshooting.md` and follow it. The `../..` is the plugin-root layout: `web-drive` and `web-doctor` read the same file. Where `lighthouse` stays missing, measure the traces only, and report that the score was skipped.
 
 Run `chrome-devtools status`. Where it is running, another session may be using it, and `start` restarts it: ask the user before you go on.
 

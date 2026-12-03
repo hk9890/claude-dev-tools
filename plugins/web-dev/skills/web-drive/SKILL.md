@@ -12,7 +12,7 @@ Use the web app yourself, in one of two browsers:
 - **Headless** — a playwright-cli browser that nobody sees. Use it where the app needs no sign-in, or where you can sign in by yourself.
 - **The user's Chrome** — through the chrome-devtools MCP tools. Use it where the app needs the user's own sign-in, or where the user asks for their Chrome. Read `<base directory for this skill>/references/user-chrome.md` before the first call, and follow it.
 
-Where the app's docs name a sign-in, or a page shows a sign-in form, read `<base directory for this skill>/references/sign-in.md` and follow it: it picks the browser. Where a command or an MCP call fails because a tool is missing or cannot connect, read `<base directory for this skill>/../../references/troubleshooting.md` and follow it. The `../..` is the plugin-root layout: `web-perf` and `doctor` read the same file.
+Where the app's docs name a sign-in, or a page shows a sign-in form, read `<base directory for this skill>/references/sign-in.md` and follow it: it picks the browser. Where a command or an MCP call fails because a tool is missing or cannot connect, read `<base directory for this skill>/../../references/troubleshooting.md` and follow it. The `../..` is the plugin-root layout: `web-perf` and `web-doctor` read the same file.
 
 The guide of the installed playwright-cli comes next, then the rules of this session.
 
