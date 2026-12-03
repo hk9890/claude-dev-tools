@@ -2,14 +2,14 @@
 name: tui-drive
 description: "Use a terminal UI in a headless, sandboxed terminal through tui-test: keys, screen text and cells, screenshots in the user's kitty colours, and a recording of each feature working."
 when_to_use: "Use when a task needs to start, drive or check a terminal UI (a full-screen or interactive terminal app), or to show the user a TUI feature working. Triggers on 'drive the TUI', 'read the TUI screen', 'screenshot the TUI', 'press alt+space in the app'. Also loaded by name when a project's run docs or another skill send a TUI here. Not for a web UI (`web-dev:web-drive`), or a CLI that prints and exits (the built-in `run`)."
-allowed-tools: Bash("${CLAUDE_PLUGIN_ROOT}/libexec/tui-dev-guide"*)
+allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/scripts/tui-dev-guide.sh"*)
 ---
 
 # tui-drive
 
 Use the TUI in a terminal that nobody sees. The commands of the installed tui-test come first, then the rules of this session.
 
-!`"${CLAUDE_PLUGIN_ROOT}/libexec/tui-dev-guide" 2>&1 || echo "STOP: tui-dev-guide did not run. Tell the user that the tui-dev plugin is installed without its libexec/tui-dev-guide, and give them the error above."`
+!`bash "${CLAUDE_SKILL_DIR}/scripts/tui-dev-guide.sh" 2>&1 || echo "STOP: the tui-dev-guide.sh script of tui-drive failed, so the tui-test commands did not print. Give the user the error above."`
 
 Read the full tui-test guide with `tui-test skill` only for a command the list above leaves unclear: it can describe forms newer than the installed version, and the list above wins.
 

@@ -4,7 +4,7 @@ set -uo pipefail
 
 REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 [[ -n "$REPO_ROOT" ]] || { printf 'FAIL: cannot resolve repo root from %s\n' "${BASH_SOURCE[0]}" >&2; exit 1; }
-SCRIPT="$REPO_ROOT/plugins/tui-dev/libexec/tui-dev-guide"
+SCRIPT="$REPO_ROOT/plugins/tui-dev/skills/tui-drive/scripts/tui-dev-guide.sh"
 
 PASS=0
 FAIL=0
@@ -34,7 +34,7 @@ out=$(PATH="$WORK/bin:/usr/bin:/bin" bash "$SCRIPT" 2>&1)
 assert_contains "prints the version" "Installed: tui-test 0.1.1" "$out"
 assert_contains "prints the cheatsheet" "SESSION   open [--shell S]" "$out"
 assert_contains "names the wrapper" "through the wrapper above" "$out"
-assert_contains "prints the wrapper's path" "Wrapper: $REPO_ROOT/plugins/tui-dev/libexec/tui-dev-tt" "$out"
+assert_contains "prints the wrapper's path" "Wrapper: $REPO_ROOT/plugins/tui-dev/skills/tui-drive/scripts/tui-dev-tt.sh" "$out"
 assert_contains "says whether the sandbox runs" "Sandbox: bubblewrap" "$out"
 
 rm "$WORK/bin/tui-test"

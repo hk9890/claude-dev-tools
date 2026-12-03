@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Runs tui-test so that the app under test cannot reach the user's desktop.
 #
-#   tui-dev-tt [--writable DIR]... [--network] [--no-sandbox] <tui-test arguments>
+#   tui-dev-tt.sh [--writable DIR]... [--network] [--no-sandbox] <tui-test arguments>
 #
-# Skills call it by its path: tui-dev-guide prints that path.
+# Skills call it by its path: tui-dev-guide.sh prints that path.
 #
 # Always: tui-test runs with an allow-listed environment, and its sessions live in a home of this
 # Claude session's own, so the daemon never holds the user's KITTY_*, DISPLAY, WAYLAND_DISPLAY,

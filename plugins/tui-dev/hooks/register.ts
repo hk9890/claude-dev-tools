@@ -1,7 +1,7 @@
 import type { Register, ToolCheckResult } from 'claude-code'
 
 const DIRECT_TUI_TEST =
-  'tui-dev runs tui-test only through its wrapper, libexec/tui-dev-tt, which keeps the app off the user\'s desktop: call `<wrapper path> --session claude-<this session id> <command>`, with the `Wrapper:` path the tui-drive skill prints. A direct tui-test call hands the app the session\'s KITTY_*, DISPLAY, D-Bus and tokens, and reaches the sessions of other agents.'
+  'tui-dev runs tui-test only through its wrapper, tui-drive\'s scripts/tui-dev-tt.sh, which keeps the app off the user\'s desktop: call `<wrapper path> --session claude-<this session id> <command>`, with the `Wrapper:` path the tui-drive skill prints. A direct tui-test call hands the app the session\'s KITTY_*, DISPLAY, D-Bus and tokens, and reaches the sessions of other agents.'
 const FOREIGN_SESSION =
   'This tui-dev wrapper call names no session of this Claude session, so it can reach the terminal of another agent or the shared default one. Name the session `claude-<this session id>`, or `claude-<this session id>-<word>` for a second one.'
 const LIVE_KITTY =
@@ -45,7 +45,7 @@ const PATH = String.raw`(?:[\w.~/\${}-]*/)?`
 const RUN = String.raw`(?:${MISE_RUNNER}\s+)?`
 
 const TUI_TEST = String.raw`${RUN}${PATH}tui-test`
-const TUI_DEV_TT = String.raw`${PATH}tui-dev-tt`
+const TUI_DEV_TT = String.raw`${PATH}tui-dev-tt(?:\.sh)?`
 const KITTY = String.raw`${PATH}(?:kitty|kitten)`
 const DISPLAY_TOOLS = String.raw`${PATH}(?:Xephyr|Xnest|Xvfb|Xwayland|xvfb-run|sway|gnome-shell|mutter|weston|cage|xdotool|wtype|ydotool|xte)`
 const CONTAINER = String.raw`${PATH}(?:docker|podman)`
