@@ -34,16 +34,8 @@ function leasesIn(listed: ProcessRunResult): Lease[] {
 
 // The commands and flags of the installed werft, read on each check so that a new werft counts at
 // once. A werft before the first release after v0.9.1 shows none, and every werft command asks.
-async function surfaceOf($: EngineInterface): Promise<Surface | undefined> {
-  const shown = await $.process.run(['werft', '--json', 'help'], { cwd: '/', timeoutMs: 10_000 })
-  const surface = shown.exitCode === 0 ? surfaceIn(shown.stdout) : undefined
-
-  if (!surface) {
-    $.ui.log('werft: `werft --json help` shows no agent commands, so each werft command asks: the mod needs the first werft release after v0.9.1', { to: 'debug' })
-  }
-
-  return surface
-}
+const surfaceOf = ($: EngineInterface): Promise<Surface | undefined> =>
+  $.process.run(['werft', '--json', 'help'], { cwd: '/', timeoutMs: 10_000 }).then(shown => (shown.exitCode === 0 ? surfaceIn(shown.stdout) : undefined))
 
 // The mode's own question, which the mod may answer; one from a rule, a hook or a setting of the
 // user stays theirs.
@@ -134,7 +126,13 @@ export const register: Register = on => {
     const verdict = await next(e)
     const { command, dangerouslyDisableSandbox } = e.input as { command?: string; dangerouslyDisableSandbox?: boolean }
     const isAsked = isModeAsk(verdict) && !dangerouslyDisableSandbox
-    const surface = isAsked && namesWerft(command ?? '') ? await surfaceOf($) : undefined
+    const isWerft = isAsked && namesWerft(command ?? '')
+    const surface = isWerft ? await surfaceOf($) : undefined
+
+    if (isWerft && !surface) {
+      $.ui.log('werft: `werft --json help` shows no agent commands, so each werft command asks: the mod needs the first werft release after v0.9.1', { to: 'debug' })
+    }
+
     const found = isAsked ? agentCommand(command ?? '', surface) : undefined
 
     if (!found) {
@@ -164,10 +162,11 @@ export const register: Register = on => {
   // word that names it, whichever flag werft reads it for. The session end releases that owner. A
   // lease in a form the mod reads that cannot take it does not run: under the owner of the
   // session, any agent could release it. Any other form keeps the engine's question, and so does
-  // each lease where werft shows no surface: one the user lets run keeps the owner of the session.
+  // each lease where werft shows no surface or cannot show it: one the user lets run keeps the
+  // owner of the session.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const { command, agentId } = e
-    const surface = agentId && namesWerft(command) ? await surfaceOf($) : undefined
+    const surface = agentId && namesWerft(command) ? await surfaceOf($).catch(() => undefined) : undefined
     const owner = agentId ? agentCommand(command, surface)?.owner : undefined
     const sessionId = owner === undefined ? undefined : await $.session.id()
 

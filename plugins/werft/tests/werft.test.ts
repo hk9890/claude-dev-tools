@@ -48,9 +48,10 @@ const HELP = JSON.stringify(SURFACE)
 const OLD_HELP = JSON.stringify({ commands: SURFACE.commands.map(({ name }) => ({ name, args: '', summary: '' })), exit_codes: { ok: 0 } })
 
 // Stands for the host: records the owner of each release started and each debug line, and ends
-// the session; werft shows `help`. A host with no werft is `{ releaseExit: 99 }`, a host whose
-// `sh` cannot start the detached release (no setsid) is `{ releaseExit: 127 }`.
-function host(on: On, { releaseExit = 0, help = HELP } = {}) {
+// the session; werft shows `help`, or cannot start where it is null. A host with no werft is
+// `{ releaseExit: 99 }`, a host whose `sh` cannot start the detached release (no setsid) is
+// `{ releaseExit: 127 }`.
+function host(on: On, { releaseExit = 0, help = HELP as string | null } = {}) {
   const seen = { released: [] as string[], logged: [] as string[], ended: [] as string[], ran: [] as string[] }
 
   on('session.id', () => ({ value: 's1' }))
@@ -66,7 +67,7 @@ function host(on: On, { releaseExit = 0, help = HELP } = {}) {
     if (e.argv[0] === 'werft') {
       expect(e.argv).toEqual(['werft', '--json', 'help'])
 
-      return ran(0, help)
+      return help === null ? Promise.reject(new Error('werft: not found')) : ran(0, help)
     }
 
     expect(e.argv.slice(0, 4)).toEqual(['sh', '-c', DETACHED_RELEASE, 'sh'])
@@ -135,14 +136,19 @@ test('a lease of a subagent that cannot take its owner does not run', async ($, 
   expect(seen.ran).toEqual([])
 })
 
-test('under a werft with no surface, a lease of a subagent keeps its words and the debug log says why', async ($, on) => {
-  const seen = host(on, { help: OLD_HELP })
+for (const { name, help } of [
+  { name: 'shows no surface', help: OLD_HELP },
+  { name: 'cannot start its help', help: null },
+]) {
+  test(`under a werft that ${name}, a lease of a subagent the user lets run keeps its words`, async ($, on) => {
+    const seen = host(on, { help })
 
-  await $.tool.call({ tool: 'Bash', command: 'werft --json lease ubuntu-26-04 --owner claude-s1', agentId: 'ag1' })
+    const answer = await $.tool.call({ tool: 'Bash', command: 'werft --json lease ubuntu-26-04 --owner claude-s1', agentId: 'ag1' })
 
-  expect(seen.ran).toEqual(['werft --json lease ubuntu-26-04 --owner claude-s1'])
-  expect(seen.logged).toEqual(['werft: `werft --json help` shows no agent commands, so each werft command asks: the mod needs the first werft release after v0.9.1'])
-})
+    expect(answer.deny).toBeUndefined()
+    expect(seen.ran).toEqual(['werft --json lease ubuntu-26-04 --owner claude-s1'])
+  })
+}
 
 test('a /clear releases the leases of the session it ends', async ($, on) => {
   const seen = host(on)
@@ -414,6 +420,7 @@ const ASKED = [
   'werft --json images --sort',
   'werft --json leases --all',
   'werft --json leases -- --json',
+  'werft --json extend ab12cd --for -- --json',
   'werft -json leases',
   'werft --json=true leases',
   'werft --json guide --json=true',
@@ -538,12 +545,12 @@ const NO_SURFACE_LOG = 'werft: `werft --json help` shows no agent commands, so e
 // A werft that adds a command or a flag needs no release of the plugin.
 const withSurface = (lease: object[], ...added: object[]) =>
   JSON.stringify({
-    ...SURFACE,
+    flags: [...SURFACE.flags, flag('quiet', true), flag('trace', true, true), flag('profile', false)],
     commands: [...SURFACE.commands.map(command => (command.name === 'lease' ? { ...command, flags: [...(command.flags ?? []), ...lease] } : command)), ...added],
   })
 const NEWER_HELP = withSurface([flag('console', true, true), flag('disk', false)], { name: 'inspect', agent: true, flags: [flag('all', true)] }, { name: 'destroy', agent: false })
 
-for (const command of ['werft --json inspect ab12cd --all', 'werft --json lease ubuntu-26-04 --disk 20 --owner claude-s1']) {
+for (const command of ['werft --json inspect ab12cd --all', 'werft --json lease ubuntu-26-04 --disk 20 --owner claude-s1', 'werft --json --quiet leases', 'werft leases --quiet']) {
   test(`allows by a newer surface: ${command}`, async ($, on) => {
     engine(on, ASK, { help: NEWER_HELP })
 
@@ -553,7 +560,16 @@ for (const command of ['werft --json inspect ab12cd --all', 'werft --json lease 
   })
 }
 
-for (const command of ['werft --json destroy ab12cd', 'werft --json lease ubuntu-26-04 --owner claude-s1 --console', 'werft --json inspect ab12cd --verbose']) {
+// A global flag runs only as an exact word that takes no value and is not the user's.
+for (const command of [
+  'werft --json destroy ab12cd',
+  'werft --json lease ubuntu-26-04 --owner claude-s1 --console',
+  'werft --json inspect ab12cd --verbose',
+  'werft --json --trace leases',
+  'werft --json --profile x leases',
+  'werft --json -quiet leases',
+  'werft leases -- --quiet',
+]) {
   test(`keeps the question by a newer surface: ${command}`, async ($, on) => {
     engine(on, ASK, { help: NEWER_HELP })
 
@@ -651,12 +667,12 @@ test('a werft that lists what is not JSON keeps the question of a call into a le
   expect(verdict.decision).toBe('ask')
 })
 
-for (const failing of ['process.run', 'session.id'] as const) {
+for (const failing of ['werft --json help', 'werft --json leases', 'session.id'] as const) {
   test(`a ${failing} that fails keeps the question and says why in the debug log`, async ($, on) => {
     const logged: string[] = []
     on('tool.check', () => ASK)
     on('session.id', () => (failing === 'session.id' ? Promise.reject(new Error('no session')) : { value: 's1' }))
-    on('process.run', ($, e) => (failing === 'process.run' ? Promise.reject(new Error('no werft')) : ran(0, e.argv.at(-1) === 'help' ? HELP : LEASES)))
+    on('process.run', ($, e) => (e.argv.join(' ') === failing ? Promise.reject(new Error('no werft')) : ran(0, e.argv.at(-1) === 'help' ? HELP : LEASES)))
     on('ui.log', ($, e) => {
       logged.push(e.text)
 
