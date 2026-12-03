@@ -1,0 +1,47 @@
+---
+name: tui-drive
+description: "Use a terminal UI in a headless, sandboxed terminal through tui-test: keys, screen text and cells, screenshots in the user's kitty colours, and a recording of each feature working."
+when_to_use: "Use when a task needs to start, drive or check a terminal UI (a full-screen or interactive terminal app), or to show the user a TUI feature working. Triggers on 'drive the TUI', 'read the TUI screen', 'screenshot the TUI', 'press alt+space in the app'. Also loaded by name when a project's run docs or another skill send a TUI here. Not for a web UI (`web-dev:web-drive`), or a CLI that prints and exits (the built-in `run`)."
+allowed-tools: Bash("${CLAUDE_PLUGIN_ROOT}/libexec/tui-dev-guide"*)
+---
+
+# tui-drive
+
+Use the TUI in a terminal that nobody sees. The commands of the installed tui-test come first, then the rules of this session.
+
+!`"${CLAUDE_PLUGIN_ROOT}/libexec/tui-dev-guide" 2>&1 || echo "STOP: tui-dev-guide did not run. Tell the user that the tui-dev plugin is installed without its libexec/tui-dev-guide, and give them the error above."`
+
+Read the full tui-test guide with `tui-test skill` only for a command the list above leaves unclear: it can describe forms newer than the installed version, and the list above wins.
+
+## Rules for this session
+
+These rules win over the guide, and over a project doc or skill that drives a terminal: take only the app's facts from those (commands, environment, ready text, keys).
+
+- **Wrapper** — `<tt>` is the `Wrapper:` path the guide printed. Call tui-test only as `<tt>`, written out as that absolute path, with `--session <session>` on every call, where `<session>` is `claude-${CLAUDE_SESSION_ID}`. A subagent has its parent's session id: in a subagent, add `-` and a short word of your task to `<session>` and to `<scratch>`. For a second app, add `-2`, `-3`. Write the command out in each call: in zsh, a command held in a variable does not split into words. The wrapper keeps the app off the user's desktop: it gives tui-test only an allow-listed environment and a home of this session's own, and runs the app in a sandbox (`/` read-only, no `/run`, `/tmp` or network, its own terminal as the only one it sees). Its own flags come before `--session`: `--writable <dir>` for each directory the app writes, `--network` where the app needs the network, `--no-sandbox` only where the run docs say why.
+- **Scratch dir** — make `<scratch>` once, as `<session scratchpad>/tui-drive`, or `${TMPDIR:-/tmp}/tui-drive-${CLAUDE_SESSION_ID}` where the session has no scratchpad, and print it. Screenshots, recordings, the profile and ANSI dumps go there, with absolute paths. Read an ANSI dump with `cat -v`.
+- **Your sessions only** — close yours with `close`.
+- **Colours and font** — before the first start, run `<base directory for this skill>/scripts/kitty-profile <scratch>/tui-test.toml`, and start every app with `run --config <scratch>/tui-test.toml --profile kitty`. Without the profile the terminal reports a black background, and an app that picks its theme from the terminal draws the wrong one. Where the script finds no kitty config, start without the two options and state in the report that screenshots use tui-test's default palette.
+- **Look** — text first (`text`), `cells` where colour or style matters, and a picture only where layout must be seen: `screenshot <scratch>/<name>.png`, then Read it before you describe it. Where a PNG fails with "could not render glyphs" (some emoji sequences), take `<scratch>/<name>.svg`.
+- **Keys** — before the first key, read `<base directory for this skill>/../../references/keys.md` and follow it for every key. The `../..` is the plugin-root layout: `tui-kitty` reads the same file.
+
+## Start the app
+
+Read `<base directory for this skill>/../../references/start-tui.md` and follow it. The start command line is:
+
+```bash
+<tt> [--writable <dir>]... [--network] --session <session> run [--config <scratch>/tui-test.toml --profile kitty] --cols <cols> --rows <rows> --cwd <dir> [--env <name>=<value>]... -- <start command>
+```
+
+`<cols>` and `<rows>` are the contract's size, else 120 and 40.
+
+## Record each feature
+
+For each feature you build or change that has a TUI, record it working before you report the feature as done, unless the user said not to. Read `<base directory for this skill>/references/record.md` and follow it.
+
+## How far the screen is true
+
+Measured against real kitty: text, colours and styles, the cursor, and the bytes of every key in every keyboard mode match, and screenshots in the kitty profile agree in about 99.8% of cells. These do not match, so a finding about them needs `/tui-dev:tui-kitty`, which the user types: the width of emoji sequences (joined, skin-tone, flag), kitty's glyph shapes, images in the kitty graphics protocol, and an app's branch on the terminal's name or pixel size (tui-test does not report itself as kitty).
+
+## Done
+
+Done when every flow the task named was driven and its checks are reported, each recording is delivered or its failure reported, and every session you opened is closed. Report what you drove, the size, the keys that had no effect, the path of each screenshot and recording, and each limit above that bears on a finding.

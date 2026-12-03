@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# kitty-profile turns a kitty config with an include and a symlink into a tui-test profile.
+set -uo pipefail
+
+REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
+[[ -n "$REPO_ROOT" ]] || { printf 'FAIL: cannot resolve repo root from %s\n' "${BASH_SOURCE[0]}" >&2; exit 1; }
+SCRIPT="$REPO_ROOT/plugins/tui-dev/skills/tui-drive/scripts/kitty-profile"
+
+PASS=0
+FAIL=0
+ok()   { echo "PASS: $1"; PASS=$((PASS + 1)); }
+fail() { echo "FAIL: $1"; FAIL=$((FAIL + 1)); }
+assert_contains() {
+  local label="$1" needle="$2" haystack="$3"
+  if grep -qF -- "$needle" <<< "$haystack"; then ok "$label"; else
+    fail "$label — expected to contain $(printf '%q' "$needle")"; fi
+}
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+mkdir -p "$WORK/kitty" "$WORK/dotfiles"
+cat > "$WORK/dotfiles/theme.conf" <<'CONF'
+foreground #CDD6F4
+background #1E1E2E
+cursor #F5E0DC
+color0 #45475A
+color15 #A6ADC8
+CONF
+ln -s "$WORK/dotfiles/theme.conf" "$WORK/kitty/current-theme.conf"
+cat > "$WORK/kitty/kitty.conf" <<'CONF'
+# a comment
+background #000000
+include current-theme.conf
+font_family monospace
+font_size 13
+CONF
+
+out=$(KITTY_CONFIG_DIRECTORY="$WORK/kitty" python3 "$SCRIPT" "$WORK/out.toml" 2>&1)
+toml=$(cat "$WORK/out.toml" 2>/dev/null)
+assert_contains "prints the profile path" "Profile: $WORK/out.toml" "$out"
+assert_contains "takes a later setting from an include" 'background = "#1E1E2E"' "$toml"
+assert_contains "maps color0" 'black = "#45475A"' "$toml"
+assert_contains "maps color15" 'bright_white = "#A6ADC8"' "$toml"
+assert_contains "takes the font size" "font_size = 13" "$toml"
+assert_contains "drops the title bar" "title_bar = false" "$toml"
+
+assert_contains "a missing config says so" "no kitty config" \
+  "$(KITTY_CONFIG_DIRECTORY="$WORK/none" python3 "$SCRIPT" "$WORK/x.toml" 2>&1)"
+
+# tui-test refuses a config key it does not know, so the installed one checks the keys.
+if command -v tui-test >/dev/null 2>&1; then
+  export TUI_TEST_HOME="$WORK/tt"
+  if tui-test --session check run --config "$WORK/out.toml" --profile kitty -- true >/dev/null 2>&1; then
+    ok "the installed tui-test reads the profile"
+  else
+    fail "the installed tui-test reads the profile"
+  fi
+  tui-test --session check close >/dev/null 2>&1
+fi
+
+echo "Results: $PASS passed, $FAIL failed"
+[[ "$FAIL" -eq 0 ]]

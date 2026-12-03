@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Write a tui-test config whose profile `kitty` has the user's kitty colours and font.
+
+Usage: kitty-profile <out.toml>
+
+Reads kitty.conf from $KITTY_CONFIG_DIRECTORY, else $XDG_CONFIG_HOME/kitty, else ~/.config/kitty,
+with the files it includes (include, globinclude); a later setting wins, as in kitty. Font files
+come from fc-match. Prints the out path and the font files, or a line that says what is missing.
+"""
+import glob
+import os
+import subprocess
+import sys
+
+COLOR_NAMES = [
+    "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
+    "bright_black", "bright_red", "bright_green", "bright_yellow",
+    "bright_blue", "bright_magenta", "bright_cyan", "bright_white",
+]
+FONT_STYLES = ["regular", "bold", "italic", "bold italic"]
+
+
+def config_dir():
+    if os.environ.get("KITTY_CONFIG_DIRECTORY"):
+        return os.environ["KITTY_CONFIG_DIRECTORY"]
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(base, "kitty")
+
+
+def read_settings(path, settings, seen):
+    real = os.path.realpath(path)
+    if real in seen or not os.path.isfile(real):
+        return
+    seen.add(real)
+    here = os.path.dirname(path)
+    with open(real, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            parts = line.strip().split(None, 1)
+            if not parts or parts[0].startswith("#"):
+                continue
+            key, value = parts[0], parts[1].strip() if len(parts) > 1 else ""
+            if key in ("include", "globinclude"):
+                pattern = os.path.expandvars(os.path.expanduser(value))
+                if not os.path.isabs(pattern):
+                    pattern = os.path.join(here, pattern)
+                for included in sorted(glob.glob(pattern)):
+                    read_settings(included, settings, seen)
+            else:
+                settings[key] = value
+
+
+def font_file(family, style):
+    try:
+        out = subprocess.run(
+            ["fc-match", "-f", "%{file}", "%s:style=%s" % (family, style.title())],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return out or None
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit("usage: kitty-profile <out.toml>")
+    out = sys.argv[1]
+    conf = os.path.join(config_dir(), "kitty.conf")
+    settings = {}
+    read_settings(conf, settings, set())
+    if not settings:
+        sys.exit("kitty-profile: no kitty config at %s; screenshots keep tui-test's default palette" % conf)
+
+    lines = ["# Made by tui-dev kitty-profile from %s" % conf, "[profiles.kitty.colors]"]
+    for key in ("foreground", "background", "cursor"):
+        if key in settings:
+            lines.append('%s = "%s"' % (key, settings[key]))
+    for i, name in enumerate(COLOR_NAMES):
+        if "color%d" % i in settings:
+            lines.append('%s = "%s"' % (name, settings["color%d" % i]))
+
+    lines += ["", "[recording.style]"]
+    if "font_size" in settings:
+        lines.append("font_size = %s" % settings["font_size"])
+
+    family = settings.get("font_family", "")
+    files = []
+    if family and family != "monospace":
+        for style in FONT_STYLES:
+            found = font_file(family, style)
+            if found and found not in files:
+                files.append(found)
+        lines += ["", "[recording.style.font]", 'family = "%s"' % family]
+        if files:
+            lines.append("files = [%s]" % ", ".join('"%s"' % f for f in files))
+
+    lines += ["", "[recording.style.window]", "title_bar = false", ""]
+    with open(out, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    print("Profile: %s (use: run --config %s --profile kitty)" % (out, out))
+    print("Font files: %s" % (", ".join(files) if files else "none found, tui-test's bundled font draws"))
+
+
+if __name__ == "__main__":
+    main()
