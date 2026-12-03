@@ -54,7 +54,7 @@ To bring back a Claude Code conversation in a new agent tab, as a `kind:park` ta
 
 0. Where `<id>` equals `$CLAUDE_CODE_SESSION_ID`, the conversation is this one and it already runs: report that and stop here.
 1. The transcript: `find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" -maxdepth 2 -name '<id>.jsonl'`. Where it prints nothing, the result is "conversation gone": report it and stop here.
-2. The directory, where `<dir>` is given: `test -d '<dir>'`. Where it fails, the result is "directory gone": report it and stop here.
+2. The directory, where `<dir>` is given: `test -d "<dir>"`. Where it fails, the result is "directory gone": report it and stop here.
 3. The conversation is not live. A live conversation resumed a second time runs twice, so both checks must run, and the command must exit 0 and print nothing. A non-zero exit means a check did not run: report its error and stop here.
 
    ```bash
@@ -67,7 +67,7 @@ To bring back a Claude Code conversation in a new agent tab, as a `kind:park` ta
 5. Resume it, with `--no-focus` directly after `agent new`, and keep stdout, the `<agent>` address, apart from stderr:
 
    ```bash
-   revier agent new --no-focus -p <project> --resume <id> [--dir <dir>]
+   revier agent new --no-focus -p <project> --resume <id> [--dir "<dir>"]
    ```
 
 6. A stderr line with "was not resumed" or "has written no transcript" is a failed resume, also with exit 0: the tab holds an empty agent. Report the line, tell the user to close that tab, because a hook of this plugin refuses `agent close`, and stop here. On another non-zero exit, report the message of revier and stop here.

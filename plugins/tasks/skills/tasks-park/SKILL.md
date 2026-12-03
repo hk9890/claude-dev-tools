@@ -26,10 +26,10 @@ A park is a task with the label `kind:park`: an agent that picks it brings this 
    - `<project>` is the revier project whose `.project.path` holds `<dir>`, the deepest one where several do. The command prints `<project>` and then its path, `<project-path>`. Where it prints nothing, ask the user for both:
 
      ```bash
-     revier list --json | jq -r --arg d '<dir>' '[.[] | select(.project.remote == null) | .project | select(.path as $p | $d + "/" | startswith($p + "/"))] | max_by(.path | length) // empty | "\(.name) \(.path)"'
+     revier list --json | jq -r --arg d "<dir>" '[.[] | select(.project.remote == null) | .project | select(.path as $p | $d + "/" | startswith($p + "/"))] | max_by(.path | length) // empty | "\(.name) \(.path)"'
      ```
 
-5. Write the body. A new agent continues from the summary when the transcript is gone, so point it at durable files: one under `/tmp/`, the session scratchpad included, can be gone by then. Add `--dir <dir>` to the command only where `<dir>` is not `<project-path>`.
+5. Write the body. A new agent continues from the summary when the transcript is gone, so point it at durable files: one under `/tmp/`, the session scratchpad included, can be gone by then. Add `--dir "<dir>"` to the command only where `<dir>` is not `<project-path>`.
 
    ```
    ## Context
@@ -48,7 +48,7 @@ A park is a task with the label `kind:park`: an agent that picks it brings this 
    loaded earlier in your session, and follow its "Resume a session" section, which first checks
    that the session does not run elsewhere:
 
-       revier agent new --no-focus -p <project> --resume <id> [--dir <dir>]
+       revier agent new --no-focus -p <project> --resume <id> [--dir "<dir>"]
 
    If the transcript or the directory is gone, continue from this summary in your own
    session, then close this park with a reason that names your session.
@@ -58,7 +58,7 @@ A park is a task with the label `kind:park`: an agent that picks it brings this 
    ```
 
    Fill every placeholder but `<address>`, which only the resuming agent knows. The `Session:` line, the call of `revier:revier`, and the resume command with the same id are a copy of "Filing a park" in `taskmgr guide filing`, from the task-writing package. A change to them in one is a change to both.
-6. File it, with a title that names the work, and the body on standard input:
+6. File it, with a title that names the work, each `'` in it written as `'\''`, and the body on standard input:
 
    ```bash
    taskmgr create --type task --label kind:park --title '<title>' --description-file - <<'EOF'
