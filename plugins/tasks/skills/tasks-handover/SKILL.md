@@ -1,6 +1,6 @@
 ---
 name: tasks-handover
-description: "Record this session's state in the tracker as a handover."
+description: "Hand this session's work to a new agent through a tracker handover. To resume this same session later, use /tasks:tasks-park."
 user-invocable: true
 disable-model-invocation: true
 argument-hint: "[what-to-cover]"
