@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# web-dev-playwright-guide finds the agent skill that a stub playwright-cli names in its --help,
+# playwright-guide.sh finds the agent skill that a stub playwright-cli names in its --help,
 # relative to the cwd, and prints a STOP line where it cannot.
 set -uo pipefail
 
 REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 [[ -n "$REPO_ROOT" ]] || { printf 'FAIL: cannot resolve repo root from %s\n' "${BASH_SOURCE[0]}" >&2; exit 1; }
-SCRIPT="$REPO_ROOT/plugins/web-dev/libexec/web-dev-playwright-guide"
+SCRIPT="$REPO_ROOT/plugins/web-dev/skills/web-drive/scripts/playwright-guide.sh"
 
 PASS=0
 FAIL=0

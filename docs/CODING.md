@@ -65,10 +65,10 @@ Every skill is loaded with a `Base directory for this skill: <absolute path>` li
 - A file one skill owns sits under that skill; one shared by two or more skills sits at the plugin root ([OVERVIEW.md](OVERVIEW.md)), reached with `<base directory for this skill>/../../<dir>/<file>`. Shared content takes this layout, not a skill of its own ([decision 0003](decisions/0003-files-that-skills-of-one-plugin-share-live-at-the-plugin-root.md)).
 - Say in the skill that the plugin-root layout applies, or the `../..` reads as a mistake.
 - A workflow two skills launch sits in the plugin-root `references/`, as `project-auto-work`'s `triage.js` does. A plugin-root `workflows/` holds only a workflow launched by name ([decision 0003](decisions/0003-files-that-skills-of-one-plugin-share-live-at-the-plugin-root.md)).
-- An executable the plugin runs sits in the plugin-root `libexec/` and runs by its path, never from `bin/` on PATH ([decision 0003](decisions/0003-files-that-skills-of-one-plugin-share-live-at-the-plugin-root.md)).
+- An executable that two or more skills run sits in the plugin-root `libexec/` and runs by its path, never from `bin/` on PATH ([decision 0003](decisions/0003-files-that-skills-of-one-plugin-share-live-at-the-plugin-root.md)).
 - `html-visualization` is the worked example: its three mode skills climb `../..` to `references/` and `libexec/server.js`.
 - Never `find` the plugin: it can select a stale cached version. Print the path you build ([State across `Bash` calls](#state-across-bash-calls)).
-- `${CLAUDE_PLUGIN_ROOT}` is substituted in hook commands, `settings.json`, and a skill's `` !`…` `` lines and `allowed-tools` — it is not in a `Bash` call's environment. `web-dev`'s `web-drive` runs `"${CLAUDE_PLUGIN_ROOT}/libexec/web-dev-playwright-guide"` that way.
+- `${CLAUDE_PLUGIN_ROOT}` is substituted in hook commands, `settings.json`, and a skill's `` !`…` `` lines and `allowed-tools`, and so is `${CLAUDE_SKILL_DIR}` in a skill — neither is in a `Bash` call's environment. `web-dev`'s `web-drive` runs `bash "${CLAUDE_SKILL_DIR}/scripts/playwright-guide.sh"` that way.
 - Stop and tell the user when a needed file is missing; never improvise a path.
 
 ### Reaching another plugin's files

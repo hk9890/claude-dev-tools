@@ -40,11 +40,6 @@ else
   ok "non-shell libexec/ script is excluded"
 fi
 
-if grep -qF "plugins/web-dev/libexec/web-dev-playwright-guide" <<<"$output"; then
-  ok "web-dev's extensionless bash script is included"
-else
-  fail "plugins/web-dev/libexec/web-dev-playwright-guide missing from the list"
-fi
 
 if grep -qF "tests/run-all.sh" <<<"$output"; then
   ok "an ordinary tracked *.sh file is still included"

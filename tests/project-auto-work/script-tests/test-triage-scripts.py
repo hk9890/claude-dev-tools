@@ -12,11 +12,11 @@ import sys
 import tempfile
 import unittest
 
-BIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../plugins/project-auto-work/libexec')
+LIBEXEC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../plugins/project-auto-work/libexec')
 
 
 def load(name):
-    spec = importlib.util.spec_from_file_location(name.replace('-', '_'), os.path.join(BIN, f'{name}.py'))
+    spec = importlib.util.spec_from_file_location(name.replace('-', '_'), os.path.join(LIBEXEC, f'{name}.py'))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -59,7 +59,7 @@ class PlanTest(unittest.TestCase):
             argv = ['--tool', tool, '--result', paths['result'], '--tasks', paths['tasks'], '--prs', paths['prs'],
                     '--pr-base', pr_base, '--audited-head', HEAD, '--current-head', current, '--scope', scope,
                     '--out', out]
-            proc = subprocess.run([sys.executable, os.path.join(BIN, 'triage-plan.py'), *argv],
+            proc = subprocess.run([sys.executable, os.path.join(LIBEXEC, 'triage-plan.py'), *argv],
                                   capture_output=True, text=True)
             if proc.returncode != 0:
                 return proc.returncode, None, None
@@ -241,7 +241,7 @@ class PlanTest(unittest.TestCase):
                 with open(os.path.join(d, f'{name}.json'), 'w') as fh:
                     json.dump(data, fh)
             out = os.path.join(d, 'plan')
-            proc = subprocess.run([sys.executable, os.path.join(BIN, 'triage-plan.py'), '--tool', tool,
+            proc = subprocess.run([sys.executable, os.path.join(LIBEXEC, 'triage-plan.py'), '--tool', tool,
                                    '--result', os.path.join(d, 'result.json'), '--tasks', os.path.join(d, 'tasks.json'),
                                    '--scope', scope, '--out', out], capture_output=True, text=True)
             with open(os.path.join(out, 'earlier.json')) as fh:
@@ -344,7 +344,7 @@ class FileTest(unittest.TestCase):
         context = {'tool': 'test-tests', 'audited_head': HEAD, 'stop_refiling': plan_mod.STOP_REFILING}
         with open(os.path.join(self.dir, 'plan.json'), 'w') as fh:
             json.dump({'context': context, 'items': items}, fh)
-        proc = subprocess.run([sys.executable, os.path.join(BIN, 'triage-file.py'), '--plan-dir', self.dir,
+        proc = subprocess.run([sys.executable, os.path.join(LIBEXEC, 'triage-file.py'), '--plan-dir', self.dir,
                                '--workflow-result', wf, '--repo-root', '/repo'],
                               capture_output=True, text=True, env=self.env)
         self.stdout = proc.stdout
@@ -415,14 +415,14 @@ class FileTest(unittest.TestCase):
         for broken in ('{"x": 1', '[{"title": "no id"}]'):
             with open(os.path.join(self.dir, 'earlier.json'), 'w') as fh:
                 fh.write(broken)
-            proc = subprocess.run([sys.executable, os.path.join(BIN, 'triage-file.py'), '--plan-dir', self.dir,
+            proc = subprocess.run([sys.executable, os.path.join(LIBEXEC, 'triage-file.py'), '--plan-dir', self.dir,
                                    '--workflow-result', wf, '--repo-root', '/repo'], capture_output=True, text=True)
             self.assertEqual(proc.returncode, 1, broken)
             self.assertIn('cannot read input', proc.stderr)
 
     def test_table_cells_survive_pipes_and_newlines(self):
-        sys.path.insert(0, BIN)
-        spec = importlib.util.spec_from_file_location('triage_file', os.path.join(BIN, 'triage-file.py'))
+        sys.path.insert(0, LIBEXEC)
+        spec = importlib.util.spec_from_file_location('triage_file', os.path.join(LIBEXEC, 'triage-file.py'))
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         row = {'n': 1, 'tier': 2, 'outcome': 'not filed', 'ref': '', 'reason': 'refused:\n{\n "x": 1\n}', 'key': 'a|b|c'}

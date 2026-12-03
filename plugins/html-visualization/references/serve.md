@@ -98,8 +98,8 @@ on the active mode. The directory must be unique per invocation — never reuse 
 from a previous invocation.
 
 > **Why the base directory, and not `$CLAUDE_PLUGIN_ROOT` or `find`**:
-> `$CLAUDE_PLUGIN_ROOT` is a harness token substituted only in plugin-config
-> contexts (hook scripts, settings.json). It is **not** exported into the
+> `$CLAUDE_PLUGIN_ROOT` is a harness token substituted in plugin config and in
+> a skill's `!` lines and `allowed-tools`. It is **not** exported into the
 > environment of Bash tool invocations, so in a `Bash` call it silently expands
 > to an empty string and produces broken paths. Searching the filesystem is not
 > the answer either: a `find` over the install cache can select a stale version

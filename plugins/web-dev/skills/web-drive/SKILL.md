@@ -2,14 +2,14 @@
 name: web-drive
 description: "Use a web app in a headless browser through playwright-cli, and record a video of each feature working."
 when_to_use: "Use when a task needs to open, use or check a web page or web app in a browser, or to show the user a feature working. Triggers on 'check it in the browser', 'record a demo'. Also loaded by name when a project's run docs or another skill send a web UI here. Not for page-load numbers (`/web-dev:web-perf`), or an app with no web UI (the built-in `run`)."
-allowed-tools: Bash("${CLAUDE_PLUGIN_ROOT}/libexec/web-dev-playwright-guide"*)
+allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/scripts/playwright-guide.sh"*)
 ---
 
 # web-drive
 
 Use the web app in a browser that nobody sees. The user does not use this browser: you do. The guide of the installed playwright-cli comes first, then the rules of this session.
 
-!`"${CLAUDE_PLUGIN_ROOT}/libexec/web-dev-playwright-guide" 2>&1 || echo "STOP: web-dev-playwright-guide did not run, so the playwright-cli guide did not print. Tell the user that the web-dev plugin is installed without its libexec/web-dev-playwright-guide, and give them the error above."`
+!`bash "${CLAUDE_SKILL_DIR}/scripts/playwright-guide.sh" 2>&1 || echo "STOP: the playwright-guide.sh script of web-drive failed, so the playwright-cli guide did not print. Give the user the error above."`
 
 Read a file the guide links to from the `Guide directory:` path.
 
