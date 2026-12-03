@@ -1,8 +1,17 @@
 # Sign in
 
-Keep one sign-in state per project, across sessions, so the user signs in once and not in every session.
+Decide which browser the app gets, by the sign-in it needs.
 
-1. **Find the state.** `<state>` is `${XDG_CACHE_HOME:-$HOME/.cache}/web-dev/<project>/state.json`, where `<project>` is `$(basename "$d")-$(printf %s "$d" | cksum | cut -d' ' -f1)`, with `d` the directory that `git rev-parse --path-format=absolute --git-common-dir` sits in, or the working directory outside a repository. Make its directory with mode 700, and print the path.
-2. **Load it.** Where `<state>` exists, run `state-load <state>` after `open`, then `goto <url>`.
-3. **Hand the sign-in to the user.** Where the app shows a sign-in page instead, the state is missing or expired. Give the user the exact `cd <scratch> && playwright-cli -s=<session> open --headed <url>` to run in their own terminal, tell them to leave the window open until you have saved the state, and wait for them.
-4. **Save it.** Once they have signed in, run `state-save <state>`, `chmod 600 <state>`, `close`, `open --browser=chrome`, `state-load <state>` and `goto <url>`.
+1. **Try the app.** In the headless browser, `goto <url>`. Where the page shows the app and no sign-in form, it needs no sign-in: go on headless.
+2. **Sign in by yourself.** Where the project's docs or the user name a credential in an environment variable, such as a token the app accepts in a header, check that it is set with `test -n "$<VAR>" && echo set`. Then send it on every request to the app's origin, with the header the docs name:
+
+   ```bash
+   playwright-cli -s=<session> route "<origin>/**" --header="Authorization: Bearer $<VAR>"
+   ```
+
+   - Run this call without `cd <scratch> &&`: it writes no file, and a worktree-isolated session refuses a `cd … &&` call that expands a variable.
+   - Keep the value of the credential out of every file and every output: `run-code` has no `process.env`, so a credential reaches the page only through this route. While the route holds it, read the requests with `requests`, the list: `request <index>`, `request-headers` and `route-list` print the header.
+   - `<origin>` is the app's own origin, or the API origin the docs name, so the credential goes to no other host.
+
+   Then `goto <url>` again. Where the app shows, go on headless.
+3. **Use the user's Chrome.** Where the app still asks for a sign-in, or needs the user's own account, close your headless browser with `close` and read `<base directory for this skill>/references/user-chrome.md` and follow it: the user's Chrome holds their sign-in.
