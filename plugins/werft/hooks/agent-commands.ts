@@ -25,10 +25,6 @@ const FORWARD = /^\d+:[A-Za-z0-9.-]+:\d+$/
 // A path in the working tree: relative, no `..` segment, and no leading `-`, which tar and scp
 // would read as an option (`-I<program>`).
 const LOCAL_PATH = /^(?![/-])(?!(?:.*\/)?\.\.(?:\/|$))[A-Za-z0-9_./@%+,-]+$/
-// The werft commands the guide gives an agent. Pruning, confirming and the viewer belong to the
-// user, in every spelling Go's flag package reads: `-prune`, `--prune`, `--prune=true`.
-const AGENT_SUBCOMMANDS = ['images', 'lease', 'leases', 'extend', 'release', 'reap', 'guide', 'help']
-const USER_FLAG = /^--?(?:prune|yes|view)(?:=|$)/
 
 function tokens(command: string): Token[] | undefined {
   const end = command.trimEnd().length
@@ -63,66 +59,88 @@ const wordOf = (token: Token | undefined) => (token && 'word' in token ? token.w
 const textOf = (token: Token) => ('word' in token ? token.word : 'quoted' in token ? token.quoted : '|')
 const isWords = (list: Token[]) => list.every(token => 'word' in token)
 
-// werft <agent subcommand> [words], with `--json` anywhere after `werft` and before a `--`, where
-// werft takes it out. A new lease takes one owner, which the session end releases. An extend or a
-// release names one lease id, of a lease of the asking agent; `release --owner` keeps its
-// question like every other release form, as the skill has each agent release by id.
-function werft(list: Token[]): AgentCommand | undefined {
-  const words = list.map(wordOf)
+// The werft surface as `werft --json help` prints it from the first werft release after v0.9.1
+// on: the global flags, and each command with its flags and whether an agent may run it unasked,
+// with any arguments, and harm no lease of another agent. A flag of the user, such as
+// `images --prune` or `lease --view`, keeps its question.
+type Flag = { name: string; boolean: boolean; user_only: boolean }
+type Command = { name: string; agent: boolean; flags?: Flag[] }
+export type Surface = { flags: Flag[]; commands: Command[] }
+
+const isFlag = (flag: Partial<Flag>) => typeof flag?.name === 'string' && typeof flag.boolean === 'boolean' && typeof flag.user_only === 'boolean'
+const isCommand = (command: Partial<Command>) =>
+  typeof command?.name === 'string' && typeof command.agent === 'boolean' && (command.flags === undefined || (Array.isArray(command.flags) && command.flags.every(isFlag)))
+
+// The surface in the output of `werft --json help`, else undefined, as from an older werft.
+export function surfaceIn(stdout: string): Surface | undefined {
+  try {
+    const { flags, commands } = JSON.parse(stdout) as Partial<Surface>
+    return Array.isArray(flags) && flags.every(isFlag) && Array.isArray(commands) && commands.every(isCommand) ? { flags, commands } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export const namesWerft = (command: string) => wordOf(tokens(command)?.[0]) === 'werft'
+
+// werft <agent command> [words], where werft takes a global flag out as its exact word, anywhere
+// after `werft` and before a `--`. Each flag is one of the command's, and no word names a flag of
+// the user. A new lease takes one owner, which the session end releases. An extend or a release
+// names one lease id, of a lease of the asking agent; `release --owner` keeps its question like
+// every other release form, as the skill has each agent release by id.
+function werft(list: Token[], surface: Surface | undefined): AgentCommand | undefined {
+  if (!surface || !isWords(list)) {
+    return undefined
+  }
+
+  const words = list.map(token => wordOf(token) ?? '')
   const end = words.indexOf('--')
-  const [command, subcommand = '', ...args] = words.filter((word, at) => word !== '--json' || at === 0 || (end !== -1 && at > end))
+  const globals = surface.flags.filter(flag => flag.boolean && !flag.user_only).map(flag => `--${flag.name}`)
+  const [command, name, ...args] = words.filter((word, at) => !globals.includes(word) || at === 0 || (end !== -1 && at > end))
+  const agentCommand = surface.commands.find(known => known.agent && known.name === name)
+  const flags = agentCommand?.flags ?? []
+  const isOfTheUser = (arg: string) => flags.some(flag => flag.user_only && flag.name === flagName(arg))
+  const parsed = command === 'werft' && agentCommand && !args.some(isOfTheUser) ? flagsOf(args, flags) : undefined
 
-  if (command !== 'werft' || !isWords(list) || !AGENT_SUBCOMMANDS.includes(subcommand) || words.some(word => USER_FLAG.test(word ?? ''))) {
+  if (!parsed) {
     return undefined
   }
 
-  const flags = FLAGS[subcommand]
-  const parsed = flags ? flagsOf(args.map(word => word ?? ''), flags) : undefined
+  const [id] = parsed.positionals
 
-  if (flags && !parsed) {
-    return undefined
-  }
-
-  if (subcommand === 'lease') {
-    const owners = parsed?.flags.owner ?? []
+  if (name === 'lease') {
+    const owners = parsed.values.owner ?? []
     const [owner] = owners
-    return parsed?.positionals.length === 1 && owners.length === 1 && owner ? { owner } : undefined
+    return parsed.positionals.length === 1 && owners.length === 1 && owner ? { owner } : undefined
   }
 
-  if (parsed) {
-    const [id] = parsed.positionals
-    return parsed.positionals.length === 1 && id ? { ownedId: id } : undefined
+  if (name === 'extend' || name === 'release') {
+    return parsed.positionals.length === 1 && id && !parsed.values.owner ? { ownedId: id } : undefined
   }
 
   return {}
 }
 
-// The flags of each werft command the mod reads. Go's flag package reads the value of a value
-// flag from the next word when the flag has no `=`, whatever that word is, so in
-// `--tier --owner o`, `--owner` is the tier. A boolean flag takes no next word, and only `true`
-// or `false` after an `=`.
-type Flags = { values: string[]; booleans: string[] }
+// The name of a flag in every spelling Go's flag package reads: `-prune`, `--prune`, `--prune=true`.
+const flagName = (arg: string) => /^--?([a-z][a-z0-9-]*)(?:=|$)/.exec(arg)?.[1]
 
-const FLAGS: Record<string, Flags> = {
-  lease: { values: ['tier', 'stock', 'memory', 'cpus', 'for', 'owner'], booleans: ['desktop'] },
-  extend: { values: ['for'], booleans: [] },
-  release: { values: [], booleans: [] },
-}
-
-type Parsed = { flags: Record<string, string[]>; positionals: string[] }
+type Parsed = { values: Record<string, string[]>; positionals: string[] }
 
 // The values of each value flag and the words that are no flag, else undefined: a flag the
-// command does not take, such as `release --owner`, or one werft could add later.
-function flagsOf(args: string[], { values, booleans }: Flags): Parsed | undefined {
-  const parsed: Parsed = { flags: {}, positionals: [] }
+// command does not take. Go's flag package reads the value of a value flag from the next word when
+// the flag has no `=`, whatever that word is, so in `--tier --owner o`, `--owner` is the tier. A
+// boolean flag takes no next word, and only `true` or `false` after an `=`.
+function flagsOf(args: string[], flags: Flag[]): Parsed | undefined {
+  const parsed: Parsed = { values: {}, positionals: [] }
 
   for (let at = 0; at < args.length; at += 1) {
     const arg = args[at] ?? ''
-    const [isFlag, name = '', value] = /^--?([a-z]+)(?:=(.*))?$/.exec(arg) ?? []
+    const flag = flags.find(known => known.name === flagName(arg))
+    const value = flag && arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : undefined
 
-    if (isFlag && values.includes(name)) {
-      parsed.flags[name] = [...(parsed.flags[name] ?? []), value ?? args[(at += 1)] ?? '']
-    } else if (isFlag && booleans.includes(name) && [undefined, 'true', 'false'].includes(value)) {
+    if (flag && !flag.boolean) {
+      parsed.values[flag.name] = [...(parsed.values[flag.name] ?? []), value ?? args[(at += 1)] ?? '']
+    } else if (flag && [undefined, 'true', 'false'].includes(value)) {
       continue
     } else if (arg.startsWith('-')) {
       return undefined
@@ -197,14 +215,15 @@ function tarInto(list: Token[]): AgentCommand | undefined {
   return into && { ...into, reads: [operand.slice(0, operand.lastIndexOf('/'))] }
 }
 
-export function agentCommand(command: string): AgentCommand | undefined {
+// A werft command runs unasked only by the surface of the installed werft.
+export function agentCommand(command: string, surface?: Surface): AgentCommand | undefined {
   const list = tokens(command)
 
   if (!list || list.length === 0) {
     return undefined
   }
 
-  for (const form of [werft, ssh, scpInto, tarInto]) {
+  for (const form of [(words: Token[]) => werft(words, surface), ssh, scpInto, tarInto]) {
     const found = form(list)
     if (found) {
       return found
