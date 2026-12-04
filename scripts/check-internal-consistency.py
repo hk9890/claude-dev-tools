@@ -65,6 +65,13 @@ Check E — skill and agent references:
     else in the repo resolves them: renaming a skill leaves every sibling that
     loads it by name pointing at nothing, with all other checks still green.
 
+Check F — plugin-root layout:
+    Fails on each folder at a plugin's root (plugins/<plugin>/<folder>/) that the
+    "Plugin directory layout" code block of docs/OVERVIEW.md does not list, so a
+    new kind of plugin-root folder lands in the layout doc first. Reads the
+    folders that hold a file git lists, or every folder where git does not track
+    the tree. A tree with no plugins/ folder has nothing to check.
+
 All checks run regardless of each other; all failures are reported before exit.
 
 Fixture override flags (used by negative tests):
@@ -77,6 +84,7 @@ Fixture override flags (used by negative tests):
     --skip-uniformity            skip Check D entirely
     --check-skill-refs <file>... scan only these specific markdown files for Check E
     --skip-skill-refs            skip Check E entirely
+    --skip-layout                skip Check F entirely
 
 Path resolution for --check-sections: target .md files referenced inside a
 fixture are resolved relative to the fixture file first, then relative to
@@ -482,7 +490,13 @@ def _skill_ref_resolves(repo_root, plugin, name):
 
 
 def _git_markdown(repo_root):
-    """Markdown files git tracks or would track, or None when repo_root is not the top of a git checkout.
+    """Markdown files of _git_files, or None where it gives None."""
+    listed = _git_files(repo_root)
+    return None if listed is None else [p for p in listed if p.endswith(".md")]
+
+
+def _git_files(repo_root):
+    """Files git tracks or would track, or None when repo_root is not the top of a git checkout.
 
     Asking git is what keeps the scan to this tree's own sources. Walking the
     filesystem also reads whatever happens to sit under the root but belongs to
@@ -509,7 +523,7 @@ def _git_markdown(repo_root):
     if os.path.realpath(top) != os.path.realpath(repo_root):
         return None
     paths = {os.path.join(repo_root, os.fsdecode(p))
-             for p in listed.split(b"\0") if p.endswith(b".md")}
+             for p in listed.split(b"\0") if p}
     return sorted(p for p in paths if os.path.isfile(p))
 
 
@@ -537,6 +551,55 @@ def _repo_markdown(repo_root):
         found = _walked_markdown(repo_root)
     return [p for p in found
             if not _path_has_excluded_segment(os.path.relpath(p, repo_root))]
+
+
+def _layout_folders(overview_path):
+    """The plugin-root folders the "Plugin directory layout" block of OVERVIEW.md lists, or None."""
+    try:
+        with open(overview_path, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError:
+        return None
+    section = re.search(r"^## Plugin directory layout\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    block = section and re.search(r"^```[^\n]*\n(.*?)^```", section.group(1), re.M | re.S)
+    if not block:
+        return None
+    return set(re.findall(r"^  ([^\s/]+)/", block.group(1), re.M))
+
+
+def _plugin_root_folders(repo_root):
+    """(plugin, folder) for each folder at a plugin's root that holds a file git lists, else any folder."""
+    plugins_dir = os.path.join(repo_root, "plugins")
+    listed = _git_files(repo_root)
+    if listed is None:
+        return {(plugin, folder)
+                for plugin in os.listdir(plugins_dir)
+                if os.path.isdir(os.path.join(plugins_dir, plugin))
+                for folder in os.listdir(os.path.join(plugins_dir, plugin))
+                if os.path.isdir(os.path.join(plugins_dir, plugin, folder))}
+    found = set()
+    for path in listed:
+        parts = os.path.relpath(path, plugins_dir).split(os.sep)
+        if len(parts) > 2 and parts[0] != "..":
+            found.add((parts[0], parts[1]))
+    return found
+
+
+def run_layout_check(repo_root):
+    """Run Check F — plugin-root layout. Returns list of failure strings."""
+    if not os.path.isdir(os.path.join(repo_root, "plugins")):
+        return []
+    overview = os.path.join(repo_root, "docs", "OVERVIEW.md")
+    allowed = _layout_folders(overview)
+    if allowed is None:
+        return [f"{overview}: no code block under '## Plugin directory layout' to check plugin roots against"]
+    return [
+        f"plugins/{plugin}/{folder}/: the Plugin directory layout in docs/OVERVIEW.md lists no "
+        f"{folder}/ (a file one skill owns sits under that skill: docs/CODING.md, "
+        f"Locating a plugin's own files at runtime)"
+        for plugin, folder in sorted(_plugin_root_folders(repo_root))
+        if folder not in allowed
+    ]
 
 
 def run_skill_ref_check(repo_root, target_files=None):
@@ -609,6 +672,8 @@ def _parse_args(argv):
         help="scan only these markdown files for Check E (default: full repo scan)")
     parser.add_argument("--skip-skill-refs", action="store_true",
                         help="skip Check E entirely")
+    parser.add_argument("--skip-layout", action="store_true",
+                        help="skip Check F entirely")
     args = parser.parse_args(argv)
 
     if args.repo_root is None:
@@ -739,6 +804,22 @@ def main():
             all_failures.extend(ref_failures)
         else:
             print("CHECK E — skill and agent references: PASS")
+
+    # ------------------------------------------------------------------
+    # Check F — plugin-root layout
+    # ------------------------------------------------------------------
+    if args.skip_layout:
+        print("CHECK F — plugin-root layout: SKIPPED")
+    else:
+        layout_failures = run_layout_check(repo_root)
+
+        if layout_failures:
+            print("CHECK F — plugin-root layout: FAILED")
+            for f in layout_failures:
+                print(f"  FAIL: {f}")
+            all_failures.extend(layout_failures)
+        else:
+            print("CHECK F — plugin-root layout: PASS")
 
     # ------------------------------------------------------------------
     # Summary

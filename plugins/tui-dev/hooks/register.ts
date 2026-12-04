@@ -11,11 +11,13 @@ const LIVE_KITTY =
 const DISPLAY_SERVER =
   "This command starts a display server or a compositor, or injects input, on the user's machine, where it can open a window on their screen or type into their windows. Send keys with `key press` through the tui-drive skill's wrapper; a real kitty runs only inside the /tui-dev:tui-kitty container."
 const CONTAINER_UNSAFE =
-  "This tui-dev container would reach the user's display, session bus, docker daemon, devices or files. Start it as the tui-kitty skill says. This guard requires `--network none`, and refuses `--privileged`, `--cap-add`, `--device-cgroup-rule`, an unconfined or unlabelled `--security-opt`, a PID, IPC, UTS, user or cgroup namespace of the host, another container or a path, the variables DISPLAY, WAYLAND_DISPLAY, DBUS_SESSION_BUS_ADDRESS, XAUTHORITY, SSH_AUTH_SOCK and KITTY_LISTEN_ON, `--env-file`, `--env-host`, `--volumes-from`, `--device`, a relative mount source, and a mount of /, /tmp, /run, /var, /home, /root, the home directory itself, its .ssh, .gnupg or .password-store, a display or bus socket, or the docker socket."
+  "This tui-dev container would reach the user's display, session bus, docker daemon, devices or files, or this guard cannot read it. Start it with the tui-kitty skill's run line and only its flags: `--rm`, `-d`, `-i`, `-t`, `--init`, `--name tui-dev-<this session id>`, `--network none` (required), `--cap-drop ALL`, `--security-opt no-new-privileges`, `--userns keep-id`, `--user <uid>:<gid>` as numbers, `-e` (not DISPLAY, WAYLAND_DISPLAY, DBUS_SESSION_BUS_ADDRESS, XAUTHORITY, SSH_AUTH_SOCK, KITTY_LISTEN_ON, KITTY_WINDOW_ID, CLAUDE_CODE_MESSAGING_SOCKET or a `*`), `-v` from an absolute path or `~` (not /, /tmp, /run, /var, /home, /root, /proc, /dev, /sys, the home directory itself, its .ssh, .gnupg or .password-store, a display or bus socket, or the docker socket), `-w`, then the tui-dev-kitty image. Write every value out: a `$`, a backtick, a substitution, a brace or a glob before the image is refused."
+const CONTAINER_UNREAD =
+  'This guard cannot read this container command, and it may name a tui-dev container. Write the container name and the command out, in the form the tui-kitty skill gives.'
 const FOREIGN_CONTAINER =
   'This container belongs to another Claude session. Act only on `tui-dev-<this session id>`.'
 const ALL_CONTAINERS =
-  'This command acts on every container, those of other Claude sessions too. Name your own: `tui-dev-<this session id>`.'
+  'This command acts on every container, or on one it picks itself (`--all`, `--latest`, `--filter`): those of other Claude sessions too. Name your own: `tui-dev-<this session id>`.'
 
 // The guard is best effort, not complete: it reads the command line as written. A command that
 // another program runs passes, such as `sh -c '...'`, `eval`, a heredoc fed to a shell, or a
@@ -208,23 +210,12 @@ function kittyRefusal(words: string) {
   return HELP.has(args[0] ?? '') || kitten === 'show-key' ? undefined : LIVE_KITTY
 }
 
-// The options of `docker` and `podman` themselves, and of `run`, that take a value.
+// The options of `docker` and `podman` themselves that take a value.
 const GLOBAL_VALUE_FLAGS = new Set([
   '-H', '--host', '-c', '--context', '-l', '--log-level', '--url', '--connection', '--config', '--root', '--runroot',
   '--storage-driver', '--identity', '--cgroup-manager', '--events-backend', '--network-backend', '--runtime', '--tmpdir',
-  '--module', '--tlscacert', '--tlscert', '--tlskey',
-])
-const RUN_VALUE_FLAGS = new Set([
-  '-v', '--volume', '-e', '--env', '--env-file', '--name', '--network', '--net', '--network-alias', '--userns', '-u',
-  '--user', '-w', '--workdir', '--mount', '--pid', '--ipc', '--uts', '--cap-add', '--cap-drop', '--security-opt', '-l',
-  '--label', '--label-file', '--annotation', '--entrypoint', '-h', '--hostname', '--device', '--volumes-from', '--tmpfs',
-  '-m', '--memory', '--cpus', '--cpuset-cpus', '--cpu-shares', '--platform', '--arch', '--pull', '--restart',
-  '--log-driver', '--log-opt', '--add-host', '--dns', '--dns-option', '--dns-search', '-p', '--publish', '--expose',
-  '--group-add', '--pod', '--secret', '--shm-size', '--stop-signal', '--stop-timeout', '--ulimit', '--uidmap',
-  '--gidmap', '--detach-keys', '--cidfile', '--cgroupns', '--cgroup-parent', '--ip', '--mac-address', '--gpus',
-  '--health-cmd', '--init-path', '--timezone', '--umask', '--variant', '--requires', '--preserve-fds', '--chrootdirs',
-  '--hooks-dir', '--passwd-entry', '--pids-limit', '--seccomp-policy', '--sdnotify', '--subuidname', '--subgidname',
-  '--decryption-key', '-a', '--attach',
+  '--module', '--tlscacert', '--tlscert', '--tlskey', '--out', '--hooks-dir', '--conmon', '--imagestore',
+  '--network-config-dir', '--runtime-flag', '--storage-opt', '--volumepath', '--cdi-spec-dir', '--ssh', '--db-backend',
 ])
 // A short flag means a different thing per verb: `rm -f` forces, `inspect -f` takes a format.
 const STOP_FLAGS = ['-t', '--time', '--timeout']
@@ -238,16 +229,18 @@ const VERB_VALUE_FLAGS: Record<string, Set<string>> = {
   inspect: new Set(['-f', '--format', '--type']),
 }
 const CONTAINER_VERBS = new Set(['exec', 'rm', 'kill', 'stop', 'logs', 'inspect', 'cp', 'attach', 'restart', 'start', 'pause', 'unpause', 'wait', 'top', 'port', 'export', 'commit', 'diff', 'mount', 'stats'])
+// Verbs that act on no container: an image, a list, the engine itself.
+const OTHER_VERBS = new Set(['image', 'images', 'build', 'buildx', 'ps', 'ls', 'list', 'exists', 'events', 'history', 'version', 'info', 'pull', 'push', 'save', 'load', 'rmi', 'tag', 'volume', 'network', 'system', 'compose', 'login', 'logout', 'search', 'manifest'])
 // `start -a` attaches; for these, `-a` is every container.
 const ALL_VERBS = new Set(['rm', 'kill', 'stop', 'restart', 'pause', 'unpause'])
 
 // A mount source as its canonical absolute path, with the home directory as `/~`; undefined for
-// a relative path, which this guard cannot resolve. A bare name is a named volume.
+// a relative path or a named volume, which this guard cannot resolve.
 function canonicalSource(source: string) {
-  const home = source.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/, '/~')
+  const home = source.replace(/^~(?=\/|$)/, '/~')
 
   if (!home.startsWith('/')) {
-    return home.includes('/') || home === '.' || home === '..' ? undefined : `volume:${home}`
+    return undefined
   }
 
   const parts: string[] = []
@@ -260,61 +253,106 @@ function canonicalSource(source: string) {
     }
   }
 
-  return `/${parts.join('/')}`
+  return `/${parts.join('/')}`.replace(/^\/var\/run(?=\/|$)/, '/run')
 }
 
-const FORBIDDEN_EXACT = new Set(['/', '/tmp', '/run', '/var', '/var/run', '/home', '/root', '/~'])
-const FORBIDDEN_UNDER = /^(?:\/~|\/home\/[^/]+|\/root)\/(?:\.ssh|\.gnupg|\.password-store)(?:\/|$)|^(?:\/tmp\/\.X11-unix|\/run\/user|\/var\/run\/docker\.sock|\/run\/docker\.sock|\/run\/podman|\/run\/dbus|\/var\/run\/dbus)(?:\/|$)|wayland-|\/bus$|docker\.sock/
+const FORBIDDEN_EXACT = new Set(['/', '/tmp', '/run', '/var', '/home', '/root', '/~'])
+const FORBIDDEN_UNDER = /^\/(?:proc|dev|sys)(?:\/|$)|^(?:\/~|\/home\/[^/]+|\/root)\/(?:\.ssh|\.gnupg|\.password-store)(?:\/|$)|^\/tmp\/(?:ssh-|tmux-|kitty)|^(?:\/tmp\/\.X11-unix|\/run\/user|\/run\/docker\.sock|\/run\/podman|\/run\/dbus)(?:\/|$)|wayland-|\/bus$|docker\.sock/
 
 function forbiddenSource(source: string) {
   const canonical = canonicalSource(source)
 
-  if (canonical === undefined) {
-    return true
+  return canonical === undefined || FORBIDDEN_EXACT.has(canonical) || /^\/home\/[^/]+$/.test(canonical) || FORBIDDEN_UNDER.test(canonical)
+}
+
+const KITTY_IMAGE = /^(?:localhost\/)?tui-dev-kitty(?::|$)/
+// A word the shell computes or expands, which this guard cannot see: `$(...)`, `$NAME`, `{a,b}`, `tui-*`.
+const EXPANDED = /[$`{}*?[\]]|SUBSTITUTION/
+
+// The flags of the tui-kitty run line, each with the values it may take. A tui-dev container takes
+// these and no other: a list of refused flags cannot keep up with docker, podman and the shell.
+const RUN_BOOLEAN = /^(?:--rm|--detach|--interactive|--tty|--init|-[dit]+)$/
+// podman trims the front of a variable's name.
+const safeEnv = (value: string) => !HOST_ENV.test(value.trimStart()) && !value.includes('*')
+const safeVolume = (value: string) => !forbiddenSource(value.split(':')[0] ?? '')
+const isNone = (value: string) => value === 'none'
+const isUser = (value: string) => /^\d+(?::\d+)?$/.test(value)
+const anyValue = () => true
+const RUN_FLAGS: Record<string, (value: string) => boolean> = {
+  '--name': anyValue,
+  '--network': isNone,
+  '--net': isNone,
+  '--cap-drop': value => /^all$/i.test(value),
+  '--security-opt': value => /^no-new-privileges(?:[=:]true)?$/.test(value),
+  '--userns': value => /^keep-id(?::[\w=,]*)?$/.test(value),
+  '--user': isUser,
+  '-u': isUser,
+  '-e': safeEnv,
+  '--env': safeEnv,
+  '-v': safeVolume,
+  '--volume': safeVolume,
+  '-w': anyValue,
+  '--workdir': anyValue,
+}
+
+// A word as `--flag=value`, `--flag`, `-fvalue`, `-f=value` or `-f`.
+function flagOf(word: string): [string, string | undefined] {
+  if (word.startsWith('--')) {
+    const [flag = '', value] = word.split(/=(.*)/s)
+
+    return [flag, value]
   }
 
-  return !canonical.startsWith('volume:') && (FORBIDDEN_EXACT.has(canonical) || /^\/home\/[^/]+$/.test(canonical) || FORBIDDEN_UNDER.test(canonical))
+  return [word.slice(0, 2), word.length > 2 ? word.slice(word[2] === '=' ? 3 : 2) : undefined]
 }
 
 function runRefusal(words: string[], id: string) {
-  // Grouped short flags, such as `-itv /:/h`: the last one may take the next word as its value.
-  const rest = words.flatMap(arg => (/^-[a-z]{2,}$/.test(arg) ? [...arg.slice(1)].map(letter => `-${letter}`) : [arg]))
-  const { at, values } = scan(rest, RUN_VALUE_FLAGS)
-  // The flags end at the image: the words after it are the program's own.
-  const flags = rest.slice(0, at)
-  const name = values.get('--name')?.at(-1) ?? ''
+  const names = words.flatMap((word, i) => (word === '--name' ? [words[i + 1] ?? ''] : word.startsWith('--name=') ? [word.slice(7)] : []))
 
-  if (!name.startsWith('tui-dev-')) {
+  // `--name {,tui}-dev-<id>` or `--name tui${E}-dev-<id>`.
+  if (names.some(name => EXPANDED.test(name)) && words.some(word => word.includes('tui'))) {
+    return CONTAINER_UNREAD
+  }
+
+  // A tui-dev container has a tui-dev name or runs the tui-kitty image.
+  if (!names.some(name => name.startsWith('tui-dev-')) && !words.some(word => KITTY_IMAGE.test(word))) {
     return undefined
   }
 
-  if (!ownContainer(name, id)) {
-    return FOREIGN_CONTAINER
+  let network = false
+
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i] ?? ''
+
+    if (word === '--' || !word.startsWith('-')) {
+      const image = word === '--' ? words[i + 1] ?? '' : word
+
+      return network && KITTY_IMAGE.test(image) ? undefined : CONTAINER_UNSAFE
+    }
+
+    if (RUN_BOOLEAN.test(word)) {
+      continue
+    }
+
+    const [flag, inline] = flagOf(word)
+    const value = inline ?? words[++i]
+    const allows = RUN_FLAGS[flag]
+
+    if (allows === undefined || value === undefined || EXPANDED.test(word) || EXPANDED.test(value) || !allows(value)) {
+      return CONTAINER_UNSAFE
+    }
+
+    if (flag === '--name' && !ownContainer(value, id)) {
+      return value.startsWith('tui-dev-') ? FOREIGN_CONTAINER : CONTAINER_UNSAFE
+    }
+
+    network ||= flag === '--network' || flag === '--net'
   }
 
-  const namespaces = ['--pid', '--ipc', '--uts', '--userns', '--cgroupns'].flatMap(flag => values.get(flag) ?? [])
-  const network = [...(values.get('--network') ?? []), ...(values.get('--net') ?? [])]
-  const env = [...(values.get('-e') ?? []), ...(values.get('--env') ?? []), ...flags.filter(arg => /^-e[^-]/.test(arg)).map(arg => arg.slice(2))]
-  const mounts = [...(values.get('-v') ?? []), ...(values.get('--volume') ?? []), ...flags.filter(arg => /^-v[^-]/.test(arg)).map(arg => arg.slice(2))]
-    .map(spec => spec.split(':')[0] ?? '')
-    .concat((values.get('--mount') ?? []).flatMap(spec => /(?:^|,)(?:source|src)=([^,]*)/.exec(spec)?.[1] ?? []))
-  const refusedFlag = flags.some(arg => /^--(?:privileged|env-host|env-file|volumes-from|device|device-cgroup-rule|cap-add)(?:=|$)/.test(arg))
-  const unconfined = (values.get('--security-opt') ?? []).some(opt => /unconfined|label[=:]disable/.test(opt))
-  // podman's `ns:<path>` joins any namespace, the host's too.
-  const sharedNamespace = namespaces.some(value => value === 'host' || value.startsWith('container:') || value.startsWith('ns:'))
-
-  if (network.length !== 1 || network[0] !== 'none' || sharedNamespace || unconfined || refusedFlag) {
-    return CONTAINER_UNSAFE
-  }
-
-  return env.some(value => HOST_ENV.test(value)) || mounts.some(forbiddenSource) ? CONTAINER_UNSAFE : undefined
+  return CONTAINER_UNSAFE
 }
 
 function verbRefusal(verb: string, rest: string[], id: string) {
-  if (ALL_VERBS.has(verb) && rest.some(arg => arg === '--all' || /^-[a-z]*a[a-z]*$/.test(arg))) {
-    return ALL_CONTAINERS
-  }
-
   const valueFlags = VERB_VALUE_FLAGS[verb] ?? new Set<string>()
   const positionals: string[] = []
 
@@ -322,22 +360,43 @@ function verbRefusal(verb: string, rest: string[], id: string) {
     const arg = rest[i] ?? ''
     const [flag = ''] = arg.split('=')
 
-    if (arg.startsWith('-')) {
-      i += (valueFlags.has(flag) || flag === '--filter') && !arg.includes('=') ? 1 : 0
-    } else {
+    if (!arg.startsWith('-') || arg === '-') {
       positionals.push(arg)
+
+      // exec runs its command after the container: the command's words are its own.
+      if (verb === 'exec') {
+        break
+      }
+
+      continue
     }
+
+    // `--all`, `--latest` and `--filter` pick containers themselves, those of other sessions too.
+    if (/^--(?:all|latest|filter)$/.test(flag) || (/^-[a-zA-Z]+$/.test(flag) && !valueFlags.has(flag) && /[al]/.test(flag) && (ALL_VERBS.has(verb) || flag.includes('l')))) {
+      return ALL_CONTAINERS
+    }
+
+    if (verb === 'exec' && (flag === '--privileged' || ((flag === '-e' || flag === '--env') && !safeEnv(arg.includes('=') ? arg.slice(flag.length + 1) : rest[i + 1] ?? '')))) {
+      return CONTAINER_UNSAFE
+    }
+
+    i += valueFlags.has(flag) && !arg.includes('=') ? 1 : 0
   }
 
   // exec takes one container, then its command; cp names a container before the `:` of a path.
-  const containers = verb === 'exec' ? positionals.slice(0, 1) : verb === 'cp' ? positionals.filter(arg => arg.includes(':')).map(arg => arg.split(':')[0] ?? '') : positionals
+  const containers = verb === 'cp' ? positionals.filter(arg => arg.includes(':')).map(arg => arg.split(':')[0] ?? '') : positionals
+
+  if (containers.some(name => EXPANDED.test(name))) {
+    return CONTAINER_UNREAD
+  }
 
   return containers.some(name => name.startsWith('tui-dev-') && !ownContainer(name, id)) ? FOREIGN_CONTAINER : undefined
 }
 
 // Only tui-dev's own containers are guarded: a container of another tool keeps its own flags.
 function containerRefusal(words: string, id: string) {
-  const args = argsOf(words, IS_CONTAINER)
+  // An escape outside quotes reaches the engine as the bare character: `--privi\leged`.
+  const args = argsOf(words, IS_CONTAINER).map(arg => arg.replace(/\\(.)/g, '$1'))
   let { at } = scan(args, GLOBAL_VALUE_FLAGS)
   let verb = args[at] ?? ''
 
@@ -352,7 +411,12 @@ function containerRefusal(words: string, id: string) {
     return runRefusal(rest, id)
   }
 
-  return CONTAINER_VERBS.has(verb) ? verbRefusal(verb, rest, id) : undefined
+  if (CONTAINER_VERBS.has(verb)) {
+    return verbRefusal(verb, rest, id)
+  }
+
+  // A global flag this guard does not know took its value as the verb.
+  return OTHER_VERBS.has(verb) || !args.some(arg => arg.includes('tui-dev')) ? undefined : CONTAINER_UNREAD
 }
 
 function displayToolRefusal(words: string) {
