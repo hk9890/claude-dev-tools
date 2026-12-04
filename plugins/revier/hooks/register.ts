@@ -8,8 +8,8 @@ const DENY_REASON =
 // WRAPPER (`nice`, `stdbuf`, `flock`, `watch`), and so does revier run by a path.
 
 // web-dev's guard (plugins/web-dev/hooks/register.ts) keeps a copy of HEREDOC_BODY, NOT_RUN,
-// ESCAPED, SUBSTITUTION, ASSIGNMENT, KEYWORD and the shape of LEAD. A change to them here is a
-// change to that copy too.
+// ESCAPED, SUBSTITUTION, ASSIGNMENT, KEYWORD, WRAPPER_VALUE_OPTION and the shape of LEAD. A change
+// to them here is a change to that copy too.
 //
 // Text the shell does not run, so a commit message, a heredoc or a grep pattern that mentions the
 // command passes: a heredoc body, then a comment or a quoted string. An escaped character is
@@ -21,15 +21,19 @@ const SUBSTITUTION = /\$\(|`/
 
 // `revier` must sit in command position: first on a line or after `;`, `&`, `|`, `(` or a
 // backtick, then past any assignment (`A=b revier`, `A=$(date +%s) revier`), keyword (`do
-// revier`) or wrapper that runs its arguments (`timeout 30 revier`). A development build run by
-// path (`./bin/revier`) passes. The match ends at a `;`, `&` or `|`, so it holds the arguments of
-// that one command. It is captured in a lookahead, its lead apart: a command substitution in those
-// arguments is a match of its own. No two alternatives of ASSIGNMENT match the same text, so a long
-// value takes no exponential backtracking. An unquoted `;`, `&`, `|` or `(` ends an assignment, so a
+// revier`) or wrapper that runs its arguments, with the values of its options (`timeout -s KILL 30
+// revier`, `env -u DISPLAY revier`). A development build run by path (`./bin/revier`) passes. The
+// match ends at a `;`, `&` or `|`, so it holds the arguments of that one command. It is captured in
+// a lookahead, its lead apart: a command substitution in those arguments is a match of its own. No
+// two alternatives of ASSIGNMENT or of WRAPPER match the same text, so a long lead takes no
+// exponential backtracking. An unquoted `;`, `&`, `|` or `(` ends an assignment, so a
 // start of a command does not scan past the next.
 const ASSIGNMENT = String.raw`\w+=(?:\$\(\([^()]*\)\)|\$\([^()]*\)|\`[^\`]*\`|[^\s$\`;&|(]|\$(?!\([^()]*\))|\`(?![^\`]*\`))*`
 const KEYWORD = String.raw`if|then|elif|else|while|until|do|time|!|\{`
-const WRAPPER = String.raw`(?:command|exec|env|nohup|setsid|timeout|xargs|revier\s+each\s+--)(?:\s+(?:-\S+|\d\S*))*`
+// Like getopt, a wrapper option that takes a value takes the next word, a dash-led one too
+// (`env -u -u revier`, `xargs -I -I revier`).
+const WRAPPER_VALUE_OPTION = String.raw`(?:-[uCsIadE]|--unset|--chdir|--signal|--kill-after|--arg-file|--delimiter)(?!\S)`
+const WRAPPER = String.raw`(?:command|exec|env|nohup|setsid|timeout|xargs|revier\s+each\s+--)(?:\s+(?:${WRAPPER_VALUE_OPTION}\s+\S+|(?!${WRAPPER_VALUE_OPTION})-\S+|\d\S*))*`
 const LEAD = String.raw`(?:^|[;&|(\`])\s*(?:(?:${ASSIGNMENT}|${KEYWORD}|${WRAPPER})\s+)*`
 const SUBCOMMAND = String.raw`(?:open|go|popup|shutdown|agent\s+(?:new|focus|close)|shell\s+new|session\s+restore)`
 const FOCUS_MOVER = new RegExp(String.raw`(?=${LEAD}(revier\s+${SUBCOMMAND}(?![\w-])[^;&|]*))`, 'g')

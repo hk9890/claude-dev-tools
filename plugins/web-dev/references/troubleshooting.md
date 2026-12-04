@@ -1,6 +1,6 @@
 # Troubleshooting
 
-How to fix a web-dev tool that failed. `web-drive`, `web-perf` and `web-doctor` read this file. Read the section of the failure, fix what you can, and tell the user what you changed and what they must do. From `web-doctor`, only report the fix: change nothing.
+How to fix a web-dev tool that failed. `web-drive`, `web-perf` and `web-doctor` read this file. Read the section of the failure, fix what you can, and tell the user what you changed and what they must do. Before you install or upgrade anything, ask the user: name the tool and the command, and run it only after they agree. From `web-doctor`, only report the fix: change nothing.
 
 ## A command is not found
 
