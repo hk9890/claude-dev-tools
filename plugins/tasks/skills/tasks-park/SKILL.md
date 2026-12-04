@@ -4,6 +4,7 @@ description: "Park this session as a task, to resume it later in a revier tab."
 user-invocable: true
 disable-model-invocation: true
 argument-hint: "[where-it-stopped]"
+allowed-tools: Bash(revier version*)
 ---
 
 # Park this session
@@ -12,7 +13,7 @@ Call the Skill tool with `tasks:tasks-core`, even where it loaded earlier in thi
 
 A park is a task with the label `kind:park`: an agent that picks it brings this same session back with revier. $ARGUMENTS says where the work stopped or what is next. With no argument, write that from this session.
 
-1. Where `revier:revier` is not in the available skills, stop: a park needs revier to resume. Offer the user `/tasks:tasks-handover`, which hands the work to a new agent. Otherwise call the Skill tool with `revier:revier`, even where it loaded earlier in this session. Where its Installed line says STOP or shows a revier older than 0.28.0, which its resume step needs, stop and offer `/tasks:tasks-handover` too.
+1. Where `revier:revier` is not in the available skills, stop: a park needs revier to resume. Offer the user `/tasks:tasks-handover`, which hands the work to a new agent. Where `revier version` fails or prints a version older than 0.28.0, which a resume needs, stop and offer `/tasks:tasks-handover` too.
 2. Run `taskmgr hook list`. The gate is its hook `pkg:task-writing:park-body`, which refuses a park body that cannot bring its session back. Where it lists no such hook, tell the user that this store does not check a park body, and write the body of step 5 all the same.
 3. The `<id>` is `${CLAUDE_SESSION_ID}`.
 4. Find the start directory and the project. Both commands need `jq`: where `command -v jq` prints nothing, say so and ask the user for `<dir>`, `<project>` and `<project-path>`.
@@ -45,19 +46,20 @@ A park is a task with the label `kind:park`: an agent that picks it brings this 
 
    ## Recommended action
    Resume the session in a revier tab: call the Skill tool with `revier:revier`, even where it
-   loaded earlier in your session, and follow its "Resume a session" section, which first checks
-   that the session does not run elsewhere:
+   loaded earlier in your session, and ask it to resume session <id> in project <project>, in
+   directory <dir>. Leave this command to revier, which first checks that no agent runs the
+   session:
 
        revier agent new --no-focus -p <project> --resume <id> [--dir "<dir>"]
 
-   If the transcript or the directory is gone, continue from this summary in your own
-   session, then close this park with a reason that names your session.
+   If the transcript or the directory is gone, close this park with a reason that says what is
+   gone and names your session, then continue from this summary in your own session.
 
    ## Acceptance criteria
    - [ ] revier agent wait <address> --until idle --json prints <id> as its session
    ```
 
-   Fill every placeholder but `<address>`, which only the resuming agent knows. The `Session:` line, the call of `revier:revier`, and the resume command with the same id are a copy of "Filing a park" in `taskmgr guide filing`, from the task-writing package. A change to them in one is a change to both.
+   Fill every placeholder but `<address>`, which only the resuming agent knows. The `Session:` line, the request to `revier:revier`, and the resume command with the same id are a copy of "Filing a park" in `taskmgr guide filing`, from the task-writing package. A change to them in one is a change to both.
 6. File it, with a title that names the work, each `'` in it written as `'\''`, and the body on standard input:
 
    ```bash
