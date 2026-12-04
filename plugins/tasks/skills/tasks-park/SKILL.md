@@ -47,12 +47,13 @@ A park is a task with the label `kind:park`: an agent that picks it brings this 
    ## Recommended action
    Resume the session in a revier tab: call the Skill tool with `revier:revier`, even where it
    loaded earlier in your session, and ask it to resume session <id> in project <project>, in
-   directory <dir>. revier runs this command once its checks pass:
+   directory <dir>. Leave this command to revier, which first checks that no agent runs the
+   session:
 
        revier agent new --no-focus -p <project> --resume <id> [--dir "<dir>"]
 
-   If the transcript or the directory is gone, continue from this summary in your own
-   session, then close this park with a reason that names your session.
+   If the transcript or the directory is gone, close this park with a reason that names your
+   session, then continue from this summary in your own session.
 
    ## Acceptance criteria
    - [ ] revier agent wait <address> --until idle --json prints <id> as its session
