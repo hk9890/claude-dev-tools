@@ -4,7 +4,7 @@
 set -euo pipefail
 
 stop() {
-  echo "STOP: $1 Tell the user that web-dev drives the browser through playwright-cli, which installs with 'npm install -g @playwright/cli' (or 'mise use -g npm:@playwright/cli'), and ask whether to wait for it."
+  echo "STOP: $1 Read $(cd "$(dirname "$0")/../../.." && pwd -P)/references/troubleshooting.md and follow it before the first playwright-cli call."
   exit 0
 }
 
