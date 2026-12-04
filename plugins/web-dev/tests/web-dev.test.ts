@@ -3,10 +3,14 @@ import type { On, ToolCheckResult } from 'claude-code'
 
 // Stands for the host on a platform: records the toasts shown and the tool calls that reached the
 // engine.
-function host(on: On, platform: 'linux' | 'macos' = 'linux') {
-  const seen = { toasts: [] as string[], ran: [] as string[] }
+function host(on: On, platform: 'linux' | 'wsl' | 'macos' = 'linux') {
+  const seen = { toasts: [] as string[], ran: [] as string[], platformReads: 0 }
 
-  on('session.info', () => ({ value: { transcriptPath: '', platform } }))
+  on('session.info', () => {
+    seen.platformReads++
+
+    return { value: { transcriptPath: '', platform } }
+  })
 
   on('ui.toast', ($, e) => {
     seen.toasts.push(e.text)
@@ -108,7 +112,6 @@ const OPENS_WINDOW = [
   'playwright-cli -s open show',
   'PLAYWRIGHT_MCP_HEADLESS=false playwright-cli -s=a open',
   'playwright-cli -s=x open --headed -- -h',
-  'playwright-cli -s=a open --headed --help',
   'lighthouse http://x --view -- -h',
   'chrome-devtools start --autoConnect -- -h',
   'chrome-devtools start --autoConnect --help',
@@ -119,6 +122,28 @@ const OPENS_WINDOW = [
   'exec -a foo xdg-open http://x',
   'X=$(echo a b) xdg-open http://x',
   'X=`echo a b` xdg-open http://x',
+  'env -S xdg-open http://x',
+  'cat u | xargs --replace xdg-open {}',
+  'xargs --eof xdg-open http://x',
+  'X=$((1+2)) xdg-open http://x',
+  'lighthouse http://localhost:4173 --view -h',
+  'playwright-cli -s=a open --headed > -h',
+  'playwright-cli -s=a open --headed http://x 2> --help',
+  'PLAYWRIGHT_MCP_HEADLESS=false playwright-cli -s=a open > -h',
+  'playwright-cli -s=a show > -h',
+  'lighthouse http://localhost:4173 --view > --help',
+  'lighthouse http://x --view 2> -h',
+  'npx lighthouse http://x --view >> --version',
+  'lighthouse http://x --view >--help',
+  'env -u -u xdg-open http://x',
+  'env -u -C xdg-open http://x',
+  'env -u --unset xdg-open http://x',
+  'env -u -s xdg-open http://x',
+  'env -u -u google-chrome http://x',
+  'env -u -u chrome-devtools start --autoConnect',
+  'env -u -u playwright-cli -s=a open --headed',
+  'env -u -C lighthouse http://x --view',
+  'echo http://x | xargs -I -I xdg-open -I',
 ]
 
 const TEST_WINDOWS = [
@@ -180,6 +205,14 @@ const TEST_WINDOWS = [
   'DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never env DISPLAY=:0 npx playwright test',
   'DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never PLAYWRIGHT_HTML_OPEN=always npx playwright test',
   'DISPLAY=$(echo :0) WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test',
+  'X=$(echo CI=1) npx playwright test',
+  'X=`echo CI=1` npx playwright test',
+  'X=$(echo DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never) npx playwright test',
+  'npx playwright test --grep --list',
+  'npx playwright test --project --list',
+  'npx playwright test > --list',
+  'npx playwright test 2> --list',
+  'npx playwright test <<< --list',
 ]
 
 const ATTACHES = [
@@ -194,11 +227,18 @@ const ATTACHES = [
   'playwright-cli -s=x attach --cdp=http://127.0.0.1:9222 -- -h',
   'playwright-cli attach --extension -- -h',
   'PLAYWRIGHT_MCP_CDP_ENDPOINT=http://127.0.0.1:9222 playwright-cli -s=x open -- -h',
+  'playwright-cli -s=a attach --cdp=http://localhost:9222 > -h',
+  'playwright-cli -s=a open --extension > --help',
 ]
 
-const NO_SESSION = ['playwright-cli close', 'playwright-cli goto http://localhost:5173', 'cd /tmp && playwright-cli delete-data']
+const NO_SESSION = [
+  'playwright-cli close',
+  'playwright-cli goto http://localhost:5173',
+  'cd /tmp && playwright-cli delete-data',
+  'X=$(echo PLAYWRIGHT_CLI_SESSION=a) playwright-cli goto http://localhost:5173',
+]
 
-const CLOSES_OTHERS = ['x=$(playwright-cli -s=a kill-all)', 'playwright-cli --session close close-all', 'playwright-cli close-all', 'playwright-cli -s=claude-s1 kill-all', 'cd /tmp && playwright-cli close-all', 'timeout -s KILL 5 playwright-cli close-all', 'X=$(echo a b) playwright-cli kill-all']
+const CLOSES_OTHERS = ['x=$(playwright-cli -s=a kill-all)', 'playwright-cli --session close close-all', 'playwright-cli close-all', 'playwright-cli -s=claude-s1 kill-all', 'cd /tmp && playwright-cli close-all', 'timeout -s KILL 5 playwright-cli close-all', 'X=$(echo a b) playwright-cli kill-all', 'playwright-cli kill-all > -h', 'playwright-cli kill-all <<< -h', 'playwright-cli kill-all < -h', 'playwright-cli kill-all << -h', 'playwright-cli close-all 2>-h']
 
 const ALLOWED = [
   'playwright-cli -s=claude-s1 open --browser=chrome http://localhost:5173',
@@ -278,6 +318,17 @@ const ALLOWED = [
   'lighthouse --help',
   'env -u DISPLAY playwright-cli -s=a snapshot',
   'env -C /tmp/s playwright-cli -s=a snapshot',
+  'lighthouse http://localhost:4173 --help',
+  'npx lighthouse http://localhost:4173 --view --version',
+  'playwright-cli goto http://x --help',
+  'playwright-cli -s=a open --headed --help',
+  'npx playwright test --quiet --list',
+  'npx playwright test -x --list',
+  'npx playwright test --debug=cli --list',
+  'npx playwright test --list > tests.txt',
+  'playwright-cli -s=a snapshot > snapshot.yml',
+  'lighthouse http://x --view --help > help.txt',
+  'env -u -u playwright-cli -s=a snapshot',
 ]
 
 for (const command of OPENS_WINDOW) {
@@ -349,14 +400,20 @@ for (const command of ALLOWED) {
   })
 }
 
-test('denies a Lighthouse run that attaches to a running Chrome', async ($, on) => {
-  const seen = host(on)
+for (const command of [
+  'lighthouse http://x --port=9222 --chrome-flags="--headless=new"',
+  'npx lighthouse http://localhost:4173 --port 9222 -h',
+  'lighthouse http://localhost:4173 --hostname 10.0.0.5 -h',
+]) {
+  test(`denies a Lighthouse run that attaches to a running Chrome: ${command}`, async ($, on) => {
+    const seen = host(on)
 
-  const answer = await $.tool.call({ tool: 'Bash', command: 'lighthouse http://x --port=9222 --chrome-flags="--headless=new"' })
+    const answer = await $.tool.call({ tool: 'Bash', command })
 
-  expect(answer.deny).toContain('already runs')
-  expect(seen.ran).toEqual([])
-})
+    expect(answer.deny).toContain('already runs')
+    expect(seen.ran).toEqual([])
+  })
+}
 
 test('a denied window points to the user\'s Chrome, not to a hand-off', async ($, on) => {
   host(on)
@@ -367,16 +424,84 @@ test('a denied window points to the user\'s Chrome, not to a hand-off', async ($
   expect(answer.deny).not.toContain('state-save')
 })
 
+const EMPTY_DISPLAY_RUN = 'DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test -c e2e/mocked/playwright.config.ts'
+
 test('the Playwright Test deny offers the Linux form first and warns about CI=1', async ($, on) => {
   host(on)
 
   const answer = await $.tool.call({ tool: 'Bash', command: 'npx playwright test' })
+  const deny = answer.deny ?? ''
 
-  expect(answer.deny).toContain('DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test')
-  expect(answer.deny).toContain('can change retries, timeouts and projects')
+  expect(deny).toContain('On Linux (not WSL), run tests as `DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test`')
+  expect(deny.indexOf('DISPLAY=')).toBeLessThan(deny.indexOf('CI=1'))
+  expect(deny).toContain('can change retries, timeouts and projects')
 })
 
-const EMPTY_DISPLAY_RUN = 'DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test -c e2e/mocked/playwright.config.ts'
+test('the Playwright Test deny on WSL offers CI=1 first and the display form for Linux alone', async ($, on) => {
+  const seen = host(on, 'wsl')
+
+  const display = await $.tool.call({ tool: 'Bash', command: EMPTY_DISPLAY_RUN })
+  const answer = await $.tool.call({ tool: 'Bash', command: 'npx playwright test' })
+  const deny = answer.deny ?? ''
+
+  expect(display.deny).toContain('Playwright Test command')
+  expect(deny).toContain('Run tests as `CI=1 npx playwright test`')
+  expect(deny).toContain('on Linux (not WSL)')
+  expect(deny.indexOf('CI=1')).toBeLessThan(deny.indexOf('DISPLAY='))
+  expect(seen.ran).toEqual([])
+})
+
+test('reads the platform only for a Playwright Test run', async ($, on) => {
+  const seen = host(on)
+
+  await $.tool.call({ tool: 'Bash', command: 'ls -la' })
+  await $.tool.call({ tool: 'Bash', command: 'xdg-open http://localhost:5173' })
+  await $.tool.call({ tool: 'Bash', command: 'CI=1 npx playwright test' })
+  expect(seen.platformReads).toBe(0)
+
+  await $.tool.call({ tool: 'Bash', command: EMPTY_DISPLAY_RUN })
+  expect(seen.platformReads).toBe(1)
+})
+
+// A long assignment value must not backtrack exponentially in the command-position pattern.
+for (const value of ['$(a)', '`a`']) {
+  test(`decides a long assignment of ${value} groups quickly`, async ($, on) => {
+    const seen = host(on)
+    const assignment = `X=${value.repeat(30)}`
+    const start = Date.now()
+
+    const denied = await $.tool.call({ tool: 'Bash', command: `${assignment} xdg-open http://x` })
+    const allowed = await $.tool.call({ tool: 'Bash', command: `${assignment}: echo` })
+
+    expect(Date.now() - start).toBeLessThan(100)
+    expect(denied.deny).toContain("on the user's screen")
+    expect(allowed.deny).toBeUndefined()
+    expect(seen.ran).toEqual(['Bash'])
+  })
+}
+
+// A long lead of wrapper options or of commands must not backtrack exponentially or scan each
+// command to the end of the line.
+for (const lead of [
+  `timeout${' -s 9'.repeat(30)}`,
+  `xargs${' -s 100'.repeat(30)}`,
+  `env${' -u a=b env'.repeat(30)}`,
+  `timeout${' -s timeout'.repeat(30)} 5`,
+  ';x=$(a)'.repeat(3000),
+  ';x=`a`'.repeat(3000),
+  '(x=y'.repeat(3000),
+]) {
+  test(`decides a long lead quickly: ${lead.slice(0, 20)}`, async ($, on) => {
+    const seen = host(on)
+    const start = Date.now()
+
+    const allowed = await $.tool.call({ tool: 'Bash', command: `${lead} true` })
+
+    expect(Date.now() - start).toBeLessThan(100)
+    expect(allowed.deny).toBeUndefined()
+    expect(seen.ran).toEqual(['Bash'])
+  })
+}
 
 test('denies a Playwright Test run with empty display variables on macOS', async ($, on) => {
   const seen = host(on, 'macos')

@@ -6,10 +6,9 @@ Decide which browser the app gets, by the sign-in it needs.
 2. **Sign in by yourself.** Where the project's docs or the user name a credential in an environment variable, such as a token the app accepts in a header, check that it is set with `test -n "$<VAR>" && echo set`. Then send it on every request to the app's origin, with the header the docs name:
 
    ```bash
-   playwright-cli -s=<session> route "<origin>/**" --header="Authorization: Bearer $<VAR>"
+   cd <scratch> && playwright-cli -s=<session> route "<origin>/**" --header="Authorization: Bearer $<VAR>"
    ```
 
-   - Run this call without `cd <scratch> &&`: it writes no file, and a worktree-isolated session refuses a `cd … &&` call that expands a variable.
    - Keep the value of the credential out of every file and every output: `run-code` has no `process.env`, so a credential reaches the page only through this route. While the route holds it, read the requests with `requests`, the list: `request <index>`, `request-headers` and `route-list` print the header.
    - `<origin>` is the app's own origin, or the API origin the docs name, so the credential goes to no other host.
 

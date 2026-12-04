@@ -11,7 +11,7 @@ disable-model-invocation: true
 
 Run each check and keep its result: OK, or the problem with the output that shows it.
 
-- **Tools** — `command -v playwright-cli chrome-devtools-mcp chrome-devtools lighthouse`, then `playwright-cli --version`, `chrome-devtools-mcp --version` and `lighthouse --version` for each one found. `lighthouse` is needed only for the score of `/web-dev:web-perf`.
+- **Tools** — `command -v playwright-cli chrome-devtools-mcp chrome-devtools lighthouse`, then `playwright-cli --version`, `chrome-devtools-mcp --version` and `lighthouse --version` for each one found. `chrome-devtools-mcp` must be 1.14.0 or later. `lighthouse` is needed only for the score of `/web-dev:web-perf`.
 - **playwright-cli browser** — `playwright-cli install-browser chrome --dry-run`: the location it names must exist. Where it names `<system>`, take the path from the troubleshooting file below.
 - **playwright-cli video** — `playwright-cli install-browser ffmpeg --dry-run` names an install location: that directory must exist.
 - **Bundled MCP** — a tool named `mcp__plugin_web-dev_chrome-devtools__list_pages` is in your tools or in the deferred tools. A tool named `mcp__chrome-devtools__<tool>` is a second chrome-devtools server, from the user's own MCP config: report it.

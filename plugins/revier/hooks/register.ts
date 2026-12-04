@@ -23,20 +23,23 @@ const SUBSTITUTION = /\$\(|`/
 // backtick, then past any assignment (`A=b revier`, `A=$(date +%s) revier`), keyword (`do
 // revier`) or wrapper that runs its arguments (`timeout 30 revier`). A development build run by
 // path (`./bin/revier`) passes. The match ends at a `;`, `&` or `|`, so it holds the arguments of
-// that one command. It is captured in a lookahead: a command substitution in those arguments is a
-// match of its own.
-const ASSIGNMENT = String.raw`\w+=(?:\$\([^()]*\)|\`[^\`]*\`|\S)*`
+// that one command. It is captured in a lookahead, its lead apart: a command substitution in those
+// arguments is a match of its own. No two alternatives of ASSIGNMENT match the same text, so a long
+// value takes no exponential backtracking. An unquoted `;`, `&`, `|` or `(` ends an assignment, so a
+// start of a command does not scan past the next.
+const ASSIGNMENT = String.raw`\w+=(?:\$\(\([^()]*\)\)|\$\([^()]*\)|\`[^\`]*\`|[^\s$\`;&|(]|\$(?!\([^()]*\))|\`(?![^\`]*\`))*`
 const KEYWORD = String.raw`if|then|elif|else|while|until|do|time|!|\{`
 const WRAPPER = String.raw`(?:command|exec|env|nohup|setsid|timeout|xargs|revier\s+each\s+--)(?:\s+(?:-\S+|\d\S*))*`
 const LEAD = String.raw`(?:^|[;&|(\`])\s*(?:(?:${ASSIGNMENT}|${KEYWORD}|${WRAPPER})\s+)*`
 const SUBCOMMAND = String.raw`(?:open|go|popup|shutdown|agent\s+(?:new|focus|close)|shell\s+new|session\s+restore)`
-const FOCUS_MOVER = new RegExp(String.raw`(?=(${LEAD}revier\s+${SUBCOMMAND}(?![\w-])[^;&|]*))`, 'g')
+const FOCUS_MOVER = new RegExp(String.raw`(?=${LEAD}(revier\s+${SUBCOMMAND}(?![\w-])[^;&|]*))`, 'g')
 
-// revier reads its flags before it acts: with one of these it prints and changes no window.
+// revier reads its flags before it acts: with one of these it prints and changes no window. They
+// are read from `revier` on, so an assignment's value is no flag of it.
 const CHANGES_NO_WINDOW = /\s(?:--dry-run|--help|-h)(?![\w=-])/
 
 // `agent new` alone has `--no-focus`: with it the tab opens and nothing is focused or raised.
-const OPENS_UNFOCUSED = new RegExp(String.raw`^${LEAD}revier\s+agent\s+new\s(?:.*\s)?--no-focus(?![\w=-])`)
+const OPENS_UNFOCUSED = /^revier\s+agent\s+new\s(?:.*\s)?--no-focus(?![\w=-])/
 
 // A line that ends in `\` continues on the next. A double-quoted string still runs its command
 // substitutions, so it stays from the first one on. Its escaped characters are blanked first: an

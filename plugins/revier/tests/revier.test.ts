@@ -68,6 +68,9 @@ const DENIED = [
   'revier agent new --no-focus -p "$(revier agent new -p y)"',
   'revier agent new --no-focus -p `revier go web`',
   'revier session restore --dry-run $(revier open y)',
+  'FREE=$(df -h /) revier open demo',
+  'X=`echo --dry-run` revier open demo',
+  'X=$((1+2)) revier open demo',
 ]
 
 const ALLOWED = [
@@ -160,6 +163,37 @@ for (const command of ALLOWED) {
     expect(answer.deny).toBeUndefined()
     expect(seen.ran).toEqual(['Bash'])
     expect(seen.toasts).toEqual([])
+  })
+}
+
+// A long assignment value must not backtrack exponentially in the command-position pattern.
+for (const value of ['$(a)', '`a`']) {
+  test(`decides a long assignment of ${value} groups quickly`, async ($, on) => {
+    const seen = host(on)
+    const assignment = `X=${value.repeat(30)}`
+    const start = Date.now()
+
+    const denied = await $.tool.call({ tool: 'Bash', command: `${assignment} revier open demo` })
+    const allowed = await $.tool.call({ tool: 'Bash', command: `${assignment}: echo` })
+
+    expect(Date.now() - start).toBeLessThan(100)
+    expect(denied.deny).toContain('the user may be typing in')
+    expect(allowed.deny).toBeUndefined()
+    expect(seen.ran).toEqual(['Bash'])
+  })
+}
+
+// A start of a command must not scan each assignment after it to the end of the line.
+for (const lead of [';x=$(a)'.repeat(3000), '(x=y'.repeat(3000)]) {
+  test(`decides many assignments quickly: ${lead.slice(0, 20)}`, async ($, on) => {
+    const seen = host(on)
+    const start = Date.now()
+
+    const allowed = await $.tool.call({ tool: 'Bash', command: `${lead} true` })
+
+    expect(Date.now() - start).toBeLessThan(100)
+    expect(allowed.deny).toBeUndefined()
+    expect(seen.ran).toEqual(['Bash'])
   })
 }
 
