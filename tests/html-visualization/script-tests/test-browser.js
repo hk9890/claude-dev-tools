@@ -104,7 +104,7 @@ chromium.launch = async function (...launchArgs) {
 // ── Paths ──────────────────────────────────────────────────────────────────
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
-const SERVER    = path.join(REPO_ROOT, 'plugins', 'html-visualization', 'bin', 'server.js');
+const SERVER    = path.join(REPO_ROOT, 'plugins', 'html-visualization', 'libexec', 'server.js');
 const REF_DIR   = path.join(REPO_ROOT, 'plugins', 'html-visualization', 'references');
 const VIS_TMPL  = path.join(REF_DIR, 'visualize-template.html');
 const FB_TMPL   = path.join(REF_DIR, 'feedback-template.html');

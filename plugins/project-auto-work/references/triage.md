@@ -21,7 +21,7 @@ correct. Placeholders:
 | Any other settled proposal, an open `local` proposal, a question, a finding without a proposal, an aborted run's remediation | 2 | A taskmgr bug, chore or task |
 | Open `cross-cutting` proposal | 3 | A taskmgr doc, label `kind:design`. The finding's other proposals make an item of their own; a finding with none is in the doc alone |
 
-`bin/triage-plan.py` applies the tiers, the fix gates and the dedup. Each row of the final
+`libexec/triage-plan.py` applies the tiers, the fix gates and the dedup. Each row of the final
 summary names the rule that placed its item, so read the reason there rather than
 re-deriving it. A tier-1 fix that fails its proving check is filed as tier 2 with the
 failure in its body, or, where an earlier run filed the item, commented on that item. Every filed item carries the label `source:project-auto-work` and one
@@ -85,7 +85,7 @@ item is filed instead of fixed: the fix agent pushes to `origin`.
 ## 3. Plan
 
 ```bash
-python3 "<PLUGIN>/bin/triage-plan.py" --tool <tool> --out "<scratch>/triage" \
+python3 "<PLUGIN>/libexec/triage-plan.py" --tool <tool> --out "<scratch>/triage" \
   --result "<output-file>" --tasks "<scratch>/tasks.json" \
   --audited-head "<audited-head>" --current-head "<current-head>" --scope "<scope>" \
   [--prs "<scratch>/prs.json"] [--pr-base "<pr-base>"]
@@ -109,7 +109,7 @@ that has no body, and it records every item.
 ## 5. File
 
 ```bash
-python3 "<PLUGIN>/bin/triage-file.py" --plan-dir "<scratch>/triage" \
+python3 "<PLUGIN>/libexec/triage-file.py" --plan-dir "<scratch>/triage" \
   --workflow-result "<triage-output-file>" --repo-root "<path>"
 ```
 

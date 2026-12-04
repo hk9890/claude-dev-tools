@@ -26,10 +26,10 @@ plugins/<plugin-name>/
     icon.png             # made by scripts/generate-plugin-icons.py, never by hand
   agents/                # subagents (.md)
   assets/                # static files the plugin serves or bundles
-  bin/                   # bundled executables
   commands/              # slash commands (.md)
   evals/                 # plugin eval cases (mise run test-triggers)
   hooks/                 # hooks.json, and the hooks module it names when the plugin is a mod
+  libexec/               # executables the plugin runs by path (decision 0003)
   output-styles/         # output styles (.md)
   references/            # .md or workflow .js shared by two or more of its skills, reached with ../..
   scripts/               # build-time scripts, not loaded at runtime
