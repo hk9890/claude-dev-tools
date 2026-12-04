@@ -18,6 +18,16 @@ type Lease = { id: string; owner: string; ssh_config: string }
 // id; the main agent can release them all, the leases its subagents hand back included.
 const ownerOf = (sessionId: string, agentId?: string) => (agentId ? `claude-${sessionId}-${agentId}` : `claude-${sessionId}`)
 
+// A werft lease, read without the surface: werft takes only boolean flags before the command, so
+// the first word after `werft` that is no flag names it.
+function isLease(command: string): boolean {
+  const [first, ...rest] = command.trim().split(/\s+/)
+  return first === 'werft' && rest.find(word => !word.startsWith('-')) === 'lease'
+}
+
+// Each word of a command that is the owner, alone or after a flag's `=`.
+const wordsNaming = (owner: string) => new RegExp(`(?<=[\\s=])${owner.replace(/[^A-Za-z0-9_-]/g, '\\$&')}(?=\\s|$)`, 'g')
+
 // The subagents of each session that leased, whose owners the session end releases. A hot reload
 // of the mod forgets them; their leases then live until they expire.
 const leasingAgents = new Map<string, Set<string>>()
@@ -130,7 +140,7 @@ export const register: Register = on => {
     const surface = isWerft ? await surfaceOf($) : undefined
 
     if (isWerft && !surface) {
-      $.ui.log('werft: `werft --json help` shows no agent commands, so each werft command asks: the mod needs werft v0.10.0 or later', { to: 'debug' })
+      $.ui.log('werft: `werft --json help` printed no agent surface, so each werft command asks: a werft before v0.10.0 prints none', { to: 'debug' })
     }
 
     const found = isAsked ? agentCommand(command ?? '', surface) : undefined
@@ -159,18 +169,14 @@ export const register: Register = on => {
   })
 
   // A lease of a subagent with the owner of the session takes the owner of that agent, in each
-  // word that names it, whichever flag werft reads it for. The session end releases that owner. A
-  // lease in a form the mod reads that cannot take it does not run: under the owner of the
-  // session, any agent could release it. Any other form keeps the engine's question, and so does
-  // each lease where werft shows no surface or cannot show it: one the user lets run keeps the
-  // owner of the session.
+  // word that names it, whichever flag werft reads it for, also where werft shows no surface. The
+  // session end releases that owner. A lease that cannot take it does not run: under the owner of
+  // the session, any agent could release it.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const { command, agentId } = e
-    const surface = agentId && namesWerft(command) ? await surfaceOf($).catch(() => undefined) : undefined
-    const owner = agentId ? agentCommand(command, surface)?.owner : undefined
-    const sessionId = owner === undefined ? undefined : await $.session.id()
+    const sessionId = agentId && isLease(command) ? await $.session.id() : undefined
 
-    if (!agentId || sessionId === undefined || ![ownerOf(sessionId), ownerOf(sessionId, agentId)].includes(owner ?? '')) {
+    if (!agentId || sessionId === undefined || ![ownerOf(sessionId), ownerOf(sessionId, agentId)].some(owner => wordsNaming(owner).test(command))) {
       return next(e)
     }
 
@@ -179,10 +185,8 @@ export const register: Register = on => {
     }
 
     leasingAgents.set(sessionId, (leasingAgents.get(sessionId) ?? new Set()).add(agentId))
-    const sessionOwner = ownerOf(sessionId).replace(/[^A-Za-z0-9_-]/g, '\\$&')
-    const sessionOwnerWord = new RegExp(`(?<=[\\s=])${sessionOwner}(?=\\s|$)`, 'g')
 
-    return next({ ...e, command: command.replace(sessionOwnerWord, () => ownerOf(sessionId, agentId)) })
+    return next({ ...e, command: command.replace(wordsNaming(ownerOf(sessionId)), () => ownerOf(sessionId, agentId)) })
   }).catch(($, e, next) => (next.called ? next(e) : { deny: `werft: the lease could not take the owner of this agent: ${next.error.message ?? next.error.kind}` }))
 
   on('session.end', async ($, e, next) => {

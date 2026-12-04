@@ -96,11 +96,12 @@ function werft(list: Token[], surface: Surface | undefined): AgentCommand | unde
   const words = list.map(token => wordOf(token) ?? '')
   const end = words.indexOf('--')
   const globals = surface.flags.filter(flag => flag.boolean && !flag.user_only).map(flag => `--${flag.name}`)
+  const userGlobals = surface.flags.filter(flag => flag.user_only).map(flag => `--${flag.name}`)
   const [name, ...args] = words.slice(1).filter((word, at) => !globals.includes(word) || (end !== -1 && at + 1 > end))
-  const agentCommand = surface.commands.find(known => known.agent && known.name === name)
-  const flags = agentCommand?.flags ?? []
-  const isOfTheUser = (arg: string) => flags.some(flag => flag.user_only && flag.name === flagName(arg))
-  const parsed = words[0] === 'werft' && agentCommand && !args.some(isOfTheUser) ? flagsOf(args, flags) : undefined
+  const known = surface.commands.find(entry => entry.agent && entry.name === name)
+  const flags = known?.flags ?? []
+  const isOfTheUser = (arg: string) => userGlobals.includes(arg) || flags.some(flag => flag.user_only && flag.name === flagName(arg))
+  const parsed = words[0] === 'werft' && known && !args.some(isOfTheUser) ? flagsOf(args, flags) : undefined
 
   if (!parsed) {
     return undefined

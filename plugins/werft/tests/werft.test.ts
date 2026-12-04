@@ -140,13 +140,15 @@ for (const { name, help } of [
   { name: 'shows no surface', help: OLD_HELP },
   { name: 'cannot start its help', help: null },
 ]) {
-  test(`under a werft that ${name}, a lease of a subagent the user lets run keeps its words`, async ($, on) => {
+  test(`under a werft that ${name}, a lease of a subagent the user lets run takes the owner of that agent`, async ($, on) => {
     const seen = host(on, { help })
 
     const answer = await $.tool.call({ tool: 'Bash', command: 'werft --json lease ubuntu-26-04 --owner claude-s1', agentId: 'ag1' })
+    await $.session.end(END)
 
     expect(answer.deny).toBeUndefined()
-    expect(seen.ran).toEqual(['werft --json lease ubuntu-26-04 --owner claude-s1'])
+    expect(seen.ran).toEqual(['werft --json lease ubuntu-26-04 --owner claude-s1-ag1'])
+    expect(seen.released).toEqual(['claude-s1', 'claude-s1-ag1'])
   })
 }
 
@@ -546,7 +548,7 @@ for (const command of ASKED) {
   })
 }
 
-const NO_SURFACE_LOG = 'werft: `werft --json help` shows no agent commands, so each werft command asks: the mod needs werft v0.10.0 or later'
+const NO_SURFACE_LOG = 'werft: `werft --json help` printed no agent surface, so each werft command asks: a werft before v0.10.0 prints none'
 
 // A werft that adds a command or a flag needs no release of the plugin.
 const withSurface = (lease: object[], ...added: object[]) =>
@@ -554,7 +556,7 @@ const withSurface = (lease: object[], ...added: object[]) =>
     flags: [...SURFACE.flags, flag('quiet', true), flag('trace', true, true), flag('profile', false)],
     commands: [...SURFACE.commands.map(command => (command.name === 'lease' ? { ...command, flags: [...(command.flags ?? []), ...lease] } : command)), ...added],
   })
-const NEWER_HELP = withSurface([flag('console', true, true), flag('disk', false)], { name: 'inspect', agent: true, flags: [flag('all', true)] }, { name: 'destroy', agent: false })
+const NEWER_HELP = withSurface([flag('console', true, true), flag('disk', false)], { name: 'inspect', agent: true, flags: [flag('all', true), flag('trace', true)] }, { name: 'destroy', agent: false })
 
 for (const command of ['werft --json inspect ab12cd --all', 'werft --json lease ubuntu-26-04 --disk 20 --owner claude-s1', 'werft --json --quiet leases', 'werft leases --quiet']) {
   test(`allows by a newer surface: ${command}`, async ($, on) => {
@@ -574,6 +576,7 @@ for (const command of [
   'werft --json --trace leases',
   'werft --json --profile x leases',
   'werft --json -quiet leases',
+  'werft --json inspect ab12cd --trace',
   'werft leases -- --quiet',
 ]) {
   test(`keeps the question by a newer surface: ${command}`, async ($, on) => {
