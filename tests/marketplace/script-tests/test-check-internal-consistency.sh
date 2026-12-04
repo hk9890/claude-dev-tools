@@ -349,7 +349,7 @@ test_skill_ref_scans_listed_only() {
 
   assert_exit "skill-ref-listed: nested checkout and ignored markdown are not scanned" 0 \
     python3 "$SCRIPT" --repo-root "$tmp_dir" \
-      --skip-sections --skip-versions --skip-descriptions --skip-uniformity
+      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-layout
 
   # A new doc not yet added must fail, or the assertion above would also pass
   # against a check that scanned nothing at all.
@@ -453,6 +453,37 @@ test_section_ref_walks_untracked_nested_root() {
   rm -rf "$tmp_dir"
 }
 
+# 23. Plugin-root layout: a folder the OVERVIEW.md layout does not list fails, in a
+#     git checkout and in a walked tree; a listed one passes.
+test_layout_unlisted_folder() {
+  local tmp_dir
+  tmp_dir=$(mktemp -d) || { printf 'FAIL: mktemp -d unavailable — fixture not built\n'; exit 1; }
+  mkdir -p "$tmp_dir/docs" "$tmp_dir/plugins/p/skills/s" "$tmp_dir/walked"
+  printf '# Overview\n\n## Plugin directory layout\n\n```text\nplugins/<plugin-name>/\n  skills/   # skills\n```\n\n## Finding things\n\n```\n  libexec/\n```\n' \
+    > "$tmp_dir/docs/OVERVIEW.md"
+  printf -- '---\nname: s\n---\n' > "$tmp_dir/plugins/p/skills/s/SKILL.md"
+  git -C "$tmp_dir" init -q
+  git -C "$tmp_dir" add -A
+
+  assert_exit "layout-listed: a listed plugin-root folder passes" 0 \
+    python3 "$SCRIPT" --repo-root "$tmp_dir" \
+      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs
+
+  mkdir -p "$tmp_dir/plugins/p/libexec"
+  printf '#!/bin/sh\n' > "$tmp_dir/plugins/p/libexec/tool"
+  assert_output_contains "layout-unlisted: names the unlisted folder" "plugins/p/libexec/: the Plugin directory layout" \
+    python3 "$SCRIPT" --repo-root "$tmp_dir" \
+      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs
+
+  cp -r "$tmp_dir/docs" "$tmp_dir/plugins" "$tmp_dir/walked/"
+  printf 'not a plugin\n' > "$tmp_dir/walked/plugins/README"
+  assert_output_contains "layout-walked: an unlisted folder fails in a tree git does not track" "plugins/p/libexec/: the Plugin directory layout" \
+    python3 "$SCRIPT" --repo-root "$tmp_dir/walked" \
+      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs
+
+  rm -rf "$tmp_dir"
+}
+
 # ── run all tests ─────────────────────────────────────────────────────────────
 
 test_live_repo_passes
@@ -477,6 +508,7 @@ test_section_ref_scans_listed_only
 test_section_ref_under_notes_parent
 test_section_ref_skips_deleted_tracked
 test_section_ref_walks_untracked_nested_root
+test_layout_unlisted_folder
 
 printf '\n'
 printf 'Results: %d passed, %d failed\n' "$PASS" "$FAIL"

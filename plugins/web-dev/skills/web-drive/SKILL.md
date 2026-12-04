@@ -1,7 +1,7 @@
 ---
 name: web-drive
 description: "Use a web app in a browser, headless through playwright-cli or in the user's own Chrome through the chrome-devtools MCP, and record a video of each feature working."
-when_to_use: "Use when a task needs to open, use or check a web page or web app in a browser, or to show the user a feature working. Triggers on 'test it in the browser', 'check it in my Chrome', 'record a demo'. Also loaded by name when a project's run docs or another skill send a web UI here. Not for page-load numbers (`/web-dev:web-perf`), or an app with no web UI (the built-in `run`)."
+when_to_use: "Use when a task needs to open, use or check a web page or web app in a browser, or to show the user a feature working. Triggers on 'test it in the browser', 'check it in my Chrome', 'record a demo'. Also loaded by name when a project's run docs or another skill send a web UI here. Not for page-load numbers (`/web-dev:web-perf`), a terminal UI (`tui-dev:tui-drive`), or an app with no UI (the built-in `run`)."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/scripts/playwright-guide.sh"*)
 ---
 
