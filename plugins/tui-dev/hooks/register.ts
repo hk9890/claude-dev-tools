@@ -28,8 +28,8 @@ const ALL_CONTAINERS =
 
 // Copied from revier's guard (plugins/revier/hooks/register.ts), as web-dev's guard
 // (plugins/web-dev/hooks/register.ts) also is: HEREDOC_BODY, NOT_RUN, ESCAPED, SUBSTITUTION,
-// ASSIGNMENT, KEYWORD and the shape of LEAD. A change to them in one is a change to all three. Like
-// web-dev's, this guard keeps a quoted string's text.
+// ASSIGNMENT, KEYWORD, WRAPPER_VALUE_OPTION and the shape of LEAD. A change to them in one is a
+// change to all three. Like web-dev's, this guard keeps a quoted string's text.
 const HEREDOC_BODY = /((?<!<)<<-?[ \t]*(["']?)([\w-]+)\2.*\n)[\s\S]*?^[ \t]*\3$/gm
 const NOT_RUN = /\\(?:\r?\n|[\s\S])|(?<=^|\s)#.*|'[^']*'|"(?:\\[\s\S]|[^"\\])*"/gm
 const ESCAPED = /\\[\s\S]/g
@@ -41,9 +41,12 @@ const FILL = '\u0001'
 const QUOTED = '\u0002'
 const QUOTED_SEPARATORS = /[\s;&|()`]/g
 
-const ASSIGNMENT = String.raw`\w+=\S*`
+const ASSIGNMENT = String.raw`\w+=(?:\$\(\([^()]*\)\)|\$\([^()]*\)|\`[^\`]*\`|[^\s$\`;&|(]|\$(?!\([^()]*\))|\`(?![^\`]*\`))*`
 const KEYWORD = String.raw`if|then|elif|else|while|until|do|time|!|\{`
-const WRAPPER = String.raw`(?:command(?!\s+-[vV])|exec|env|nohup|setsid|timeout|xargs)(?:\s+(?:-\S+|\d\S*))*`
+// Like getopt, a wrapper option that takes a value takes the next word, a dash-led one too
+// (`env -u -u cmd`, `xargs -I -I cmd`).
+const WRAPPER_VALUE_OPTION = String.raw`(?:-[uCsIadE]|--unset|--chdir|--signal|--kill-after|--arg-file|--delimiter)(?!\S)`
+const WRAPPER = String.raw`(?:command(?!\s+-[vV])|exec|env|nohup|setsid|timeout|xargs)(?:\s+(?:${WRAPPER_VALUE_OPTION}\s+\S+|(?!${WRAPPER_VALUE_OPTION})-\S+|\d\S*))*`
 const LEAD = String.raw`(?:^|[;&|(\`])\s*(?:(?:${ASSIGNMENT}|${KEYWORD}|${WRAPPER})\s+)*`
 const LEADING = new RegExp(String.raw`^[;&|(\`]?\s*(?:(?:${ASSIGNMENT}|${KEYWORD}|${WRAPPER})\s+)*`)
 

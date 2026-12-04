@@ -9,7 +9,8 @@ const DENY_REASON =
 
 // The guards of web-dev (plugins/web-dev/hooks/register.ts) and tui-dev
 // (plugins/tui-dev/hooks/register.ts) keep a copy of HEREDOC_BODY, NOT_RUN, ESCAPED, SUBSTITUTION,
-// ASSIGNMENT, KEYWORD and the shape of LEAD. A change to them here is a change to those copies too.
+// ASSIGNMENT, KEYWORD, WRAPPER_VALUE_OPTION and the shape of LEAD. A change to them here is a
+// change to those copies too.
 //
 // Text the shell does not run, so a commit message, a heredoc or a grep pattern that mentions the
 // command passes: a heredoc body, then a comment or a quoted string. An escaped character is
@@ -20,22 +21,30 @@ const ESCAPED = /\\[\s\S]/g
 const SUBSTITUTION = /\$\(|`/
 
 // `revier` must sit in command position: first on a line or after `;`, `&`, `|`, `(` or a
-// backtick, then past any assignment (`A=b revier`), keyword (`do revier`) or wrapper that runs its
-// arguments (`timeout 30 revier`). A development build run by path (`./bin/revier`) passes. The
+// backtick, then past any assignment (`A=b revier`, `A=$(date +%s) revier`), keyword (`do
+// revier`) or wrapper that runs its arguments, with the values of its options (`timeout -s KILL 30
+// revier`, `env -u DISPLAY revier`). A development build run by path (`./bin/revier`) passes. The
 // match ends at a `;`, `&` or `|`, so it holds the arguments of that one command. It is captured in
-// a lookahead: a command substitution in those arguments is a match of its own.
-const ASSIGNMENT = String.raw`\w+=\S*`
+// a lookahead, its lead apart: a command substitution in those arguments is a match of its own. No
+// two alternatives of ASSIGNMENT or of WRAPPER match the same text, so a long lead takes no
+// exponential backtracking. An unquoted `;`, `&`, `|` or `(` ends an assignment, so a
+// start of a command does not scan past the next.
+const ASSIGNMENT = String.raw`\w+=(?:\$\(\([^()]*\)\)|\$\([^()]*\)|\`[^\`]*\`|[^\s$\`;&|(]|\$(?!\([^()]*\))|\`(?![^\`]*\`))*`
 const KEYWORD = String.raw`if|then|elif|else|while|until|do|time|!|\{`
-const WRAPPER = String.raw`(?:command|exec|env|nohup|setsid|timeout|xargs|revier\s+each\s+--)(?:\s+(?:-\S+|\d\S*))*`
+// Like getopt, a wrapper option that takes a value takes the next word, a dash-led one too
+// (`env -u -u revier`, `xargs -I -I revier`).
+const WRAPPER_VALUE_OPTION = String.raw`(?:-[uCsIadE]|--unset|--chdir|--signal|--kill-after|--arg-file|--delimiter)(?!\S)`
+const WRAPPER = String.raw`(?:command|exec|env|nohup|setsid|timeout|xargs|revier\s+each\s+--)(?:\s+(?:${WRAPPER_VALUE_OPTION}\s+\S+|(?!${WRAPPER_VALUE_OPTION})-\S+|\d\S*))*`
 const LEAD = String.raw`(?:^|[;&|(\`])\s*(?:(?:${ASSIGNMENT}|${KEYWORD}|${WRAPPER})\s+)*`
 const SUBCOMMAND = String.raw`(?:open|go|popup|shutdown|agent\s+(?:new|focus|close)|shell\s+new|session\s+restore)`
-const FOCUS_MOVER = new RegExp(String.raw`(?=(${LEAD}revier\s+${SUBCOMMAND}(?![\w-])[^;&|]*))`, 'g')
+const FOCUS_MOVER = new RegExp(String.raw`(?=${LEAD}(revier\s+${SUBCOMMAND}(?![\w-])[^;&|]*))`, 'g')
 
-// revier reads its flags before it acts: with one of these it prints and changes no window.
+// revier reads its flags before it acts: with one of these it prints and changes no window. They
+// are read from `revier` on, so an assignment's value is no flag of it.
 const CHANGES_NO_WINDOW = /\s(?:--dry-run|--help|-h)(?![\w=-])/
 
 // `agent new` alone has `--no-focus`: with it the tab opens and nothing is focused or raised.
-const OPENS_UNFOCUSED = new RegExp(String.raw`^${LEAD}revier\s+agent\s+new\s(?:.*\s)?--no-focus(?![\w=-])`)
+const OPENS_UNFOCUSED = /^revier\s+agent\s+new\s(?:.*\s)?--no-focus(?![\w=-])/
 
 // A line that ends in `\` continues on the next. A double-quoted string still runs its command
 // substitutions, so it stays from the first one on. Its escaped characters are blanked first: an

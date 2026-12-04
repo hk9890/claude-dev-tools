@@ -12,7 +12,7 @@ With no page, ask the user which page to measure. With `--compare <git-ref>`, me
 
 ## 1. Check the tools
 
-Run `command -v chrome-devtools lighthouse`. Without `chrome-devtools`, stop: tell the user it installs with `npm install -g chrome-devtools-mcp`. Without `lighthouse`, measure the traces only, and report that the score was skipped because `lighthouse` (`npm install -g lighthouse`) is not on PATH.
+Where a `chrome-devtools` or `lighthouse` call fails because the command is not found, read `<base directory for this skill>/../../references/troubleshooting.md` and follow it. The `../..` is the plugin-root layout: `web-drive` and `web-doctor` read the same file. Where `lighthouse` stays missing, measure the traces only, and report that the score was skipped.
 
 Run `chrome-devtools status`. Where it is running, another session may be using it, and `start` restarts it: ask the user before you go on.
 
@@ -20,7 +20,7 @@ Make `<scratch>` as `<session scratchpad>/web-perf`, or `${TMPDIR:-/tmp}/web-per
 
 ## 2. Serve a production build
 
-Measure a production build, never the dev server: a dev server sends unbundled, unminified code. Take the build command and the command that serves the build from the project's run docs. Where they name no build or no way to serve it, stop and tell the user which is missing. Run the build and wait for it to exit. Then read `<base directory for this skill>/../../references/start-app.md` and follow it, with the serve command as the start command. The `../..` is the plugin-root layout: `web-drive` reads the same file. `<url>` is the `<url>` that file prints, with the page from the scope appended.
+Measure a production build, never the dev server: a dev server sends unbundled, unminified code. Take the build command and the command that serves the build from the project's run docs. Where they name no build or no way to serve it, stop and tell the user which is missing. Run the build and wait for it to exit. Then read `<base directory for this skill>/../../references/start-app.md` and follow it, with the serve command as the start command. `<url>` is the `<url>` that file prints, with the page from the scope appended.
 
 For `--compare`, build the ref in its own worktree (`git worktree add --detach <scratch>/base <git-ref>`, as the ref may be checked out elsewhere), after the setup the project's docs name for a fresh checkout. Serve one build at a time, take each URL from its own ready line, and put `base-` in front of the file names of the ref's runs.
 
