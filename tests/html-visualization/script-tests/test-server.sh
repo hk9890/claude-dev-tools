@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-server.sh — integration tests for plugins/html-visualization/bin/server.js
+# test-server.sh — integration tests for plugins/html-visualization/libexec/server.js
 #
 # Tests start the real server and issue real HTTP requests via curl.
 # Covers:
@@ -28,7 +28,7 @@ set -uo pipefail
 
 REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 [[ -n "$REPO_ROOT" ]] || { printf 'FAIL: cannot resolve repo root from %s\n' "${BASH_SOURCE[0]}" >&2; exit 1; }
-SERVER="$REPO_ROOT/plugins/html-visualization/bin/server.js"
+SERVER="$REPO_ROOT/plugins/html-visualization/libexec/server.js"
 ASSETS_DIR="$REPO_ROOT/plugins/html-visualization/assets"
 
 PASS=0

@@ -5,7 +5,7 @@ This document is the single source of truth for the HTML vocabulary Claude must 
 ## How it works
 
 1. Claude writes a complete HTML file based on `ask-template.html` (also in this references directory).
-2. The file is served by `bin/server.js`, which injects a CSRF token and serves the skill's assets from `assets/ask/` and `assets/shared/`.
+2. The file is served by `libexec/server.js`, which injects a CSRF token and serves the skill's assets from `assets/ask/` and `assets/shared/`.
 3. `assets/ask/app.js` reads the widget DOM and assembles the `/submit` payload.
 4. On submit, the server writes a feedback file and exits — re-invoking Claude.
 

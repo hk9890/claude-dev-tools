@@ -25,4 +25,4 @@ rendering and loop, and points on to the shared serve procedure and authoring
 guidelines.
 
 The `../..` is deliberate: this plugin takes the plugin-root layout, with
-`references/`, `bin/`, and `assets/` shared by all three mode skills.
+`references/`, `libexec/`, and `assets/` shared by all three mode skills.
