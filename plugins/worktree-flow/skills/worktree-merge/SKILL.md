@@ -63,7 +63,7 @@ Done when `<default>` is at `<remote>/<default>` or git refused, the merged bran
 
 The issues are those the PR resolves, as its body or this conversation names them. Where an available skill covers their tracker, call the Skill tool with it, even where it loaded earlier in this session; else use the tracker's own CLI where it is installed. Where neither reaches the tracker, leave each issue open with that reason.
 
-For each issue still open, check its criteria, else what its body asks for, against what merged: the files at `<remote>/<default>`, and the PR's evidence for a criterion that needs a run. Close each issue whose criteria all hold, without asking. Its close reason names each criterion, else each thing its body asks for, and its result (the file, the command and its output, or the PR evidence that showed it), then the PR's URL.
+An issue's criteria are its acceptance criteria, else each thing its body asks for. For each issue still open, check its criteria against what merged: the files at `<remote>/<default>`, and the PR's evidence for a criterion that needs a run. Close each issue whose criteria all hold, without asking. Its close reason names each criterion with its result (the file, the command and its output, or the PR evidence that showed it), then the PR's URL.
 
 Done when each issue is closed, or open with the reason.
 
