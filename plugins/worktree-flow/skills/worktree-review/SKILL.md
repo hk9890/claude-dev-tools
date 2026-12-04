@@ -46,7 +46,7 @@ Done when the rules review finished or is reported as skipped, the code review f
 Edit the body as `gh pr view <pr-number> --json body` prints it now, with `gh pr edit <pr-number> --body-file` from a file outside the checkout. Put the **Review** line in the list under `## Evidence`, else as the last line, in place of an older one; where the code review did not run again, keep its part of the older line. Bring each **Gate** and **Driven** line that this run ran again up to date.
 
 ```markdown
-- **Review:** `project-review-change --fix`: <fixes applied, fixes not applied and open questions, or no written rules, or skipped and why>; suggested rule additions: <each as `<document>`: <the rule in one sentence>, or none>; `code-review <effort>`: <findings applied, dropped, and kept as open questions>, through `<head commit>`
+- **Review:** `project-review-change --fix`: <fixes applied, fixes not applied and open questions, or no written rules, or skipped and why>; rule proposals: <each as `<document>`: <the rule in one sentence>, or none>; `code-review <effort>`: <findings applied, dropped, and kept as open questions>, through `<head commit>`
 ```
 
 `<head commit>` is the full `git rev-parse HEAD` after the last push. Keep `;` and `through` out of each placeholder: they split the line.
