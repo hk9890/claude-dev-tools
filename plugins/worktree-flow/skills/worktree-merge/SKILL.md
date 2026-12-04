@@ -65,7 +65,7 @@ The issues are those the PR resolves, as its body or this conversation names the
 
 An issue's criteria are its acceptance criteria (its success criteria on an epic), else each thing its body asks for. The close rules of the tracker's skill or guide, such as a comment that changes the scope, win over this step. For each issue still open, check its criteria against what merged: the files at `<remote>/<default>`, read with `git show <remote>/<default>:<path>` or a command run against that tree, and the PR's evidence for a criterion that needs a run. Close each issue whose criteria all hold, without asking. Its close text (`--reason` in taskmgr, `--comment` in gh) names each criterion with its result (the file, the command and its output, or the PR evidence that showed it), then the PR's URL.
 
-Done when each issue is closed, or open with the reason.
+Done when each issue is closed with a close text that names each criterion with its result, or open with the reason.
 
 ## 6. Report
 

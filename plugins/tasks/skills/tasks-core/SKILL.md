@@ -9,7 +9,7 @@ allowed-tools: Bash(taskmgr *)
 
 !`taskmgr commands tree >/dev/null 2>&1 && taskmgr guide 2>/dev/null || echo "STOP: taskmgr v0.11.0 or later is not on PATH, so the guide did not print. Read <base directory for this skill>/references/troubleshooting.md and follow it."`
 
-Read each `taskmgr guide` topic whole, never cut by `head`, `tail` or any other filter: this store's own rules come after taskmgr's text.
+Read each `taskmgr guide` topic whole, never cut by `head`, `tail` or any other filter: where a topic says this store adds rules, they come after taskmgr's text.
 
 ## Status before implementation
 
