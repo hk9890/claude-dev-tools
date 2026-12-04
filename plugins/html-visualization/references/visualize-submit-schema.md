@@ -29,7 +29,7 @@ clicked Send with an empty or whitespace-only box (the UI trims before submittin
 ## Submit is optional here — three outcomes, all exit 0
 
 Visualize is the only mode the server runs with submit optional
-(`submitOptional = mode === 'visualize'` in `bin/server.js`), so an empty message
+(`submitOptional = mode === 'visualize'` in `libexec/server.js`), so an empty message
 is a valid way to finish rather than a bad request:
 
 | Condition | Server action |

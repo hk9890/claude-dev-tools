@@ -692,7 +692,7 @@ async function main() {
   eq('dry streak: two genuinely consecutive dry iterations still stop the run',
     'dry', interrupted.ret && interrupted.ret.stop_reason);
 
-  // ── triage contract: bin/triage-plan.py links proposals to findings by id ────────
+  // ── triage contract: libexec/triage-plan.py links proposals to findings by id ────────
   {
     const s = helpers.REPORT_SCHEMA.properties;
     eq('report schema: finding requires id', true, s.findings.items.required.includes('id'));

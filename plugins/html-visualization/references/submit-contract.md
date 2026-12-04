@@ -1,6 +1,6 @@
 # The `/submit` contract (shared by every mode)
 
-What `bin/server.js` guarantees for a submit, in every mode. The per-mode
+What `libexec/server.js` guarantees for a submit, in every mode. The per-mode
 `<mode>-submit-schema.md` files own the payload shape and nothing here.
 
 The server is **schema-agnostic** — it accepts any JSON object, stamps

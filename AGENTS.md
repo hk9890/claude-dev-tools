@@ -18,7 +18,7 @@ Every route below is **mandatory, not advisory**. Load the document BEFORE the f
 
 ### Changing a decided design
 
-**MUST read the records in [docs/decisions/](docs/decisions/) that bear on the change before editing `.claude-plugin/marketplace.json`, a `plugins/*/.claude-plugin/plugin.json`, `scripts/check-internal-consistency.py`, or the frontmatter of a `SKILL.md`, or adding a skill, or adding or moving a file under a plugin-root `references/`, `bin/` or `workflows/`.** Each holds a decision in force, and a change against one is the user's call — name the record and ask.
+**MUST read the records in [docs/decisions/](docs/decisions/) that bear on the change before editing `.claude-plugin/marketplace.json`, a `plugins/*/.claude-plugin/plugin.json`, `scripts/check-internal-consistency.py`, or the frontmatter of a `SKILL.md`, or adding a skill, or adding or moving a file under a plugin-root `references/`, `libexec/`, `bin/` or `workflows/`.** Each holds a decision in force, and a change against one is the user's call — name the record and ask.
 
 ### Writing project docs
 

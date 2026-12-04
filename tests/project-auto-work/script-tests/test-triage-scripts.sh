@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-triage-scripts.sh — unit tests for plugins/project-auto-work/bin/triage-plan.py
+# test-triage-scripts.sh — unit tests for plugins/project-auto-work/libexec/triage-plan.py
 # and triage-file.py. Wraps test-triage-scripts.py (same directory).
 #
 # Exit codes:
