@@ -48,7 +48,7 @@ git grep -n '<plugin>:<skill>' -- plugins                      # references by q
 ls -d plugins/*/hooks                                          # which plugins define hooks
 git grep -l '"modules"' -- 'plugins/*/hooks/hooks.json'        # which of them are mods
 git ls-files 'plugins/*/agents/*.md' 'plugins/*/workflows/*.js' 'plugins/*/skills/*/workflows/*.js' 'plugins/*/references/*.js'
-taskmgr where                                                  # the issue tracker: a central taskmgr store outside the repo
+taskmgr where                                                  # the issue tracker: a central taskmgr store outside the repo, where this machine has one (else `kind: none`)
 ```
 
 ## External references
