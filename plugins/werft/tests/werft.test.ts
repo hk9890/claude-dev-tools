@@ -11,10 +11,47 @@ function ran(exitCode: number, stdout: string): { value: ProcessRunResult } {
   return { value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
 }
 
+const flag = (name: string, boolean: boolean, user_only = false) => ({ name, boolean, user_only })
+
+// What `werft --json help` prints of the surface, in the fields the mod reads.
+const SURFACE = {
+  flags: [flag('json', true)],
+  commands: [
+    { name: 'completion', agent: false },
+    { name: 'extend', agent: true, flags: [flag('for', false)] },
+    { name: 'guide', agent: true },
+    { name: 'help', agent: true },
+    { name: 'images', agent: true, flags: [flag('prune', true, true), flag('y', true, true), flag('yes', true, true)] },
+    {
+      name: 'lease',
+      agent: true,
+      flags: [flag('cpus', false), flag('desktop', true), flag('for', false), flag('memory', false), flag('owner', false), flag('stock', false), flag('tier', false), flag('view', true, true)],
+    },
+    { name: 'leases', agent: true },
+    { name: 'list', agent: false },
+    { name: 'migrate', agent: false, flags: [flag('y', true), flag('yes', true)] },
+    { name: 'prepare', agent: false, flags: [flag('recipe', false), flag('y', true), flag('yes', true)] },
+    { name: 'provision', agent: false, flags: [flag('key', false), flag('recipe', false), flag('y', true), flag('yes', true)] },
+    { name: 'reap', agent: true },
+    { name: 'release', agent: true, flags: [flag('owner', false)] },
+    { name: 'reset', agent: false, flags: [flag('y', true), flag('yes', true)] },
+    { name: 'seal', agent: false, flags: [flag('recipe', false), flag('y', true), flag('yes', true)] },
+    { name: 'snapshot', agent: false, flags: [flag('replace', true)] },
+    { name: 'snapshots', agent: false },
+    { name: 'start', agent: false, flags: [flag('view', true)] },
+    { name: 'stop', agent: false, flags: [flag('f', true), flag('force', true)] },
+    { name: 'version', agent: false },
+  ],
+}
+const HELP = JSON.stringify(SURFACE)
+// The help of werft v0.9.1, which shows no agent commands and no global flags.
+const OLD_HELP = JSON.stringify({ commands: SURFACE.commands.map(({ name }) => ({ name, args: '', summary: '' })), exit_codes: { ok: 0 } })
+
 // Stands for the host: records the owner of each release started and each debug line, and ends
-// the session. A host with no werft is `{ releaseExit: 99 }`, a host whose `sh` cannot start the
-// detached release (no setsid) is `{ releaseExit: 127 }`.
-function host(on: On, { releaseExit = 0 } = {}) {
+// the session; werft shows `help`, or cannot start where it is null. A host with no werft is
+// `{ releaseExit: 99 }`, a host whose `sh` cannot start the detached release (no setsid) is
+// `{ releaseExit: 127 }`.
+function host(on: On, { releaseExit = 0, help = HELP as string | null } = {}) {
   const seen = { released: [] as string[], logged: [] as string[], ended: [] as string[], ran: [] as string[] }
 
   on('session.id', () => ({ value: 's1' }))
@@ -26,6 +63,13 @@ function host(on: On, { releaseExit = 0 } = {}) {
 
   on('process.run', ($, e) => {
     expect(e.init?.cwd).toBe('/')
+
+    if (e.argv[0] === 'werft') {
+      expect(e.argv).toEqual(['werft', '--json', 'help'])
+
+      return help === null ? Promise.reject(new Error('werft: not found')) : ran(0, help)
+    }
+
     expect(e.argv.slice(0, 4)).toEqual(['sh', '-c', DETACHED_RELEASE, 'sh'])
     seen.released.push(...e.argv.slice(4))
 
@@ -91,6 +135,22 @@ test('a lease of a subagent that cannot take its owner does not run', async ($, 
   expect(answer.deny).toContain('cannot be part of a lease owner')
   expect(seen.ran).toEqual([])
 })
+
+for (const { name, help } of [
+  { name: 'shows no surface', help: OLD_HELP },
+  { name: 'cannot start its help', help: null },
+]) {
+  test(`under a werft that ${name}, a lease of a subagent the user lets run takes the owner of that agent`, async ($, on) => {
+    const seen = host(on, { help })
+
+    const answer = await $.tool.call({ tool: 'Bash', command: 'werft --json lease ubuntu-26-04 --owner claude-s1', agentId: 'ag1' })
+    await $.session.end(END)
+
+    expect(answer.deny).toBeUndefined()
+    expect(seen.ran).toEqual(['werft --json lease ubuntu-26-04 --owner claude-s1-ag1'])
+    expect(seen.released).toEqual(['claude-s1', 'claude-s1-ag1'])
+  })
+}
 
 test('a /clear releases the leases of the session it ends', async ($, on) => {
   const seen = host(on)
@@ -189,16 +249,24 @@ const LEASES = JSON.stringify([
   { id: 'ag2222', owner: 'claude-s1-ag2', ssh_config: '/home/u/.local/state/werft/leases/ag2222/ssh_config' },
 ])
 
-// Stands for the engine and the host: `verdict` on every call, the session s1, and
-// `werft --json leases` prints `listed`: by default the live lease ab12cd of this session with the
-// ssh_config C, and the lease hh00hh of the user. The files are FILES, the project is `root`, and
-// the session runs in `cwd`. Returns each debug line.
-function engine(on: On, verdict: ToolCheckResult, { listed = LEASES, root = '/p', cwd = '/p' } = {}) {
+// Stands for the engine and the host: `verdict` on every call, the session s1, `werft --json help`
+// exits `helpExit` and prints `help`, and `werft --json leases` prints `listed`: by default the
+// live lease ab12cd of this session with the ssh_config C, and the lease hh00hh of the user. The
+// files are FILES, the project is `root`, and the session runs in `cwd`. Returns each debug line.
+function engine(on: On, verdict: ToolCheckResult, { listed = LEASES, help = HELP, helpExit = 0, root = '/p', cwd = '/p' } = {}) {
   const logged: string[] = []
 
   on('tool.check', () => verdict)
   on('session.id', () => ({ value: 's1' }))
   on('process.run', ($, e) => {
+    expect(e.init?.cwd).toBe('/')
+
+    if (e.argv.at(-1) === 'help') {
+      expect(e.argv).toEqual(['werft', '--json', 'help'])
+
+      return ran(helpExit, help)
+    }
+
     expect(e.argv).toEqual(['werft', '--json', 'leases'])
 
     return ran(0, listed)
@@ -335,6 +403,7 @@ const ALLOWED = [
   `tar -C . -cf - key | ssh -F ${C} ab12cd 'tar -xf -'`,
   `tar -C . -cf - linkdir/ | ssh -F ${C} ab12cd 'tar -xf -'`,
   `scp -F ${C} -r full ab12cd:full`,
+  'werft help',
 ]
 
 // Each one runs on this host outside the guide's forms, so its question stands.
@@ -348,6 +417,23 @@ const ASKED = [
   'werft --json images --prune=true',
   'werft --json images -prune',
   'werft --json images -yes',
+  'werft --json images -y',
+  'werft --json images --prune=false',
+  'werft --json images --prune=1',
+  'werft --json images -y=T',
+  'werft --json lease ubuntu-26-04 --owner claude-s1 --view=1',
+  'werft --json lease ubuntu-26-04 --owner claude-s1 --desktop=1',
+  'werft -h',
+  'werft --json lease --help',
+  'werft --json images --sort',
+  'werft --json leases --all',
+  'werft --json leases -- --json',
+  'werft --json extend ab12cd --for -- --json',
+  'werft -json leases',
+  'werft --json=true leases',
+  'werft --json guide --json=true',
+  'werft --json version',
+  'werft --json lease ubuntu-26-04 --stock --view --owner claude-s1',
   'werft --json lease ubuntu-26-04 --owner claude-s1 --view',
   'werft --json lease ubuntu-26-04 --owner claude-s1 --desktop --view',
   'werft --json lease --desktop ubuntu-26-04 --owner claude-s1 --view=true',
@@ -462,6 +548,75 @@ for (const command of ASKED) {
   })
 }
 
+const NO_SURFACE_LOG = 'werft: `werft --json help` printed no agent surface, so each werft command asks: a werft before v0.10.0 prints none'
+
+// A werft that adds a command or a flag needs no release of the plugin.
+const withSurface = (lease: object[], ...added: object[]) =>
+  JSON.stringify({
+    flags: [...SURFACE.flags, flag('quiet', true), flag('trace', true, true), flag('profile', false)],
+    commands: [...SURFACE.commands.map(command => (command.name === 'lease' ? { ...command, flags: [...(command.flags ?? []), ...lease] } : command)), ...added],
+  })
+const NEWER_HELP = withSurface([flag('console', true, true), flag('disk', false)], { name: 'inspect', agent: true, flags: [flag('all', true), flag('trace', true)] }, { name: 'destroy', agent: false })
+
+for (const command of ['werft --json inspect ab12cd --all', 'werft --json lease ubuntu-26-04 --disk 20 --owner claude-s1', 'werft --json --quiet leases', 'werft leases --quiet']) {
+  test(`allows by a newer surface: ${command}`, async ($, on) => {
+    engine(on, ASK, { help: NEWER_HELP })
+
+    const verdict = await $.tool.check({ tool: 'Bash', input: { command } })
+
+    expect(verdict.decision).toBe('allow')
+  })
+}
+
+// A global flag runs only as an exact word that takes no value and is not the user's.
+for (const command of [
+  'werft --json destroy ab12cd',
+  'werft --json lease ubuntu-26-04 --owner claude-s1 --console',
+  'werft --json inspect ab12cd --verbose',
+  'werft --json --trace leases',
+  'werft --json --profile x leases',
+  'werft --json -quiet leases',
+  'werft --json inspect ab12cd --trace',
+  'werft leases -- --quiet',
+]) {
+  test(`keeps the question by a newer surface: ${command}`, async ($, on) => {
+    engine(on, ASK, { help: NEWER_HELP })
+
+    const verdict = await $.tool.check({ tool: 'Bash', input: { command } })
+
+    expect(verdict.decision).toBe('ask')
+  })
+}
+
+const NO_SURFACE = [
+  { name: 'the help of werft v0.9.1', help: OLD_HELP },
+  { name: 'a help that fails', help: HELP, helpExit: 2 },
+  { name: 'a help that is not JSON', help: 'werft: unknown command "help"\n' },
+  { name: 'a flag with no user_only', help: JSON.stringify({ ...SURFACE, flags: [{ name: 'json', boolean: true }] }) },
+  { name: 'a command with no agent', help: JSON.stringify({ ...SURFACE, commands: [{ name: 'leases' }] }) },
+]
+
+for (const { name, ...werft } of NO_SURFACE) {
+  test(`with ${name}, each werft command keeps its question and the debug log says why`, async ($, on) => {
+    const logged = engine(on, ASK, werft)
+
+    for (const command of ['werft --json leases', 'werft --json release ab12cd', 'werft --json lease ubuntu-26-04 --owner claude-s1']) {
+      expect((await $.tool.check({ tool: 'Bash', input: { command } })).decision).toBe('ask')
+    }
+
+    expect(logged).toEqual([NO_SURFACE_LOG, NO_SURFACE_LOG, NO_SURFACE_LOG])
+  })
+}
+
+test('with no werft surface, a call into a lease still runs', async ($, on) => {
+  const logged = engine(on, ASK, { help: OLD_HELP })
+
+  const verdict = await $.tool.check({ tool: 'Bash', input: { command: `ssh -F ${C} ab12cd 'uname -a'` } })
+
+  expect(verdict.decision).toBe('allow')
+  expect(logged).toEqual([])
+})
+
 // The shell reads a relative path from the directory the session runs in, which a cd moves.
 test('after a cd, an upload reads from the new directory', async ($, on) => {
   engine(on, ASK, { cwd: '/p/sub' })
@@ -521,12 +676,12 @@ test('a werft that lists what is not JSON keeps the question of a call into a le
   expect(verdict.decision).toBe('ask')
 })
 
-for (const failing of ['process.run', 'session.id'] as const) {
+for (const failing of ['werft --json help', 'werft --json leases', 'session.id'] as const) {
   test(`a ${failing} that fails keeps the question and says why in the debug log`, async ($, on) => {
     const logged: string[] = []
     on('tool.check', () => ASK)
     on('session.id', () => (failing === 'session.id' ? Promise.reject(new Error('no session')) : { value: 's1' }))
-    on('process.run', () => (failing === 'process.run' ? Promise.reject(new Error('no werft')) : ran(0, LEASES)))
+    on('process.run', ($, e) => (e.argv.join(' ') === failing ? Promise.reject(new Error('no werft')) : ran(0, e.argv.at(-1) === 'help' ? HELP : LEASES)))
     on('ui.log', ($, e) => {
       logged.push(e.text)
 

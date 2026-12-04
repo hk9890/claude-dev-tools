@@ -1,6 +1,6 @@
 import type { EngineInterface, FsStat, ProcessRunResult, Register, ToolCheckResult } from 'claude-code'
 
-import { type AgentCommand, agentCommand } from './agent-commands'
+import { type AgentCommand, agentCommand, namesWerft, type Surface, surfaceIn } from './agent-commands'
 
 // A release takes longer than the session end allows, so it runs in a session of its own with its
 // output closed, and `sh` returns at once: only a missing werft can still answer. It releases
@@ -18,6 +18,16 @@ type Lease = { id: string; owner: string; ssh_config: string }
 // id; the main agent can release them all, the leases its subagents hand back included.
 const ownerOf = (sessionId: string, agentId?: string) => (agentId ? `claude-${sessionId}-${agentId}` : `claude-${sessionId}`)
 
+// A werft lease, read without the surface: werft takes only boolean flags before the command, so
+// the first word after `werft` that is no flag names it.
+function isLease(command: string): boolean {
+  const [first, ...rest] = command.trim().split(/\s+/)
+  return first === 'werft' && rest.find(word => !word.startsWith('-')) === 'lease'
+}
+
+// Each word of a command that is the owner, alone or after a flag's `=`.
+const wordsNaming = (owner: string) => new RegExp(`(?<=[\\s=])${owner.replace(/[^A-Za-z0-9_-]/g, '\\$&')}(?=\\s|$)`, 'g')
+
 // The subagents of each session that leased, whose owners the session end releases. A hot reload
 // of the mod forgets them; their leases then live until they expire.
 const leasingAgents = new Map<string, Set<string>>()
@@ -31,6 +41,11 @@ function leasesIn(listed: ProcessRunResult): Lease[] {
     return []
   }
 }
+
+// The commands and flags of the installed werft, read on each check so that a new werft counts at
+// once. A werft before v0.10.0 shows none, and every werft command asks.
+const surfaceOf = ($: EngineInterface): Promise<Surface | undefined> =>
+  $.process.run(['werft', '--json', 'help'], { cwd: '/', timeoutMs: 10_000 }).then(shown => (shown.exitCode === 0 ? surfaceIn(shown.stdout) : undefined))
 
 // The mode's own question, which the mod may answer; one from a rule, a hook or a setting of the
 // user stays theirs.
@@ -120,7 +135,15 @@ export const register: Register = on => {
   on('tool.check', { tool: 'Bash' }, async ($, e, next) => {
     const verdict = await next(e)
     const { command, dangerouslyDisableSandbox } = e.input as { command?: string; dangerouslyDisableSandbox?: boolean }
-    const found = isModeAsk(verdict) && !dangerouslyDisableSandbox ? agentCommand(command ?? '') : undefined
+    const isAsked = isModeAsk(verdict) && !dangerouslyDisableSandbox
+    const isWerft = isAsked && namesWerft(command ?? '')
+    const surface = isWerft ? await surfaceOf($) : undefined
+
+    if (isWerft && !surface) {
+      $.ui.log('werft: `werft --json help` printed no agent surface, so each werft command asks: a werft before v0.10.0 prints none', { to: 'debug' })
+    }
+
+    const found = isAsked ? agentCommand(command ?? '', surface) : undefined
 
     if (!found) {
       return verdict
@@ -146,15 +169,14 @@ export const register: Register = on => {
   })
 
   // A lease of a subagent with the owner of the session takes the owner of that agent, in each
-  // word that names it, whichever flag werft reads it for. The session end releases that owner. A
-  // lease in a form the mod reads that cannot take it does not run: under the owner of the
-  // session, any agent could release it. Any other form keeps the engine's question.
+  // word that names it, whichever flag werft reads it for, also where werft shows no surface. The
+  // session end releases that owner. A lease that cannot take it does not run: under the owner of
+  // the session, any agent could release it.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const { command, agentId } = e
-    const owner = agentId ? agentCommand(command)?.owner : undefined
-    const sessionId = owner === undefined ? undefined : await $.session.id()
+    const sessionId = agentId && isLease(command) ? await $.session.id() : undefined
 
-    if (!agentId || sessionId === undefined || ![ownerOf(sessionId), ownerOf(sessionId, agentId)].includes(owner ?? '')) {
+    if (!agentId || sessionId === undefined || ![ownerOf(sessionId), ownerOf(sessionId, agentId)].some(owner => wordsNaming(owner).test(command))) {
       return next(e)
     }
 
@@ -163,10 +185,8 @@ export const register: Register = on => {
     }
 
     leasingAgents.set(sessionId, (leasingAgents.get(sessionId) ?? new Set()).add(agentId))
-    const sessionOwner = ownerOf(sessionId).replace(/[^A-Za-z0-9_-]/g, '\\$&')
-    const sessionOwnerWord = new RegExp(`(?<=[\\s=])${sessionOwner}(?=\\s|$)`, 'g')
 
-    return next({ ...e, command: command.replace(sessionOwnerWord, () => ownerOf(sessionId, agentId)) })
+    return next({ ...e, command: command.replace(wordsNaming(ownerOf(sessionId)), () => ownerOf(sessionId, agentId)) })
   }).catch(($, e, next) => (next.called ? next(e) : { deny: `werft: the lease could not take the owner of this agent: ${next.error.message ?? next.error.kind}` }))
 
   on('session.end', async ($, e, next) => {
