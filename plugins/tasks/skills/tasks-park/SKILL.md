@@ -52,8 +52,8 @@ A park is a task with the label `kind:park`: an agent that picks it brings this 
 
        revier agent new --no-focus -p <project> --resume <id> [--dir "<dir>"]
 
-   If the transcript or the directory is gone, close this park with a reason that names your
-   session, then continue from this summary in your own session.
+   If the transcript or the directory is gone, close this park with a reason that says what is
+   gone and names your session, then continue from this summary in your own session.
 
    ## Acceptance criteria
    - [ ] revier agent wait <address> --until idle --json prints <id> as its session
