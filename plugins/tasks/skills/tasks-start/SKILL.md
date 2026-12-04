@@ -28,8 +28,10 @@ and `<dir>` of the resume.
    revier reports that it resumed the session in a new tab at an address, or reports why it did not
    resume it.
 5. Where revier resumed the session in a new tab, close the park with a reason that names the
-   address, and stop. Where revier reports that the transcript or the directory is gone, go to
-   step 6. On any other report, such as a session that runs elsewhere or a project with no open
-   window, comment the cause on the park, with the address where there is one, report it, and stop.
+   address, and stop. Where revier reports that it found no transcript of the session, or that
+   the directory does not exist, go to step 6; a resume that failed in a new tab is not this
+   case. On any other report, such as a session that runs elsewhere or a project with no open
+   window, comment the cause on the park, with the address where there is one, report it, and
+   stop.
 6. The fallback: mark the park in progress, continue from the summary in this session, and close
    the park with a reason that names this session.

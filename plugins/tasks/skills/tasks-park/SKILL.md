@@ -4,6 +4,7 @@ description: "Park this session as a task, to resume it later in a revier tab."
 user-invocable: true
 disable-model-invocation: true
 argument-hint: "[where-it-stopped]"
+allowed-tools: Bash(revier version*)
 ---
 
 # Park this session
