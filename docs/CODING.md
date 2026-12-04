@@ -4,7 +4,7 @@ What a change to this plugin marketplace needs in order to work.
 
 ## Adding a new plugin
 
-1. Create `plugins/<plugin-name>/` with the layout in [OVERVIEW.md](OVERVIEW.md). Name it for what it does: `claude plugin validate` refuses a name that starts with `claude-`, `anthropic-` or `cc-plugin-`.
+1. Create `plugins/<plugin-name>/` with the layout in [OVERVIEW.md](OVERVIEW.md): `mise run check-consistency` fails on a plugin-root folder it does not list. Name it for what it does: `claude plugin validate` refuses a name that starts with `claude-`, `anthropic-` or `cc-plugin-`.
 2. Write `.claude-plugin/plugin.json` with `name`, `version`, `description`, `author`. Set `version` to whatever `.claude-plugin/marketplace.json` `metadata.version` already carries, not `1.0.0` — all plugins ship in lockstep under one repo tag ([decision 0001](decisions/0001-all-plugins-ship-under-one-version-and-one-repo-tag.md)), and `mise run check-consistency` fails on a second distinct version string.
 3. Register it in `.claude-plugin/marketplace.json` under `plugins` with `name`, `source`, `description`, `version`, `author`, `category`, `keywords`. `description` must be **byte-identical** to `plugin.json`'s and `version` must match it — the CI `consistency` job compares both.
 4. Add a row to the plugin table in `README.md`, in `marketplace.json` order.
@@ -45,7 +45,8 @@ Depend on a specific technology only where the dependency is declared:
 - A user-only skill of another plugin, offered to the user → no entry and no check, because a user-only skill is never in the available skills: print its slash command for the user to type, and name the plugin it needs. `project-review`'s `decision-split.md` is the worked example.
 - A CLI tool or runtime → a load-time check that stops with guidance when it is missing (below).
 - A CLI tool used only where it is installed → check for it at the step that uses it, name the missing tool, and state what the caller does without it. `project-auto-work`'s triage is the worked example: without `taskmgr` it relays the report instead of filing it.
-- A whole platform → name the plugin for it, so the constraint is visible before install. `keep-awake-linux` is the worked example: logind is the point of the plugin, and where `systemd-inhibit` is absent its mod holds nothing and says so once in a toast.
+- A whole platform that is the point of the plugin → name the plugin for it, so the constraint is visible before install. `keep-awake-linux` is the worked example: logind is the point of the plugin, and where `systemd-inhibit` is absent its mod holds nothing and says so once in a toast.
+- A whole platform that is not the point of the plugin → name the platform in the description and the README row, and stop on any other platform at the first step that runs. `tui-dev` is the worked example: terminal UIs are its point, its sandbox is Linux-only, and its guide stops on any other OS.
 
 A call of another plugin's skill says in plain words what the caller wants, and acts only on what that skill reports. It never names that skill's steps, sections or exact result words: their plugin changes them without notice. `tasks-start` is the worked example: it asks `revier:revier` to resume a session, and the resume steps stay in `revier`.
 

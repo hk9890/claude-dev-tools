@@ -16,6 +16,6 @@ The video shows the user the feature working before they open the page. Record i
 3. **Drive each step.** Headless, run `video-chapter "<step>"` before a step. After each step, run its check: `find` and `console error` headless, `take_snapshot` and `list_console_messages` in the user's Chrome.
 4. **On a failed check**, stop the recording, delete `<video>`, and do not deliver it: a video of a flow that failed shows nothing true. Fix the feature and record again, or report the failure.
 5. **Stop the recording** with `video-stop` headless, or `screencast_stop` in the user's Chrome. Then `test -s <video>` must pass. Where the file is empty or missing:
-   - Headless, playwright-cli has no video build: read `<base directory for this skill>/../../references/troubleshooting.md`, follow it, and record again.
+   - Headless, playwright-cli has no video build: read `<base directory for this skill>/../../references/troubleshooting.md` and follow it. Record again after the install; where the user declines it, deliver no video and report why.
    - In the user's Chrome, Chrome may paint no frames for a tab in the background: report it and deliver no video. Offer the user a new recording with your tab in front, and bring it to the front only when they agree.
 6. **Deliver the video.** Where the project's docs or the user name a place to keep demos, copy it there. Where `SendUserFile` is in the session's tools, or is a deferred tool (load it with ToolSearch `select:SendUserFile`), send `<video>` with it. In all cases, give the absolute path in your report.

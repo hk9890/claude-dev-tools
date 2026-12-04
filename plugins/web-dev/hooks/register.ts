@@ -28,9 +28,10 @@ const NO_SESSION =
 // with an option that takes a value (`pnpm --filter web exec`, `npm --prefix web exec`, `yarn
 // workspace web`), and an `export` in an earlier command is not seen.
 
-// Copied from revier's guard (plugins/revier/hooks/register.ts), which names this copy:
-// HEREDOC_BODY, NOT_RUN, ESCAPED, SUBSTITUTION, ASSIGNMENT, KEYWORD, WRAPPER_VALUE_OPTION and the
-// shape of LEAD. A change to them in one is a change to both. revier blanks a quoted string; this guard keeps its text.
+// Copied from revier's guard (plugins/revier/hooks/register.ts), which names this copy, as
+// tui-dev's guard (plugins/tui-dev/hooks/register.ts) also is: HEREDOC_BODY, NOT_RUN, ESCAPED,
+// SUBSTITUTION, ASSIGNMENT, KEYWORD, WRAPPER_VALUE_OPTION and the shape of LEAD. A change to them in
+// one is a change to all three. revier blanks a quoted string; this guard keeps its text.
 //
 // Text the shell does not run, so a commit message, a heredoc or a grep pattern that mentions the
 // command passes: a heredoc body, then a comment or a quoted string. An escaped character is

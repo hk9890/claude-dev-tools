@@ -1,10 +1,10 @@
 # Troubleshooting
 
-How to fix a web-dev tool that failed. `web-drive`, `web-perf` and `web-doctor` read this file. Read the section of the failure, fix what you can, and tell the user what you changed and what they must do. Before you install or upgrade anything, ask the user: name the tool and the command, and run it only after they agree. From `web-doctor`, only report the fix: change nothing.
+How to fix a web-dev tool that failed. `web-drive`, `web-perf` and `web-doctor` read this file. Read the section of the failure, fix what you can, and tell the user what you changed and what they must do. Before you install or upgrade a tool, or change a config file of the user, ask the user: name the command or the change, and act only after they agree. Where they decline, report the missing tool and skip the part of the task that needs it. From `web-doctor`, only report the fix: change nothing.
 
 ## A command is not found
 
-Install the tool, then run `command -v <command>` again:
+Install or upgrade the tool after the user agrees, as the intro says. From `web-doctor`, only report the fix.
 
 | Command | Package |
 | --- | --- |
@@ -12,25 +12,25 @@ Install the tool, then run `command -v <command>` again:
 | `chrome-devtools-mcp`, `chrome-devtools` | `chrome-devtools-mcp` |
 | `lighthouse` | `lighthouse` |
 
-- Where `~/.config/mise/config.toml` exists, add `"npm:<package>" = "latest"` under its `[tools]` table and run `mise install`.
-- Else run `npm install -g <package>`.
+- **A new install** — where `~/.config/mise/config.toml` exists, add `"npm:<package>" = "latest"` under its `[tools]` table and run `mise install`. Else run `npm install -g <package>`.
+- **An upgrade or reinstall** — use the manager that owns the path `command -v <command>` prints: where the path holds `/mise/`, run `mise upgrade npm:<package>`; else run `npm install -g <package>@latest`.
 
-Where `command -v` still finds nothing, the Claude process started before the install and its `PATH` lacks the new directory: tell the user to restart Claude.
+Then check again what sent you here: `command -v <command>` for a new install, or the version or file check of the section you came from. Where `command -v` still finds nothing, the Claude process started before the install and its `PATH` lacks the new directory: tell the user to restart Claude.
 
 ## playwright-cli names no agent skill
 
-Where `playwright-cli --help` names no `Agent skill:` file, or the file it names does not exist, the installed playwright-cli is old or broken. Upgrade or reinstall `@playwright/cli` as [A command is not found](#a-command-is-not-found) says.
+Where `playwright-cli --help` names no `Agent skill:` file, or the file it names does not exist, the installed playwright-cli is old or broken. After the user agrees, upgrade or reinstall `@playwright/cli` as [A command is not found](#a-command-is-not-found) says, then run `bash <plugin root>/skills/web-drive/scripts/playwright-guide.sh` again to load the guide. `<plugin root>` is the parent of this file's directory.
 
 ## playwright-cli has no browser or no video
 
 - `--browser=chrome` uses the system Google Chrome. `playwright-cli install-browser chrome --dry-run` names its location as `<system>`, which is `/opt/google/chrome/chrome` on Linux and `/Applications/Google Chrome.app` on macOS. Where that path does not exist, give the user `playwright-cli install-browser chrome` to run: it asks for sudo.
-- An empty or missing video file means the ffmpeg build of playwright-cli is not installed: run `playwright-cli install-browser ffmpeg`.
+- An empty or missing video file means the ffmpeg build of playwright-cli is not installed. After the user agrees, run `playwright-cli install-browser ffmpeg`.
 
 ## The chrome-devtools MCP tools are missing
 
 The web-dev plugin bundles the server, so its tools are named `mcp__plugin_web-dev_chrome-devtools__<tool>`. Where no such tool is in your tools or in the deferred tools, the server did not start.
 
-1. Where `command -v chrome-devtools-mcp` finds nothing, install it as [A command is not found](#a-command-is-not-found) says. Where `chrome-devtools-mcp --version` is below 1.14.0, upgrade it the same way: the server needs 1.14.0 or later for `--autoConnect`, `--backgroundNewPages` and the screencast tools.
+1. Where `command -v chrome-devtools-mcp` finds nothing, install it after the user agrees, as [A command is not found](#a-command-is-not-found) says. Where `chrome-devtools-mcp --version` is below 1.14.0, upgrade it the same way, after the user agrees: the server needs 1.14.0 or later for `--autoConnect`, `--backgroundNewPages` and the screencast tools.
 2. Ask the user to reconnect the server in `/mcp`. Where it still does not connect, tell the user to restart Claude.
 
 ## The chrome-devtools MCP cannot reach Chrome
