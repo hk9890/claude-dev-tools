@@ -135,8 +135,7 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    over the actions, in the groups step 3 ended on — "this change" is what was reviewed.
    With `--fix`, say that step 5 applies the settled batch now, in place of the
    reference's words on how the user stops a settled one; keep its words on the "go"
-   items, also where **Needs you** is empty. Hold back the
-   reviewer's suggestion to file the findings with `/tasks:tasks-create` for step 5.
+   items, also where **Needs you** is empty.
 
    Keep `## Suggested rule additions` visibly apart from the findings when you relay it.
    Merging the two is the one failure that turns this review into an ordinary code review.
@@ -161,10 +160,6 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    first in the report: the batch stays in the tree, for the caller to correct.
 
    Leave the result uncommitted: the commit belongs to whoever asked for the review.
-
-   Where the reviewer closed with a suggestion to file the findings with
-   `/tasks:tasks-create`, give it for what the batch left alone: the entries step 3
-   counted as `open` and the actions named as not applied. Where none is left, leave it out.
 
    Done when every settled action is applied, or named with the reason it was not, and
    every command under `## Checks run` has run again, with its result reported.
