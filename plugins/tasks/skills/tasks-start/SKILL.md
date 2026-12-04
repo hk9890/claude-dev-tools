@@ -24,12 +24,12 @@ and `<dir>` of the resume.
 3. Mark the park in progress.
 4. Where `revier:revier` is not in the available skills, go to step 6. Else call the Skill tool
    with `revier:revier`, even where it loaded earlier in this session, and ask it to resume Claude
-   Code session `<id>` in project `<project>`, in directory `<dir>`. Done when revier reports the
-   session running at an address, or reports why it did not resume it.
-5. Where the session runs, close the park with a reason that names the address, and stop. Where revier
-   reports that the transcript or the directory is gone, go to step 6. On any other report, such
-   as a session that runs elsewhere or a project with no open window, run `taskmgr update
-   <park-id> --status open`, comment the cause on the park, with the address where there is one,
-   report it, and stop.
+   Code session `<id>` in project `<project>`, in directory `<dir>`. Done when revier reports that it
+   resumed the session in a new tab at an address, or reports why it did not resume it.
+5. Where revier resumed the session in a new tab, close the park with a reason that names the
+   address, and stop. Where revier reports that the transcript or the directory is gone, go to
+   step 6. On any other report, such as a session that runs elsewhere or a project with no open
+   window, run `taskmgr update <park-id> --status open`, comment the cause on the park, with the
+   address where there is one, report it, and stop.
 6. The fallback: continue from the summary in this session, and close the park with a reason that
    names this session.
