@@ -66,11 +66,3 @@ to tackle first. Each entry references one or more findings above. This list
 is mandatory even when every finding already carries its own recommended
 action — the priority ordering is itself the deliverable.
 ```
-
-## Offering to file findings as tasks
-
-After delivering the review, if the `tasks` plugin is installed (`tasks:tasks-core` is in
-your available skills; `tasks:tasks-create` never is, since only the user can start it),
-close by **suggesting the user file these findings** as tracked tasks: "Run
-`/tasks:tasks-create` to file these as bug/chore tasks." Phrase it as a suggestion the
-user acts on.

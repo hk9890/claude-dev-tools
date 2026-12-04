@@ -225,9 +225,9 @@ test_external_urls_skipped() {
 test_skill_ref_skipped() {
   local dir; dir=$(tmpdir)
   touch "$dir/CLAUDE.md"
-  printf '# Agents\n\nLoad [tasks:tasks-create](tasks:tasks-create) here.\n' \
+  printf '# Agents\n\nLoad [tasks:tasks-core](tasks:tasks-core) here.\n' \
     > "$dir/AGENTS.md"
-  assert_exit "skill-ref: tasks:tasks-create not flagged" 0 python3 "$SCRIPT" "$dir"
+  assert_exit "skill-ref: tasks:tasks-core not flagged" 0 python3 "$SCRIPT" "$dir"
   rm -rf "$dir"
 }
 
