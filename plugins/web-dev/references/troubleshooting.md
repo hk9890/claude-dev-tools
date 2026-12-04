@@ -1,10 +1,10 @@
 # Troubleshooting
 
-How to fix a web-dev tool that failed. `web-drive`, `web-perf` and `web-doctor` read this file. Read the section of the failure, fix what you can, and tell the user what you changed and what they must do. Before you install or upgrade anything, ask the user: name the tool and the command, and run it only after they agree. From `web-doctor`, only report the fix: change nothing.
+How to fix a web-dev tool that failed. `web-drive`, `web-perf` and `web-doctor` read this file. Read the section of the failure, fix what you can, and tell the user what you changed and what they must do. From `web-doctor`, only report the fix: change nothing.
 
 ## A command is not found
 
-Install the tool, then run `command -v <command>` again:
+Ask the user before you install or upgrade a tool: name its package from the table and the command below, and run the command only after they agree.
 
 | Command | Package |
 | --- | --- |
@@ -15,7 +15,7 @@ Install the tool, then run `command -v <command>` again:
 - Where `~/.config/mise/config.toml` exists, add `"npm:<package>" = "latest"` under its `[tools]` table and run `mise install`.
 - Else run `npm install -g <package>`.
 
-Where `command -v` still finds nothing, the Claude process started before the install and its `PATH` lacks the new directory: tell the user to restart Claude.
+After the install, run `command -v <command>` again. Where it still finds nothing, the Claude process started before the install and its `PATH` lacks the new directory: tell the user to restart Claude.
 
 ## playwright-cli names no agent skill
 
@@ -24,7 +24,7 @@ Where `playwright-cli --help` names no `Agent skill:` file, or the file it names
 ## playwright-cli has no browser or no video
 
 - `--browser=chrome` uses the system Google Chrome. `playwright-cli install-browser chrome --dry-run` names its location as `<system>`, which is `/opt/google/chrome/chrome` on Linux and `/Applications/Google Chrome.app` on macOS. Where that path does not exist, give the user `playwright-cli install-browser chrome` to run: it asks for sudo.
-- An empty or missing video file means the ffmpeg build of playwright-cli is not installed: run `playwright-cli install-browser ffmpeg`.
+- An empty or missing video file means the ffmpeg build of playwright-cli is not installed. Ask the user before you install it, and after they agree run `playwright-cli install-browser ffmpeg`.
 
 ## The chrome-devtools MCP tools are missing
 
