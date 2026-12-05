@@ -10,7 +10,8 @@
 # D-Bus or tokens, and no other session's terminal is reachable.
 # For `run` and `open`, unless --no-sandbox: the program runs in bubblewrap with / read-only, an
 # empty /run and /tmp, the secret directories hidden, its own PTY as the only terminal device, and
-# no network. --writable binds a directory read-write, --network keeps the network.
+# no network. --writable binds a directory read-write, --network keeps the network and the name
+# lookups: resolv.conf and avahi's socket, for .local names, come back into the empty /run.
 set -euo pipefail
 
 stop() { echo "STOP: $1" >&2; exit 3; }
@@ -120,9 +121,12 @@ if [ "$sandbox" = 1 ] && { [ "$command" = run ] || [ "$command" = open ]; }; the
   for dir in home run config cache data tmux; do bw+=(--bind "$state/$dir" "$state/$dir"); done
   bw+=(--setenv HOME "$state/home" --unsetenv TUI_TEST_HOME --unshare-ipc --unshare-pid --die-with-parent)
   if [ "$network" = 1 ]; then
-    # /run is empty in the sandbox: resolv.conf often points into it.
+    # /run is empty in the sandbox: resolv.conf often points into it, and nss-mdns resolves .local
+    # names only through avahi's socket there. That socket answers lookups and publishes nothing.
     resolv=$(readlink -f /etc/resolv.conf)
-    case "$resolv" in /run/*) bw+=(--ro-bind "$resolv" "$resolv") ;; esac
+    # -try: a restart reuses these arguments, and either path can be gone by then.
+    case "$resolv" in /run/*) bw+=(--ro-bind-try "$resolv" "$resolv") ;; esac
+    bw+=(--ro-bind-try /run/avahi-daemon/socket /run/avahi-daemon/socket)
   else
     bw+=(--unshare-net)
   fi
