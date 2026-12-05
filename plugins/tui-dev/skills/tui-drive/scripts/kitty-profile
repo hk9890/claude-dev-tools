@@ -87,6 +87,10 @@ def main():
     if len(sys.argv) != 2:
         sys.exit("usage: kitty-profile <out.toml>")
     out = sys.argv[1]
+    if not os.path.isabs(out):
+        sys.exit("kitty-profile: give the profile an absolute path, not %s" % out)
+    # The scratch dir the profile goes in may not exist yet, and the start binds it as --writable.
+    os.makedirs(os.path.dirname(out), mode=0o700, exist_ok=True)
     conf = os.path.join(config_dir(), "kitty.conf")
     settings = {}
     read_settings(conf, settings, set())

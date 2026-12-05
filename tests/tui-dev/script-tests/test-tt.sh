@@ -52,6 +52,7 @@ assert_contains "runs tui-test with the arguments" "ARG: text" "$out"
 assert_contains "gives tui-test a home of the session's own" "ENV: TUI_TEST_HOME=$WORK/cache/tui-dev/s1/tt" "$out"
 assert_contains "points the runtime dir at the session's state" "ENV: XDG_RUNTIME_DIR=$WORK/cache/tui-dev/s1/run" "$out"
 assert_contains "sets TERM" "ENV: TERM=xterm-256color" "$out"
+assert_contains "points the data dir at the session's home" "ENV: XDG_DATA_HOME=$WORK/cache/tui-dev/s1/home/.local/share" "$out"
 assert_not_contains "drops KITTY_LISTEN_ON" "KITTY_LISTEN_ON" "$out"
 assert_not_contains "drops DISPLAY" "ENV: DISPLAY" "$out"
 assert_not_contains "drops the session bus" "DBUS_SESSION_BUS_ADDRESS" "$out"
@@ -75,6 +76,10 @@ assert_contains "refuses monitor" "monitor prints the app's raw output" "$(run -
 out=$(run --no-sandbox --session claude-s1 run -- ./app --flag)
 assert_contains "runs the program unwrapped with --no-sandbox" "ARG: ./app" "$out"
 assert_not_contains "uses no bubblewrap with --no-sandbox" "bwrap" "$out"
+assert_contains "drops TUI_TEST_HOME for the program with --no-sandbox" "ARG: unset TUI_TEST_HOME" "$out"
+assert_contains "keeps a NAME=VALUE program word a program with --no-sandbox" "ARG: A=1" "$(run --no-sandbox --session claude-s1 run -- A=1 ./app)"
+assert_contains "passes run --help" "ARG: --help" "$(run --no-sandbox --session claude-s1 run --help)"
+assert_contains "refuses a --no-sandbox run with no program" "run needs -- <program>" "$(run --no-sandbox --session claude-s1 run ./app)"
 
 out=$(run --writable "$WORK/data" --session claude-s1 run --cols 80 -- ./app --flag)
 if /usr/bin/bwrap --ro-bind / / true 2>/dev/null; then
@@ -107,6 +112,17 @@ assert_contains "binds the lookup paths only where they exist" "ARG: --ro-bind-t
 out=$(run_script "$WORK/tt-stub-bwrap.sh" --session claude-s1 run -- ./app)
 assert_contains "builds the sandbox without --network" "ARG: --unshare-net" "$out"
 assert_not_contains "binds no avahi socket without --network" "ARG: /run/avahi-daemon/socket" "$out"
+home_of() { grep -A2 -x 'ARG: --setenv' <<< "$1" | sed -n 3p; }
+assert_contains "gives the sandbox the session's home" "ARG: $WORK/cache/tui-dev/s1/home" "$(home_of "$out")"
+mkdir -p "$WORK/data/fake-home" "$WORK/outside-home"
+out=$(run_script "$WORK/tt-stub-bwrap.sh" --writable "$WORK/data" --session claude-s1 run --env HOME="$WORK/data/fake-home" -- ./app)
+assert_contains "takes --env HOME as the sandbox home" "ARG: $WORK/data/fake-home" "$(home_of "$out")"
+out=$(run_script "$WORK/tt-stub-bwrap.sh" --writable "$WORK/data" --session claude-s1 run --env=HOME="$WORK/data/fake-home" -- ./app)
+assert_contains "takes --env=HOME= as the sandbox home" "ARG: $WORK/data/fake-home" "$(home_of "$out")"
+assert_contains "refuses an --env HOME that names no directory" "--env HOME names no directory" "$(run_script "$WORK/tt-stub-bwrap.sh" --session claude-s1 run --env HOME="$WORK/none" -- ./app)"
+assert_contains "refuses an --env HOME outside the writable dirs" "--env HOME must lie in a --writable directory" "$(run_script "$WORK/tt-stub-bwrap.sh" --writable "$WORK/data" --session claude-s1 run --env HOME="$WORK/outside-home" -- ./app)"
+assert_contains "refuses a relative --env HOME" "--env HOME needs an absolute path" "$(run_script "$WORK/tt-stub-bwrap.sh" --session claude-s1 run --env HOME=rel -- ./app)"
+assert_contains "leaves other --env values to tui-test" "ARG: FOO=bar" "$(run_script "$WORK/tt-stub-bwrap.sh" --session claude-s1 run --env FOO=bar -- ./app)"
 
 assert_contains "stops without a session id" "STOP: CLAUDE_CODE_SESSION_ID" \
   "$(env -i HOME="$WORK/home" PATH="$WORK/bin:/usr/bin:/bin" bash "$SCRIPT" text 2>&1)"

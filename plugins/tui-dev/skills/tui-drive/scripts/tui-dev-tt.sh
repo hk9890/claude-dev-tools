@@ -11,7 +11,9 @@
 # For `run` and `open`, unless --no-sandbox: the program runs in bubblewrap with / read-only, an
 # empty /run and /tmp, the secret directories hidden, its own PTY as the only terminal device, and
 # no network. --writable binds a directory read-write, --network keeps the network and the name
-# lookups: resolv.conf and avahi's socket, for .local names, come back into the empty /run.
+# lookups: resolv.conf and avahi's socket, for .local names, come back into the empty /run. An
+# --env HOME=DIR of the run is the program's home there.
+# For `run` with --no-sandbox: the program runs without TUI_TEST_HOME, the way to this session's daemon.
 set -euo pipefail
 
 stop() { echo "STOP: $1" >&2; exit 3; }
@@ -20,6 +22,23 @@ refuse() { echo "tui-dev-tt: $1" >&2; exit 2; }
 command -v tui-test >/dev/null 2>&1 || stop "tui-test is not on PATH. Ask the user to install it (mise use -g github:microsoft/tui-test, or curl -fsSL https://tui-test.dev/install.sh | sh), and wait."
 [ "$(uname -s)" = Linux ] || stop "tui-dev runs on Linux only."
 [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || stop "CLAUDE_CODE_SESSION_ID is not set, so this session has no tui-test home of its own."
+
+# Puts words in front of the program, after the first `--` of the tui-test arguments.
+before_program() {
+  local rewritten=() separated=0 arg
+  for arg in "${args[@]}"; do
+    rewritten+=("$arg")
+    if [ "$arg" = -- ] && [ "$separated" = 0 ]; then
+      rewritten+=("$@")
+      separated=1
+    fi
+  done
+  if [ "$separated" = 0 ]; then
+    [[ " ${args[*]} " == *" --help "* || " ${args[*]} " == *" -h "* ]] && return
+    refuse "run needs -- <program> [args]: this wrapper puts the sandbox or the environment in front of the program"
+  fi
+  args=("${rewritten[@]}")
+}
 
 add_writable() {
   [ -d "$1" ] || refuse "--writable names no directory: '$1'"
@@ -41,8 +60,8 @@ done
 
 state="${XDG_CACHE_HOME:-$HOME/.cache}/tui-dev/$CLAUDE_CODE_SESSION_ID"
 (umask 077 && mkdir -p "$state/tt" "$state/run" "$state/home/.local/share" "$state/config" "$state/cache" "$state/data" "$state/tmux")
-# Under the sandbox the app's home is this scratch directory, where it still sees the user's fonts.
-[ -d "$HOME/.local/share/fonts" ] && [ ! -e "$state/home/.local/share/fonts" ] && ln -s "$HOME/.local/share/fonts" "$state/home/.local/share/fonts"
+# The app's data dir, and under the sandbox its home, is in this scratch directory, where it still sees the user's fonts.
+[ -d "$HOME/.local/share/fonts" ] && [ ! -e "$state/home/.local/share/fonts" ] && ln -sfn "$HOME/.local/share/fonts" "$state/home/.local/share/fonts"
 
 # The subcommand is the first word that is not an option or the value of one; a bare `--` there is
 # tui-test's shorthand for run. A word that names no subcommand of tui-test 0.1.1 is refused, so an
@@ -119,7 +138,23 @@ if [ "$sandbox" = 1 ] && { [ "$command" = run ] || [ "$command" = open ]; }; the
   done
   for dir in "${writable[@]}"; do bw+=(--bind "$dir" "$dir"); done
   for dir in home run config cache data tmux; do bw+=(--bind "$state/$dir" "$state/$dir"); done
-  bw+=(--setenv HOME "$state/home" --unsetenv TUI_TEST_HOME --unshare-ipc --unshare-pid --die-with-parent)
+  # bwrap's --setenv wins over tui-test's --env, so it carries the run's --env HOME.
+  app_home="$state/home"
+  for ((i = 0; i < ${#args[@]}; i++)); do
+    [ "${args[i]}" = -- ] && break
+    case "${args[i]}" in
+      --env) [[ "${args[i + 1]:-}" == HOME=* ]] && app_home="${args[i + 1]#HOME=}" ;;
+      --env=HOME=*) app_home="${args[i]#--env=HOME=}" ;;
+    esac
+  done
+  case "$app_home" in /*) ;; *) refuse "--env HOME needs an absolute path: '$app_home'" ;; esac
+  app_home_real=$(cd "$app_home" 2>/dev/null && pwd -P) || refuse "--env HOME names no directory: '$app_home'"
+  inside=0
+  for dir in "$(cd "$state/home" && pwd -P)" ${writable[@]+"${writable[@]}"}; do
+    [[ "$app_home_real/" == "$dir/"* ]] && inside=1
+  done
+  [ "$inside" = 1 ] || refuse "--env HOME must lie in a --writable directory, where the sandbox can write it: '$app_home'"
+  bw+=(--setenv HOME "$app_home" --unsetenv TUI_TEST_HOME --unshare-ipc --unshare-pid --die-with-parent)
   if [ "$network" = 1 ]; then
     # /run is empty in the sandbox: resolv.conf often points into it, and nss-mdns resolves .local
     # names only through avahi's socket there. That socket answers lookups and publishes nothing.
@@ -134,17 +169,10 @@ if [ "$sandbox" = 1 ] && { [ "$command" = run ] || [ "$command" = open ]; }; the
   # mounts in order: / first, then a private /dev, then the PTY and ptmx in an empty /dev/pts.
   # shellcheck disable=SC2016 # the shim's $p, $@ and $(tty) expand in the shim
   shim=(/bin/sh -c 'p=$(tty) || exit 1; b=$1 r=$2 s=$3 d=$4; shift 4; exec "$b" "$r" "$s" "$d" --dev /dev --tmpfs /dev/pts --dev-bind "$p" "$p" --dev-bind /dev/pts/ptmx /dev/pts/ptmx "$@"' tui-dev-shim "${bw[@]}" --)
-  rewritten=()
-  separated=0
-  for arg in "${args[@]}"; do
-    rewritten+=("$arg")
-    if [ "$arg" = -- ] && [ "$separated" = 0 ]; then
-      rewritten+=("${shim[@]}")
-      separated=1
-    fi
-  done
-  [ "$separated" = 1 ] || refuse "run needs -- <program> [args]"
-  args=("${rewritten[@]}")
+  before_program "${shim[@]}"
+elif [ "$command" = run ]; then
+  # shellcheck disable=SC2016 # $@ expands in the shim
+  before_program /bin/sh -c 'unset TUI_TEST_HOME; exec "$@"' tui-dev-env
 fi
 
 locale=()
@@ -154,6 +182,6 @@ done < <(env)
 
 exec env -i HOME="$HOME" USER="${USER:-}" LOGNAME="${LOGNAME:-}" LANG="${LANG:-C.UTF-8}" ${locale[@]+"${locale[@]}"} \
   PATH="$PATH" TUI_TEST_HOME="$state/tt" XDG_RUNTIME_DIR="$state/run" XDG_CONFIG_HOME="$state/config" \
-  XDG_CACHE_HOME="$state/cache" XDG_STATE_HOME="$state/data" TMUX_TMPDIR="$state/tmux" \
+  XDG_CACHE_HOME="$state/cache" XDG_DATA_HOME="$state/home/.local/share" XDG_STATE_HOME="$state/data" TMUX_TMPDIR="$state/tmux" \
   TERM=xterm-256color COLORTERM=truecolor \
   tui-test "${args[@]}"

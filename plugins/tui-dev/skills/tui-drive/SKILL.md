@@ -15,7 +15,7 @@ Read the full tui-test guide with `tui-test skill` only for a command the list a
 
 ## Rules for this session
 
-These rules win over the guide, and over a project doc or skill that drives a terminal: take only the app's facts from those (commands, environment, ready text, keys).
+These rules win over the guide, and over a project doc or skill that drives a terminal: take only the app's facts from those (the launch contract parts that `start-tui.md` lists).
 
 - **Wrapper** — `<tt>` is the `Wrapper:` path the guide printed. Call tui-test only as `<tt>`, written out as that absolute path, with `--session <session>` on every call, where `<session>` is `claude-${CLAUDE_SESSION_ID}`. A subagent has its parent's session id: in a subagent, add `-` and a short word of your task to `<session>` and to `<scratch>`. For a second app, add `-2`, `-3`. Write the command out in each call: in zsh, a command held in a variable does not split into words. The app runs in a sandbox with no network, where a write outside a `--writable` directory fails. The wrapper's own flags come before `--session`: `--writable <dir>` for each directory the app writes, `--network` only where the contract says the app needs the network (the host network also reaches the user's X display and kitty), `--no-sandbox` only where the user agrees, and only where the run docs say why or bubblewrap does not run here; a subagent takes that agreement from its brief, which its parent gets from the user.
 - **Scratch dir** — make `<scratch>` once, as `<session scratchpad>/tui-drive`, or `${TMPDIR:-/tmp}/tui-drive-${CLAUDE_SESSION_ID}` where the session has no scratchpad, and print it. Screenshots, recordings, the profile and ANSI dumps go there, with absolute paths. Read an ANSI dump with `cat -v`.
@@ -32,6 +32,8 @@ Read `<base directory for this skill>/../../references/start-tui.md` and follow 
 ```
 
 `<cols>` and `<rows>` are the contract's size, else 120 and 40. The sandbox hides `/tmp`, where `<scratch>` usually is: `--writable <scratch>` keeps the app built there, its fakes and its scratch copies in sight.
+
+Give as `--env` each variable the contract names, and no other but these two: an XDG one or `TMUX_TMPDIR` under `<scratch>` where two apps must not share it, and beside a fake `HOME` the four XDG ones under it: `XDG_CONFIG_HOME=<fake home>/.config`, `XDG_DATA_HOME=<fake home>/.local/share`, `XDG_STATE_HOME=<fake home>/.local/state`, `XDG_CACHE_HOME=<fake home>/.cache`. Never give a desktop variable (`DISPLAY`, `WAYLAND_DISPLAY`, `DBUS_SESSION_BUS_ADDRESS`, `KITTY_*`): the plugin's hook refuses it. From your shell the app gets only `HOME`, `USER`, `LOGNAME`, `LANG`, `LC_*` and `PATH`; tui-test adds `SHELL` and `PWD`. The wrapper sets `TERM=xterm-256color`, `COLORTERM=truecolor`, and `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`, `XDG_RUNTIME_DIR` and `TMUX_TMPDIR` to its own directories, which every app of this Claude session shares, subagents' too. Under the sandbox `HOME` is the wrapper's own directory unless you give `--env HOME=<dir>`, an absolute path in a `--writable` directory, `/run/user` is hidden, and a directory the app shares with a host process needs `--writable` too.
 
 ## Record each feature
 
