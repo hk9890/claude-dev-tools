@@ -30,6 +30,11 @@ description = "Skill trigger evals: paid API usage, run only on the user's yes"
 dir = "{{config_root}}"
 run = "claude plugin eval plugins/instruction-writing --ablation none --runs 3 --no-publish --max-cost-usd 2"
 
+[tasks.prompt-audit]
+description = "Claude Code's /doctor prompt-audit on each given path: paid API usage, run only on the user's yes"
+dir = "{{config_root}}"
+run = "bash scripts/prompt-audit.sh"
+
 [tasks.lint]
 description = "ShellCheck every tracked shell script (reproduces the CI shellcheck job)"
 dir = "{{config_root}}"
