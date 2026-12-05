@@ -13,7 +13,7 @@
 
     Mermaid is DIFFERENT — it is an ESM import and needs the theme bridge, so it
     goes in the module block near the bottom of <body>, not here. See
-    references/visualize.md → "Mermaid (for graph-shaped content)".
+    references/mermaid.md.
 
     Prefer inline SVG when the visualization can be encoded statically — no
     network dependency, works offline, renders instantly.
@@ -366,7 +366,7 @@
     /* Mermaid injects its own <svg>; this only supplies the surface and keeps
        wide graphs scrollable instead of overflowing the page. Mermaid colours
        come from the themeVariables bridge, not from here — see
-       references/visualize.md → "Mermaid (for graph-shaped content)". */
+       references/mermaid.md. */
     .vis-mermaid-wrap {
       position: relative;
       background: var(--hv-surface);
@@ -942,7 +942,7 @@
   mandatory — Mermaid cannot read the --hv-* tokens on its own, so without it
   diagrams clash in light mode and go unreadable in dark mode. The listener
   re-renders on a colour-scheme flip. Full guidance:
-  references/visualize.md → "Mermaid (for graph-shaped content)".
+  references/mermaid.md.
 
   <script type="module">
     const hv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();

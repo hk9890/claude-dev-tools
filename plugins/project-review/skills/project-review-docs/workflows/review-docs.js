@@ -813,7 +813,7 @@ if (typeof agent === 'function') {
   phase('Synthesis')
 
   const report = await agent(
-    `You are assembling the final documentation-review report for ${repoRoot}. Be adversarial and honest; a clean verdict must be earned.\n\n` +
+    `You are assembling the final documentation-review report for ${repoRoot}.\n\n` +
     `DETERMINISTIC MANIFEST SUMMARY:\n${JSON.stringify(manifest.summary)}\n` +
     `Missing canonical docs: ${JSON.stringify(manifest.missing_canonical)}\n` +
     `Non-standard docs: ${JSON.stringify(manifest.files.filter(f => f.classification === 'non-standard').map(f => f.path))}\n` +

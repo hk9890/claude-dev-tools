@@ -27,13 +27,17 @@ export const meta = {
 // `high` and the skill had to warn users about its own vocabulary.
 //
 // `low` now means here what it means in project-review-docs: the reviewing agents drop
-// to sonnet. Same dimensions, same coverage, roughly 40% of the cost — a cheap rung
+// to sonnet. Same dimensions, same coverage, at sonnet's lower price — a cheap rung
 // that is actually cheap.
 const LEVELS = ['low', 'medium', 'high', 'ultra']
 
 // The model each rung reviews with. Synthesis stays on opus at every level: it is one
 // agent reconciling every dimension's findings, and it is where a downgrade would show.
 const LEVEL_REVIEW_MODEL = { low: 'sonnet', medium: 'opus', high: 'opus', ultra: 'opus' }
+
+// The effort each rung reviews with, the values project-review-docs uses: it is what
+// separates `high` from `medium`, which review on the same model.
+const LEVEL_REVIEW_EFFORT = { low: 'medium', medium: 'medium', high: 'high', ultra: 'xhigh' }
 
 // Normalize the incoming `args` value into the review's configuration, and reject an
 // unusable one here rather than three dimension agents later.
@@ -95,6 +99,7 @@ function normalizeArgs(rawArgs) {
     level,
     ultra: level === 'ultra',
     reviewModel: LEVEL_REVIEW_MODEL[level],
+    reviewEffort: LEVEL_REVIEW_EFFORT[level],
     // Echoed on a bail-out: naming the keys that actually arrived is what lets a caller
     // spot a misspelling, which an error naming only the expected keys cannot.
     receivedKeys: Object.keys(parsed),
@@ -286,7 +291,7 @@ function scopeLine(scope) {
 
 const CONSISTENCY_PROCEDURE =
   `Dimension: CONSISTENCY — does the codebase agree with itself?\n\n` +
-  `Work through these checks in sequence:\n` +
+  `Cover each of these checks:\n` +
   `1. COMPETING IMPLEMENTATIONS for one concern — two or more libraries, classes, or modules doing the same job ` +
   `(two HTTP clients, two config loaders, two error-handling chains, two logging setups, two auth strategies). ` +
   `Name both and where each is used; state which should win (documented convention, dominant usage, or better test ` +
@@ -321,7 +326,7 @@ const CONSISTENCY_PROCEDURE =
 // structure-only marks, which is why the label must also name the problem in words.
 const STRUCTURE_PROCEDURE =
   `Dimension: STRUCTURE — is the physical layout sane?\n\n` +
-  `Work through these checks in sequence:\n` +
+  `Cover each of these checks:\n` +
   `1. TREE VS SELF-DESCRIPTION — read AGENTS.md, README, and docs/, then walk the tree. Does every directory and ` +
   `file correspond to something the project's own documentation claims should exist, and is every documented component ` +
   `present at its documented path? Flag undocumented directories, phantom documented components, and paths that exist ` +
@@ -423,7 +428,7 @@ function architectureProcedure(vocabFile) {
     `control — inject the port, mock adapter in tests).\n` +
     `  - files: the modules involved, exact paths.\n` +
     `  - problem / solution: ONE sentence each. Problem is the friction today; solution is what changes.\n` +
-    `  - wins: up to 4 bullets, at most 6 words each, stated in leverage and locality terms ("one interface, N call ` +
+    `  - wins: up to 4 short bullets, stated in leverage and locality terms ("one interface, N call ` +
     `sites", "bugs concentrate in one module"). Never "easier to maintain" or "cleaner code" — those claim nothing.\n` +
     `  - mermaid_before / mermaid_after: a matched pair of \`flowchart LR\` diagrams showing the module structure ` +
     `now and as proposed. Keep BOTH under a dozen nodes and reuse identical node names across the pair so a reader ` +
@@ -586,7 +591,7 @@ if (typeof agent === 'function') {
     return { error: cfg.error, got: { type: typeof args, keys: cfg.receivedKeys, repoRoot: cfg.repoRoot } }
   }
 
-  const { repoRoot, scope, vocabFile, rulesFile, level, ultra, reviewModel } = cfg
+  const { repoRoot, scope, vocabFile, rulesFile, level, ultra, reviewModel, reviewEffort } = cfg
   const DIMENSIONS = buildDimensions(vocabFile, rulesFile)
   if (cfg.vocabFileRejected) {
     log(`vocabFile ${JSON.stringify(cfg.vocabFileRejected)} is not an absolute path — the architecture dimension runs without the design vocabulary this run`)
@@ -608,7 +613,7 @@ if (typeof agent === 'function') {
 
   const results = await pipeline(
     DIMENSIONS,
-    d => agent(dimensionPrompt(d, cfg), { label: `review:${d.key}`, phase: 'Review', model: reviewModel, schema: d.schema }),
+    d => agent(dimensionPrompt(d, cfg), { label: `review:${d.key}`, phase: 'Review', model: reviewModel, effort: reviewEffort, schema: d.schema }),
     (review, d) => {
       if (!review) return null
       if (!ultra || !review.findings.length) return review
@@ -642,8 +647,7 @@ if (typeof agent === 'function') {
   phase('Synthesis')
 
   const report = await agent(
-    `You are assembling the final codebase-review report for ${repoRoot}. ${scopeLine(scope)}\n` +
-    `Be adversarial and honest; a clean verdict must be earned.\n\n` +
+    `You are assembling the final codebase-review report for ${repoRoot}. ${scopeLine(scope)}\n\n` +
     `PER-DIMENSION RESULTS${ultra ? ' (findings already survived adversarial refutation)' : ''}:\n` +
     `${JSON.stringify(reviews, null, 2)}\n\n` +
     `Do all of the following:\n` +

@@ -25,7 +25,7 @@ Before cutting a release, run every check in [release-workflow.md — Phase 1](r
 
 **1. Read the project release guide**
 
-Check for `docs/RELEASING.md`. If it exists, read it before proceeding — it contains project-specific commands for tests, build, and version bumping, and those replace every generic command this skill suggests. Only fall back to generic commands when the project has no release guide.
+Check for `docs/RELEASING.md`. If it exists, read it before proceeding — it contains project-specific commands for tests, build, and version bumping, and those replace every generic command this skill suggests. Without one, find the commands as [Phase 2](references/release-workflow.md#phase-2--read-project-release-guide) says.
 
 **2. Create a release checklist**
 

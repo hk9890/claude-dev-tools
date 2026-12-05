@@ -72,7 +72,9 @@ workflow returns a structured report; relay it, then apply what the user approve
    Where `command -v` prints nothing, `python3` is missing: stop and fall back to a manual
    read. Where `ls` fails, the standard is incomplete under `STANDARD_DIR`: stop, because the
    instruction-writing install is broken and the agents would review against fewer rules.
-   Where `mktemp` fails, stop: the workflow does not launch without a scratch dir.
+   Where `mktemp` fails, do not launch the workflow: without a scratch dir it falls back to
+   the shared `/tmp/docreview-scratch`, where concurrent runs read each other's labels; fall
+   back to the manual read below.
 
    Done when `mktemp` has printed the scratch path.
 
@@ -165,7 +167,7 @@ workflow returns a structured report; relay it, then apply what the user approve
    Done when each line the user said yes to is in that file, and `AGENTS.md` routes to the
    file wherever a line was written. With no yes, the step is done with nothing written.
 
-If `python3` is missing or the workflow cannot launch, read every doc in full by
+If `python3` is missing, `mktemp` fails, or the workflow cannot launch, read every doc in full by
 hand against all three parts of the standard — `<STANDARD_DIR>/references/project-setup.md`
 for what belongs in the file, `<STANDARD_DIR>/references/project-doc-guidelines.md`
 for how a doc set must be written, and

@@ -31,9 +31,7 @@ Then verify sync with the remote default branch — derive `DEFAULT_BRANCH` and 
 
 ## Gate 2: Tests Pass
 
-Run the project's full test suite — unit, integration, and E2E tests — with the commands established in Phase 2 of [release-workflow.md](release-workflow.md). If unsure, ask the user.
-
-All test suites MUST pass. Do not skip any.
+Run the project's full test suite — unit, integration, and E2E tests — with the commands established in Phase 2 of [release-workflow.md](release-workflow.md); every suite must pass. If unsure, ask the user.
 
 ## Gate 3: Build Succeeds
 
@@ -50,4 +48,4 @@ Run the project's linter with the command established in Phase 2 of [release-wor
 gh run list --commit "$(git rev-parse HEAD)" --json name,status,conclusion
 ```
 
-The gate passes when the newest run of each workflow `name` has `status` `completed` and `conclusion` `success`, `skipped` or `neutral`. For a run in progress, list again after a few minutes. With no run listed, ask the user whether the project runs CI on this branch; with none, record that and move on. Never pass the gate on a run of another commit.
+The gate passes when the newest run of each workflow `name` has `status` `completed` and `conclusion` `success`, `skipped` or `neutral`. For a run in progress, list again after a few minutes. With no run listed, ask the user whether the project runs CI on this branch; with none, record that and move on. Never pass the gate on a run of another commit. A run with any other conclusion holds the release. Where it only needs a re-run (cancelled, timed out, or a flaky job), ask the user, run `gh run rerun <run-id> --failed`, and check this gate again. Otherwise report it and hold the release: the fix lands through the project's normal change flow, not from this skill, and the release starts again from Gate 1 on the new HEAD. Where the version bump is already on the default branch, keep that version: do not bump again.
