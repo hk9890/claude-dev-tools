@@ -33,7 +33,10 @@ before_program() {
       separated=1
     fi
   done
-  [ "$separated" = 1 ] || refuse "run needs -- <program> [args]"
+  if [ "$separated" = 0 ]; then
+    [[ " ${args[*]} " == *" --help "* || " ${args[*]} " == *" -h "* ]] && return
+    refuse "run needs -- <program> [args]: this wrapper puts the sandbox or the environment in front of the program"
+  fi
   args=("${rewritten[@]}")
 }
 
@@ -144,7 +147,13 @@ if [ "$sandbox" = 1 ] && { [ "$command" = run ] || [ "$command" = open ]; }; the
       --env=HOME=*) app_home="${args[i]#--env=HOME=}" ;;
     esac
   done
-  [ -d "$app_home" ] || refuse "--env HOME names no directory: '$app_home'"
+  case "$app_home" in /*) ;; *) refuse "--env HOME needs an absolute path: '$app_home'" ;; esac
+  app_home_real=$(cd "$app_home" 2>/dev/null && pwd -P) || refuse "--env HOME names no directory: '$app_home'"
+  inside=0
+  for dir in "$(cd "$state/home" && pwd -P)" ${writable[@]+"${writable[@]}"}; do
+    [[ "$app_home_real/" == "$dir/"* ]] && inside=1
+  done
+  [ "$inside" = 1 ] || refuse "--env HOME must lie in a --writable directory, where the sandbox can write it: '$app_home'"
   bw+=(--setenv HOME "$app_home" --unsetenv TUI_TEST_HOME --unshare-ipc --unshare-pid --die-with-parent)
   if [ "$network" = 1 ]; then
     # /run is empty in the sandbox: resolv.conf often points into it, and nss-mdns resolves .local
@@ -162,7 +171,8 @@ if [ "$sandbox" = 1 ] && { [ "$command" = run ] || [ "$command" = open ]; }; the
   shim=(/bin/sh -c 'p=$(tty) || exit 1; b=$1 r=$2 s=$3 d=$4; shift 4; exec "$b" "$r" "$s" "$d" --dev /dev --tmpfs /dev/pts --dev-bind "$p" "$p" --dev-bind /dev/pts/ptmx /dev/pts/ptmx "$@"' tui-dev-shim "${bw[@]}" --)
   before_program "${shim[@]}"
 elif [ "$command" = run ]; then
-  before_program /usr/bin/env -u TUI_TEST_HOME
+  # shellcheck disable=SC2016 # $@ expands in the shim
+  before_program /bin/sh -c 'unset TUI_TEST_HOME; exec "$@"' tui-dev-env
 fi
 
 locale=()
