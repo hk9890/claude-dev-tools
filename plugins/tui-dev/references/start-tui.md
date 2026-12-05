@@ -10,7 +10,7 @@ How `tui-drive` and `tui-kitty` start a project's terminal app. Both skills read
    - the text that shows the app is ready;
    - the terminal size, where the layout depends on it;
    - keys and actions never to send;
-   - the directories the app writes, the network it needs, and the sandbox level: no sandbox only where the docs say why (the app opens terminals of its own, or must reach the user's session).
+   - the directories the app writes, the network it needs, and the sandbox level: no sandbox only where the docs say why (the app opens terminals of its own, or must reach the user's session) and the user agrees.
 
    Take it from the first of these that states it: the project's run docs (a `docs/RUNNING.md`, or the route in `AGENTS.md` or `CLAUDE.md`), a project skill that runs the TUI, or the skill that sent you here. From a project doc or skill that drives the TUI with its own tool (tmux, a PTY script, another terminal runtime), take the app's facts only, and drive it with this plugin's tools.
 
