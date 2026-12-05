@@ -7,7 +7,7 @@ How `tui-drive` and `tui-kitty` start a project's terminal app. Both skills read
    - the start command;
    - the environment the app needs: config and state directories pointed at scratch copies, flags that skip a sign-in, an agent check or a network connection, and fake programs that must come first on `PATH`;
    - the sign-in, where the app keeps it in the OS keyring, which no tui-dev start reaches, with the sandbox or without it: the app's switch that keeps the keyring out, and a static test credential in a file that the user prepares outside the sandbox with that switch set, and that step 3 copies into a directory the app writes. Every other host-side call of the app against the prepared file sets the switch too, or the app can move the secret into the keyring. The secret stays in that file and its copy: out of the start's environment options, typed keys and recordings;
-   - the text that shows the app is ready, which shows only once it has loaded, and any loading text (a loading bar) that shows with it from the first frame and must be gone first;
+   - the text that shows the app is ready; where it shows before the app has loaded, also the loading text (a loading bar) drawn in the same frame, which must be gone first;
    - the terminal size, where the layout depends on it;
    - keys and actions never to send;
    - the directories the app writes, the network it needs, and the sandbox level: no sandbox only where the docs say why (the app opens terminals of its own, or must reach the user's session).

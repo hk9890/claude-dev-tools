@@ -42,7 +42,7 @@ done
 state="${XDG_CACHE_HOME:-$HOME/.cache}/tui-dev/$CLAUDE_CODE_SESSION_ID"
 (umask 077 && mkdir -p "$state/tt" "$state/run" "$state/home/.local/share" "$state/config" "$state/cache" "$state/data" "$state/tmux")
 # The app's data dir, and under the sandbox its home, is in this scratch directory, where it still sees the user's fonts.
-[ -d "$HOME/.local/share/fonts" ] && [ ! -e "$state/home/.local/share/fonts" ] && ln -s "$HOME/.local/share/fonts" "$state/home/.local/share/fonts"
+[ -d "$HOME/.local/share/fonts" ] && [ ! -e "$state/home/.local/share/fonts" ] && ln -sfn "$HOME/.local/share/fonts" "$state/home/.local/share/fonts"
 
 # The subcommand is the first word that is not an option or the value of one; a bare `--` there is
 # tui-test's shorthand for run. A word that names no subcommand of tui-test 0.1.1 is refused, so an

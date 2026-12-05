@@ -78,6 +78,10 @@ KITTY_CONFIG_DIRECTORY="$WORK/kitty" python3 "$SCRIPT" "$WORK/new/scratch/fresh.
 if [[ -s "$WORK/new/scratch/fresh.toml" ]]; then ok "makes the missing directory of the profile"; else fail "makes the missing directory of the profile"; fi
 KITTY_CONFIG_DIRECTORY="$WORK/none" python3 "$SCRIPT" "$WORK/bare/scratch/x.toml" >/dev/null 2>&1
 if [[ -d "$WORK/bare/scratch" ]]; then ok "makes the directory without a kitty config"; else fail "makes the directory without a kitty config"; fi
+if [[ "$(stat -c %a "$WORK/bare/scratch")" == 700 ]]; then ok "makes the directory private"; else fail "makes the directory private"; fi
+out=$(cd "$WORK" && KITTY_CONFIG_DIRECTORY="$WORK/kitty" python3 "$SCRIPT" "rel/x.toml" 2>&1)
+assert_contains "refuses a relative path" "absolute path" "$out"
+if [[ ! -e "$WORK/rel" ]]; then ok "makes nothing for a relative path"; else fail "makes nothing for a relative path"; fi
 
 # tui-test refuses a config key it does not know, so the installed one checks the keys.
 if command -v tui-test >/dev/null 2>&1; then
