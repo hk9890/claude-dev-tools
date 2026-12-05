@@ -63,7 +63,7 @@ The server checks in this order, and the first failure wins:
    duplicate submit from a valid page still gets `410` rather than `403`.
 2. **CSRF token** → `403`.
 3. **`Sec-Fetch-Site`** → `403`.
-4. **Host allow-list** → `403`, with the refused host on stderr. The allow-list
+4. **Host allow-list**, which runs whether or not a `Host` header is present → `403`, with the refused host on stderr. The allow-list
    is in [serve.md](serve.md#host-allow-list).
 5. **`Origin`** → `403`.
 6. **Content-Type**, then body readable, then valid JSON, then a JSON object
@@ -101,8 +101,8 @@ or a scalar). The server does **not** inspect individual fields.
 ```
 
 Returned when `X-CSRF-Token` is missing or incorrect, when
-`Origin`/`Sec-Fetch-Site` validation fails, or when the `Host` header names a
-host that is not on the allow-list.
+`Origin`/`Sec-Fetch-Site` validation fails, or when the `Host` header is missing,
+unparseable, or names a host that is not on the allow-list.
 
 ### Too late — `410 Gone`
 
