@@ -8,3 +8,11 @@ The recording shows the user the feature working before they run it.
 4. **On a failed check**, run `record stop`, delete `<video>`, and do not deliver it: a recording of a flow that failed shows nothing true. Fix the feature and record again, or report the failure.
 5. **Stop the recording** with `record stop`. Then `test -s <video>` must pass.
 6. **Deliver it.** Where the project's docs or the user name a place to keep demos, copy it there. Where `SendUserFile` is in the session's tools, or is a deferred tool (load it with ToolSearch `select:SendUserFile`), send `<video>` with it. In all cases, give the absolute path in your report.
+
+## Check a short state
+
+A cast keeps each write of the app with its time, so it shows a state that `expect text` and an mp4 miss.
+
+1. **Record a cast around the step**, outside the feature recording: a session holds one recording at a time. Run `<tt> --session <session> record start <scratch>/<step>.cast`, drive the step, then `record stop`.
+2. **Find the state** in the `"o"` events after the first one, which is tui-test's redraw of the screen at the start. An app that redraws only the changed cells (Bubble Tea v2) writes part of a text, so search for a part that only that state writes.
+3. **Where no event holds it**, report the state as not checkable here: a state shorter than the app's render tick (Bubble Tea: 1/60 s by default) can skip the terminal.
