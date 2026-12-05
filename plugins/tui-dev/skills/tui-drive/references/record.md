@@ -13,6 +13,6 @@ The recording shows the user the feature working before they run it.
 
 A cast keeps each write of the app with its time, so it shows a state that `expect text` and an mp4 miss.
 
-1. **Record a cast around the step**, outside the feature recording: a session holds one recording at a time. Run `<tt> --session <session> record start <scratch>/<step>.cast`, drive the step, then `record stop`.
-2. **Find the state** in the `"o"` events after the first one, which is tui-test's redraw of the screen at the start. An app that redraws only the changed cells (Bubble Tea v2) writes part of a text, so search for a part that only that state writes.
+1. **Record a cast around the step**, outside the feature recording: a session holds one recording at a time. `<step>` is a short slug of the step. Run `<tt> --session <session> record start <scratch>/<step>.cast`, and print the full path: it is `<cast>` below. Drive the step, then `record stop`.
+2. **Find the state** in the `"o"` events of `<cast>` after the first one, which is tui-test's redraw of the screen at the start. An app that redraws only the changed cells (Bubble Tea v2) writes part of a text, so search for a part that only that state writes.
 3. **Where no event holds it**, report the state as not checkable here: a state shorter than the app's render tick (Bubble Tea: 1/60 s by default) can skip the terminal.
