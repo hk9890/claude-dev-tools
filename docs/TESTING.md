@@ -6,7 +6,7 @@ How to run this marketplace's automated suites and validators.
 
 `.mise.toml` at the repo root is the single entry point; `mise tasks` lists the tasks and what each runs. `mise run test` is the full suite and runs `tests/run-all.sh`.
 
-`bash`, `perl`, `python3`, `node`, `jq`, `rsync`, and `shellcheck` must already be on PATH: `.mise.toml` declares no `[tools]`, so mise runs the tasks but installs none of them. Absent `node`, the node-backed suites fail rather than skip. The plugin suite and `mise run test-triggers` also need `claude` ([Suites that skip](#suites-that-skip)).
+`bash`, `perl`, `python3`, `node`, `jq`, `rsync`, and `shellcheck` must already be on PATH: `.mise.toml` declares no `[tools]`, so mise runs the tasks but installs none of them. Absent `node`, the node-backed suites fail rather than skip. The plugin suite, `mise run test-triggers` and `mise run prompt-audit` also need `claude` ([Suites that skip](#suites-that-skip)).
 
 ## Script tests — `tests/run-all.sh`
 
@@ -53,6 +53,17 @@ claude plugin test plugins/<plugin>                # the plugin's tests
 ## Skill trigger evals — `mise run test-triggers`
 
 The `claude plugin eval` cases in `plugins/instruction-writing/evals/` check that `writing-skills` fires on a skill request and not on an `AGENTS.md` request. A run costs about 1.20 USD, so no CI job runs it: [RELEASING.md](RELEASING.md#release-steps) asks the user first.
+
+## Prompt audit — `mise run prompt-audit`
+
+Runs Claude Code's `/doctor prompt-audit` on each path, one headless session per path. Each session is told to report only and change no file: check `git status` after a run. Each session costs one full audit, so no CI job runs it: ask the user first.
+
+```bash
+mise run prompt-audit -- plugins/*/skills/* plugins/*/agents plugins/*/references
+mise run prompt-audit -- --model <id> --out <dir> plugins/revier/skills/revier
+```
+
+`--help` lists the options. Each report states what it found; check a finding against its source before acting on it, since the audit picks between two conflicting texts by `git blame`, not by which is true.
 
 ## Docs validation
 
