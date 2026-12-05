@@ -7,7 +7,7 @@ Judge whether the design reduces the real problem to an intellectually manageabl
 
 ## Start
 
-Name the core model first: entities, relationships, invariants, and main flows. Weigh each addition's compatibility risk, operational risk, and comprehension cost against what it buys.
+Name the core model first: entities, relationships, invariants, and main flows, and separate essential from **accidental complexity**. Weigh each addition's compatibility risk, operational risk, and comprehension cost against what it buys.
 
 ## Questions to ask
 

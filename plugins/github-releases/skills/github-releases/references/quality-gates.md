@@ -31,9 +31,7 @@ Then verify sync with the remote default branch — derive `DEFAULT_BRANCH` and 
 
 ## Gate 2: Tests Pass
 
-Run the project's full test suite — unit, integration, and E2E tests — with the commands established in Phase 2 of [release-workflow.md](release-workflow.md). If unsure, ask the user.
-
-Every suite runs and passes; a skipped or failing suite fails this gate.
+Run the project's full test suite — unit, integration, and E2E tests — with the commands established in Phase 2 of [release-workflow.md](release-workflow.md); every suite must pass. If unsure, ask the user.
 
 ## Gate 3: Build Succeeds
 

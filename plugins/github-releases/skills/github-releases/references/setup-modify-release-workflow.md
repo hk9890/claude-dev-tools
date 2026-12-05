@@ -16,7 +16,7 @@ The file needs these sections:
 2. **Tests** - All test commands (unit, integration, e2e)
 3. **Version Files** - Which files contain version numbers, and how each is updated (by hand or by a tool)
 4. **Release Steps** - Exact commands to release
-5. **Verification** - How to verify the release succeeded and the published package installs
+5. **Verification** - How to verify the release succeeded and, where the release publishes a package, that it installs
 
 Optional but recommended:
 - Prerequisites (dependencies, auth setup)
@@ -73,7 +73,7 @@ ls -la .github/workflows/release.yml
 3. Update RELEASING.md with correct information
 4. Re-verify
 
-Mark the task complete only when every command you ran succeeds.
+Mark the task complete only when every documented command ran and succeeded.
 
 ## Update Process
 

@@ -33,7 +33,7 @@ Check for `docs/RELEASING.md`. If it exists:
 - Read it in full before proceeding
 - Use its commands for tests, build, lint and version bumping in every later phase
 
-If no `docs/RELEASING.md` exists, note that a project guide is missing, and find the test, build and lint commands in the project itself; where several candidates exist, ask the user which one the release uses.
+If no `docs/RELEASING.md` exists, note that a project guide is missing, and find the test, build, lint and version-bump commands in the project itself; where several candidates exist, ask the user which one the release uses.
 
 ## Phase 3 — Quality gates
 

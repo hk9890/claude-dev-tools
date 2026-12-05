@@ -7,7 +7,7 @@ Determine whether the requested scope is essential, minimal, and aligned with th
 
 ## Start
 
-State the user need or business need in one or two sentences first, and separate the core outcome from proposed solution details. Name the minimal shippable scope that would still deliver value, the explicit non-goals, and the likely **creeping featurism**.
+State the user need or business need in one or two sentences first, and separate the core outcome from proposed solution details. Name the minimal shippable scope that would still deliver value, the explicit non-goals, and the likely **creeping featurism**; challenge speculative flexibility — **YAGNI**.
 
 ## Questions to ask
 
