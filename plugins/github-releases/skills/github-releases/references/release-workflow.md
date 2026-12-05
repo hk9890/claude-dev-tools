@@ -31,7 +31,7 @@ See [quality-gates.md](quality-gates.md) for full gate details including CI stat
 Check for `docs/RELEASING.md`. If it exists:
 
 - Read it in full before proceeding
-- Use its commands for tests, build, lint and version bumping in every later phase
+- Use its commands for tests, build, lint, version bumping, release and verification in every later phase
 
 If no `docs/RELEASING.md` exists, note that a project guide is missing, and find the test, build, lint and version-bump commands in the project itself; where several candidates exist, ask the user which one the release uses.
 

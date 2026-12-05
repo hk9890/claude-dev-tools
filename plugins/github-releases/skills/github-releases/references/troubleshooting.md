@@ -48,11 +48,7 @@ Repository doesn't exist or isn't accessible. Check:
 
 ### Dirty working tree
 
-```bash
-git status
-git stash  # Temporarily save changes
-# Or: git add -u && git commit -m "pre-release cleanup"  # tracked files only; review untracked files as Gate 1 says
-```
+Run `git status` and show the user the uncommitted changes. They land through the project's normal change flow, or the user sets them aside (`git stash push -u -m pre-release`) and restores them after the release; untracked files are handled as Gate 1 says.
 
 ### Tag already exists
 
