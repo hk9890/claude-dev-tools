@@ -41,7 +41,7 @@ done
 
 state="${XDG_CACHE_HOME:-$HOME/.cache}/tui-dev/$CLAUDE_CODE_SESSION_ID"
 (umask 077 && mkdir -p "$state/tt" "$state/run" "$state/home/.local/share" "$state/config" "$state/cache" "$state/data" "$state/tmux")
-# Under the sandbox the app's home is this scratch directory, where it still sees the user's fonts.
+# The app's data dir, and under the sandbox its home, is in this scratch directory, where it still sees the user's fonts.
 [ -d "$HOME/.local/share/fonts" ] && [ ! -e "$state/home/.local/share/fonts" ] && ln -s "$HOME/.local/share/fonts" "$state/home/.local/share/fonts"
 
 # The subcommand is the first word that is not an option or the value of one; a bare `--` there is
@@ -154,6 +154,6 @@ done < <(env)
 
 exec env -i HOME="$HOME" USER="${USER:-}" LOGNAME="${LOGNAME:-}" LANG="${LANG:-C.UTF-8}" ${locale[@]+"${locale[@]}"} \
   PATH="$PATH" TUI_TEST_HOME="$state/tt" XDG_RUNTIME_DIR="$state/run" XDG_CONFIG_HOME="$state/config" \
-  XDG_CACHE_HOME="$state/cache" XDG_STATE_HOME="$state/data" TMUX_TMPDIR="$state/tmux" \
+  XDG_CACHE_HOME="$state/cache" XDG_DATA_HOME="$state/home/.local/share" XDG_STATE_HOME="$state/data" TMUX_TMPDIR="$state/tmux" \
   TERM=xterm-256color COLORTERM=truecolor \
   tui-test "${args[@]}"
