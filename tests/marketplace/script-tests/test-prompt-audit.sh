@@ -54,12 +54,37 @@ grep -qxF "/doctor prompt-audit plugins/demo/skills/one" <<<"$args" \
 grep -A1 -xF -- "--model" <<<"$args" | grep -qxF "test-model" \
   && ok "--model is passed on" \
   || fail "--model not passed on: $args"
-grep -A1 -xF -- "--disallowedTools" <<<"$args" | grep -q "Edit" \
-  && ok "Edit is disallowed" \
-  || fail "Edit not disallowed: $args"
-grep -A1 -xF -- "--permission-mode" <<<"$args" | grep -qxF "default" \
-  && ok "the permission mode is default, whatever the user's settings say" \
+disallowed="$(grep -A1 -xF -- "--disallowedTools" <<<"$args" | tail -n1 | tr ',' '\n')"
+grep -qxF "Edit" <<<"$disallowed" && grep -qxF "Write" <<<"$disallowed" \
+  && ok "Edit and Write are disallowed" \
+  || fail "Edit or Write not disallowed: $disallowed"
+allowed="$(grep -A1 -xF -- "--allowedTools" <<<"$args" | tail -n1 | tr ',' '\n')"
+grep -qxE 'Edit|Write|NotebookEdit|Bash|Bash\(\*\)' <<<"$allowed" \
+  && fail "the allow list names a write tool or all of Bash: $allowed" \
+  || ok "the allow list names no write tool and not all of Bash"
+grep -A1 -xF -- "--permission-mode" <<<"$args" | grep -qxF "manual" \
+  && ok "the permission mode is pinned to manual" \
   || fail "permission mode not pinned: $args"
+
+out3="$FIXTURE/out3"
+(cd "$FIXTURE/repo/plugins/demo" && bash "$SCRIPT" --out rel-out ./skills/one skills/one/ ../demo/skills/one >/dev/null 2>&1)
+rc=$?
+reports="$(ls -A "$FIXTURE/repo/plugins/demo/rel-out" 2>/dev/null | tr '\n' ' ')"
+if [[ $rc -eq 0 && "$reports" == "plugins__demo__skills__one.err plugins__demo__skills__one.md " ]]; then
+  ok "paths and --out are read from the caller's directory, and one path given three ways is audited once"
+else
+  fail "relative paths: exit $rc, reports in plugins/demo/rel-out: $reports"
+fi
+
+mkdir -p "$FIXTURE/repo/a/b__c" "$FIXTURE/repo/a__b/c"
+run --out "$out3" a/b__c a__b/c >/dev/null 2>&1
+rc=$?
+[[ $rc -eq 2 && ! -e "$out3" ]] && ok "two paths that would share a report name exit 2 before any session" \
+  || fail "report name clash: expected exit 2 and no reports, got $rc"
+
+run --out >/dev/null 2>&1
+rc=$?
+[[ $rc -eq 2 ]] && ok "an option with no value exits 2" || fail "--out with no value: expected exit 2, got $rc"
 
 run --out "$out" plugins/demo/skills/missing >/dev/null 2>&1
 rc=$?

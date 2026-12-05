@@ -21,11 +21,16 @@ out=""
 
 usage() { sed -n '5,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit "${1:-2}"; }
 
+value_of() {
+  [[ $# -ge 2 && "$2" != -* ]] || { echo "$1 needs a value" >&2; usage; }
+  printf '%s' "$2"
+}
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --model) model="${2:?--model needs a value}"; shift 2 ;;
-    --jobs)  jobs="${2:?--jobs needs a value}"; shift 2 ;;
-    --out)   out="${2:?--out needs a value}"; shift 2 ;;
+    --model) model="$(value_of "$@")"; shift 2 ;;
+    --jobs)  jobs="$(value_of "$@")"; shift 2 ;;
+    --out)   out="$(value_of "$@")"; shift 2 ;;
     -h|--help) usage 0 ;;
     --) shift; break ;;
     -*) echo "unknown option: $1" >&2; usage ;;
@@ -37,26 +42,35 @@ done
 command -v claude >/dev/null || { echo "claude is not on PATH" >&2; exit 2; }
 
 repo_root="$(git rev-parse --show-toplevel)"
-cd "$repo_root"
 
 paths=()
+declare -A path_of_report=()
 for p in "$@"; do
-  p="${p%/}"
   [[ -e "$p" ]] || { echo "no such path: $p" >&2; exit 2; }
-  paths+=("$p")
+  rel="$(realpath --relative-to="$repo_root" -- "$p")"
+  [[ "$rel" != ".." && "$rel" != ../* && "$rel" != "." ]] || { echo "not a path inside the repository: $p" >&2; exit 2; }
+  name="${rel//\//__}"
+  if [[ -n "${path_of_report[$name]:-}" ]]; then
+    [[ "${path_of_report[$name]}" == "$rel" ]] && continue
+    echo "$rel and ${path_of_report[$name]} would write the same report $name.md" >&2; exit 2
+  fi
+  path_of_report[$name]="$rel"
+  paths+=("$rel")
 done
 
 if [[ -z "$out" ]]; then
   out="$(mktemp -d "${TMPDIR:-/tmp}/prompt-audit.XXXXXX")"
 fi
 mkdir -p "$out"
+out="$(realpath -- "$out")"
+cd "$repo_root"
 
 audit_one() {
   local path="$1" report
   report="$out/${path//\//__}"
   if claude -p "/doctor prompt-audit $path" \
       --model "$model" \
-      --permission-mode default \
+      --permission-mode manual \
       --allowedTools "Read,Grep,Glob,Bash(test:*),Bash(find:*),Bash(ls:*),Bash(git:*),Bash(GIT_DIR=*),Bash(grep:*)" \
       --disallowedTools "Edit,Write,NotebookEdit" \
       --output-format text >"$report.md" 2>"$report.err"; then
