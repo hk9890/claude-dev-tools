@@ -27,7 +27,7 @@ export const meta = {
 // `high` and the skill had to warn users about its own vocabulary.
 //
 // `low` now means here what it means in project-review-docs: the reviewing agents drop
-// to sonnet. Same dimensions, same coverage, roughly 40% of the cost — a cheap rung
+// to sonnet. Same dimensions, same coverage, at sonnet's lower price — a cheap rung
 // that is actually cheap.
 const LEVELS = ['low', 'medium', 'high', 'ultra']
 
@@ -286,7 +286,7 @@ function scopeLine(scope) {
 
 const CONSISTENCY_PROCEDURE =
   `Dimension: CONSISTENCY — does the codebase agree with itself?\n\n` +
-  `Work through these checks in sequence:\n` +
+  `Cover each of these checks:\n` +
   `1. COMPETING IMPLEMENTATIONS for one concern — two or more libraries, classes, or modules doing the same job ` +
   `(two HTTP clients, two config loaders, two error-handling chains, two logging setups, two auth strategies). ` +
   `Name both and where each is used; state which should win (documented convention, dominant usage, or better test ` +
@@ -321,7 +321,7 @@ const CONSISTENCY_PROCEDURE =
 // structure-only marks, which is why the label must also name the problem in words.
 const STRUCTURE_PROCEDURE =
   `Dimension: STRUCTURE — is the physical layout sane?\n\n` +
-  `Work through these checks in sequence:\n` +
+  `Cover each of these checks:\n` +
   `1. TREE VS SELF-DESCRIPTION — read AGENTS.md, README, and docs/, then walk the tree. Does every directory and ` +
   `file correspond to something the project's own documentation claims should exist, and is every documented component ` +
   `present at its documented path? Flag undocumented directories, phantom documented components, and paths that exist ` +

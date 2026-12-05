@@ -7,8 +7,8 @@ The server is **schema-agnostic** — it accepts any JSON object, stamps
 `submittedAt`, and writes it verbatim. It validates no field. Conforming to a
 payload schema is therefore the responsibility of the browser-side script that
 emits it and of Claude, which reads it back. The server's hard guarantees are
-exactly the ones below: CSRF and Origin checks, an `application/json`
-Content-Type, a JSON-object body, and the one-shot lifecycle.
+exactly the ones below: CSRF, Host allow-list and Origin checks, an
+`application/json` Content-Type, a JSON-object body, and the one-shot lifecycle.
 
 ## Wire format
 
@@ -62,8 +62,11 @@ The server checks in this order, and the first failure wins:
 1. **Already submitted** → `410`. This is checked *before* the token, so a
    duplicate submit from a valid page still gets `410` rather than `403`.
 2. **CSRF token** → `403`.
-3. **`Sec-Fetch-Site`, then `Origin`** → `403`.
-4. **Content-Type**, then body readable, then valid JSON, then a JSON object
+3. **`Sec-Fetch-Site`** → `403`.
+4. **Host allow-list** → `403`, with the refused host on stderr. The allow-list
+   is in [serve.md](serve.md#host-allow-list).
+5. **`Origin`** → `403`.
+6. **Content-Type**, then body readable, then valid JSON, then a JSON object
    → `400`.
 
 Once every check passes the server marks the submit accepted, which is what makes
@@ -97,8 +100,9 @@ or a scalar). The server does **not** inspect individual fields.
 { "error": "forbidden" }
 ```
 
-Returned when `X-CSRF-Token` is missing or incorrect, or when
-`Origin`/`Sec-Fetch-Site` validation fails.
+Returned when `X-CSRF-Token` is missing or incorrect, when
+`Origin`/`Sec-Fetch-Site` validation fails, or when the `Host` header names a
+host that is not on the allow-list.
 
 ### Too late — `410 Gone`
 

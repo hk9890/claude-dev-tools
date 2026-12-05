@@ -998,7 +998,7 @@ if (typeof agent === 'function') {
 
   const raw = await agent(
     `Assemble the final report for the exploratory application test of ${repoRoot}. ` +
-    `Be honest and specific; a good verdict must be earned by what was actually exercised.\n\n` +
+    `A good verdict must be earned by what was actually exercised.\n\n` +
     `THE APPLICATION: ${recon.app_summary}\n` +
     `SETUP: level=${level}, focus=${focus || '(none — broad exploration)'}, iteration ceiling ${dial.ceiling}, ` +
     `${dial.flows} flow(s) per iteration, aggression=${dial.aggression}, repro-confirm=${dial.confirm ? 'ran' : 'not run'}.\n` +

@@ -51,7 +51,7 @@ Repository doesn't exist or isn't accessible. Check:
 ```bash
 git status
 git stash  # Temporarily save changes
-# Or: git add -A && git commit -m "pre-release cleanup"
+# Or: git add -u && git commit -m "pre-release cleanup"  # tracked files only; review untracked files as Gate 1 says
 ```
 
 ### Tag already exists
@@ -99,7 +99,7 @@ gh run list --commit "$(git rev-parse HEAD)"
 gh run view <run-id> --log-failed
 ```
 
-Do NOT release with failing CI. Fix failures first.
+Fix the failing runs, push the fix, and rerun [Gate 5](quality-gates.md#gate-5-ci-status) until it passes.
 
 ### No CI configured
 

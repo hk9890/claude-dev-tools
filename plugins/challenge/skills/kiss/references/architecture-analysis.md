@@ -5,14 +5,9 @@ Use when the target is a design, component structure, dependency choice, service
 ## Goal
 Judge whether the design reduces the real problem to an intellectually manageable shape without introducing unnecessary machinery.
 
-## Sequence
+## Start
 
-1. Name the core model: entities, relationships, invariants, and main flows.
-2. Distinguish essential complexity from **accidental complexity** (Brooks).
-3. Identify every new layer, boundary, abstraction, dependency, and operational concern.
-4. Test whether each one has earned its place.
-5. Ask whether a smaller, flatter, more direct design would work.
-6. Judge compatibility risk, operational risk, and comprehension cost.
+Name the core model first: entities, relationships, invariants, and main flows. Weigh each addition's compatibility risk, operational risk, and comprehension cost against what it buys.
 
 ## Questions to ask
 

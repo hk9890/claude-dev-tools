@@ -8,7 +8,7 @@ argument-hint: "[private [write]]"
 
 **Set up this project's agent-facing docs.** Write the canonical files the project is missing, drafted from what the repo already does.
 
-Write only files that are absent. A file that already exists stays exactly as it is, whatever it contains — step 4 reports it instead. The one exception is the route lines that private mode adds to `<private>/AGENTS.md`.
+Write only files that are absent. A file that already exists stays exactly as it is, whatever it contains — step 4 reports it instead. The exceptions are the lines that [Private setup](#private-setup) appends to the files it keeps, and the route lines that private mode adds to `<private>/AGENTS.md`.
 
 **Mode** — from `$ARGUMENTS`:
 

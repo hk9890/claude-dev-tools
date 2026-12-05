@@ -5,14 +5,9 @@ Use when the target is a feature request, scope proposal, product requirement, o
 ## Goal
 Determine whether the requested scope is essential, minimal, and aligned with the real problem.
 
-## Sequence
+## Start
 
-1. State the user need or business need in one or two sentences.
-2. Separate the core outcome from proposed solution details.
-3. Identify the minimal shippable scope that would still deliver value.
-4. List explicit non-goals and likely **creeping featurism**.
-5. Challenge speculative flexibility, optionality, and edge-case expansion — **YAGNI**.
-6. Decide whether the requirement set should be reduced, deferred, clarified, or accepted.
+State the user need or business need in one or two sentences first, and separate the core outcome from proposed solution details. Name the minimal shippable scope that would still deliver value, the explicit non-goals, and the likely **creeping featurism**.
 
 ## Questions to ask
 

@@ -39,7 +39,7 @@ modes are actually exercised.
    - The workflow fans out one adversarial read-only agent per dimension
      (consistency, structure, architecture, rules), then a synthesis stage dedupes and
      reconciles findings across dimensions. `low` runs the same four dimensions on
-     sonnet rather than opus — same coverage, roughly 40% of the cost. `medium` and
+     sonnet rather than opus — same coverage, lower cost. `medium` and
      `high` are identical: opus dimensions, high-effort synthesis. `ultra` adds an
      adversarial refutation gate every finding must pass before it is reported.
 
@@ -95,7 +95,7 @@ modes are actually exercised.
 If the Workflow tool is unavailable or the workflow cannot launch, run the dimension
 procedures inline yourself. Consistency, structure and architecture are embedded in
 `workflows/review-codebase.js`, along with the artifact format; the rules procedure is
-the `rulesFile` from step 3, and the workflow's `rulesProcedure()` carries the two
+the `rulesFile` from step 3, and the workflow's `rulesProcedure()` carries the three
 adjustments that turn it from a change review into a tree review. Read all of them from
 there, produce the same Markdown file, and state that the workflow did not run.
 

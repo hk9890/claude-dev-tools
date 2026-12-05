@@ -10,13 +10,13 @@ Guide for creating or updating `docs/RELEASING.md`.
 
 ## RELEASING.md Required Sections
 
-The file MUST contain these sections:
+The file needs these sections:
 
 1. **Build** - How to build the project
 2. **Tests** - All test commands (unit, integration, e2e)
-3. **Version Files** - Which files contain version numbers
+3. **Version Files** - Which files contain version numbers, and how each is updated (by hand or by a tool)
 4. **Release Steps** - Exact commands to release
-5. **Verification** - How to verify release succeeded
+5. **Verification** - How to verify the release succeeded and the published package installs
 
 Optional but recommended:
 - Prerequisites (dependencies, auth setup)
@@ -28,94 +28,23 @@ Optional but recommended:
 
 ### 1. Analyze Project
 
-Detect project characteristics:
+Find each answer to the required sections in the project itself: its build manifests, task runners, and CI workflows, in whatever ecosystem the project uses.
 
-```bash
-# Check build system
-[ -f package.json ] && echo "npm/node project"
-[ -f Cargo.toml ] && echo "Rust project"
-[ -f go.mod ] && echo "Go project"
-[ -f pyproject.toml ] && echo "Python project"
+### 2. Ask User for Confirmation
 
-# Find test commands
-grep -E "test|spec" package.json 2>/dev/null
-ls -la tests/ test/ __tests__/ 2>/dev/null
+Present what you found for each required section, with the file or command you found it in, and ask the user to add commands, test suites or version-file locations you missed.
 
-# Find build commands
-grep -E "build|compile" package.json 2>/dev/null
-ls -la Makefile CMakeLists.txt 2>/dev/null
-
-# Find version locations
-grep -r "version" package.json setup.py pyproject.toml Cargo.toml 2>/dev/null
-```
-
-### 2. Determine Required Information
-
-For each section, identify:
-
-**Build:**
-- What command builds the project?
-- What output is produced?
-- Are there build variants (debug/release)?
-
-**Tests:**
-- What are ALL test commands?
-- Unit tests command?
-- Integration tests command?
-- E2E tests command?
-- Do all tests need to pass?
-
-**Version Files:**
-- Which files contain version numbers?
-- How to update them (manually or via tool)?
-
-**Release Steps:**
-- Is there a GitHub Actions workflow?
-- Manual release commands?
-- Where is package published (npm/crates.io/PyPI/etc)?
-
-**Verification:**
-- How to check release succeeded?
-- How to test installation?
-
-### 3. Ask User for Confirmation
-
-**Present findings to user:**
-
-```
-I analyzed the project and found:
-
-Build: npm run build (creates dist/ directory)
-Tests:
-  - Unit: npm test
-  - Integration: npm run test:integration
-  - E2E: (none found)
-
-Version Files:
-  - package.json
-  - src/version.ts (contains VERSION constant)
-
-Release: GitHub Actions workflow detected (.github/workflows/release.yml)
-
-Publish: npm registry
-
-Does this look correct? Should I:
-1. Add/modify any commands?
-2. Include additional test suites?
-3. Add other version file locations?
-```
-
-**ONLY proceed if user confirms accuracy.**
+**Write the file only after the user confirms the findings.**
 
 If user says something is wrong or missing, ask for corrections. Where several candidates
 exist — two build commands, a handful of test scripts — ask which one the release uses
 rather than picking one yourself.
 
-### 4. Create RELEASING.md
+### 3. Create RELEASING.md
 
 Write `docs/RELEASING.md` with confirmed information.
 
-### 5. Verify Information
+### 4. Verify Information
 
 Execute every command you documented. A release guide nobody ran is worse than no guide,
 because the next release will trust it:
@@ -138,13 +67,13 @@ ls -la .github/workflows/release.yml
 # Check: Does file exist?
 ```
 
-**If ANY verification fails:**
+**If a verification fails:**
 1. Report to user what failed
 2. Ask how to fix it
 3. Update RELEASING.md with correct information
 4. Re-verify
 
-**Only mark complete when all commands execute successfully.**
+Mark the task complete only when every command you ran succeeds.
 
 ## Update Process
 
@@ -170,7 +99,7 @@ grep -i "## Verif" docs/RELEASING.md
 <build-command-from-file>
 # Check: Does it still work?
 
-# Run ALL test commands from RELEASING.md
+# Run every test command from RELEASING.md
 <test-command-from-file>
 # Check: Do they still work? Are there new tests not documented?
 
@@ -184,42 +113,13 @@ ls -la <version-files-from-file>
 
 ### 3. Detect Changes in Project
 
-**Compare current project to RELEASING.md:**
-
-```bash
-# Check for new test files/commands
-grep -E "test|spec" package.json  # Compare with documented tests
-ls tests/ test/ __tests__/ e2e/   # New test directories?
-
-# Check for build changes
-grep -E "build" package.json  # Build command changed?
-
-# Check for new version files
-find . -name "version.*" -o -name "VERSION"  # New version files?
-
-# Check for workflow changes
-git log --oneline -n 10 .github/workflows/  # Workflow updated?
-```
+**Compare the current project to RELEASING.md.** Look in the same places as Creation step 1 for what the guide does not cover yet: new test suites, changed build commands, new files that carry the version, and changes to the release workflow (`git log` on the CI workflow directory).
 
 ### 4. Ask User for Confirmation
 
-**Present findings:**
+Report which documented commands and files still hold and what is missing or wrong, and propose each update.
 
-```
-I verified docs/RELEASING.md and found:
-
-- OK: build command works: npm run build
-- OK: unit tests work: npm test
-- OK: integration tests work: npm run test:integration
-- Missing: E2E tests found but not documented: npm run test:e2e
-- Missing: new version file found: README.md (has version in install command)
-
-Should I update RELEASING.md to include:
-1. E2E test command: npm run test:e2e
-2. Version file: README.md (installation instructions)
-```
-
-**ONLY proceed if user confirms.**
+**Update the file only after the user confirms.**
 
 ### 5. Update RELEASING.md
 
@@ -237,5 +137,5 @@ Execute every documented command again to confirm the updated guide still holds:
 # Verify workflow exists
 ```
 
-**Only mark complete when everything verified.**
+Mark the task complete only when every re-verified command succeeds.
 
