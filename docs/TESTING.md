@@ -56,7 +56,7 @@ The `claude plugin eval` cases in `plugins/instruction-writing/evals/` check tha
 
 ## Prompt audit — `mise run prompt-audit`
 
-Runs Claude Code's `/doctor prompt-audit` on each path, one headless session per path, with read-only tools: it proposes edits and applies none. Each session costs one full audit, so no CI job runs it: ask the user first.
+Runs Claude Code's `/doctor prompt-audit` on each path, one headless session per path. Each session is told to report only and change no file: check `git status` after a run. Each session costs one full audit, so no CI job runs it: ask the user first.
 
 ```bash
 mise run prompt-audit -- plugins/*/skills/* plugins/*/agents plugins/*/references

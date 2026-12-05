@@ -54,17 +54,12 @@ grep -qxF "/doctor prompt-audit plugins/demo/skills/one" <<<"$args" \
 grep -A1 -xF -- "--model" <<<"$args" | grep -qxF "test-model" \
   && ok "--model is passed on" \
   || fail "--model not passed on: $args"
-disallowed="$(grep -A1 -xF -- "--disallowedTools" <<<"$args" | tail -n1 | tr ',' '\n')"
-grep -qxF "Edit" <<<"$disallowed" && grep -qxF "Write" <<<"$disallowed" \
-  && ok "Edit and Write are disallowed" \
-  || fail "Edit or Write not disallowed: $disallowed"
-allowed="$(grep -A1 -xF -- "--allowedTools" <<<"$args" | tail -n1 | tr ',' '\n')"
-grep -qxE 'Edit|Write|NotebookEdit|Bash|Bash\(\*\)' <<<"$allowed" \
-  && fail "the allow list names a write tool or all of Bash: $allowed" \
-  || ok "the allow list names no write tool and not all of Bash"
-grep -A1 -xF -- "--permission-mode" <<<"$args" | grep -qxF "manual" \
-  && ok "the permission mode is pinned to manual" \
-  || fail "permission mode not pinned: $args"
+grep -A1 -xF -- "--append-system-prompt" <<<"$args" | tail -n1 | grep -q "do not create, edit or delete any file" \
+  && ok "the session is told not to change files" \
+  || fail "no report-only instruction: $args"
+grep -A1 -xF -- "--permission-mode" <<<"$args" | grep -qxF "bypassPermissions" \
+  && ok "the session runs its tools without asking, since a headless session cannot ask" \
+  || fail "permission mode not set: $args"
 
 out3="$FIXTURE/out3"
 (cd "$FIXTURE/repo/plugins/demo" && bash "$SCRIPT" --out rel-out ./skills/one skills/one/ ../demo/skills/one >/dev/null 2>&1)

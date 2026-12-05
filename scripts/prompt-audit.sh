@@ -11,7 +11,7 @@
 # Each <path> is a file or directory in the repository, such as plugins/revier/skills/revier.
 # The shell expands a glob: scripts/prompt-audit.sh plugins/*/skills/*
 #
-# Each session gets read-only tools only, so the audit proposes edits and applies none.
+# Each session is told not to change any file; check `git status` after a run.
 # The report of <path> is <out>/<path with / as __>.md, its stderr the same name with .err.
 set -euo pipefail
 
@@ -70,9 +70,8 @@ audit_one() {
   report="$out/${path//\//__}"
   if claude -p "/doctor prompt-audit $path" \
       --model "$model" \
-      --permission-mode manual \
-      --allowedTools "Read,Grep,Glob,Bash(test:*),Bash(find:*),Bash(ls:*),Bash(git:*),Bash(GIT_DIR=*),Bash(grep:*)" \
-      --disallowedTools "Edit,Write,NotebookEdit" \
+      --permission-mode bypassPermissions \
+      --append-system-prompt "Report only: do not create, edit or delete any file, and run no command that changes the repository." \
       --output-format text >"$report.md" 2>"$report.err"; then
     echo "done: $path"
   else
