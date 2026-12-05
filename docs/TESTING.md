@@ -54,6 +54,17 @@ claude plugin test plugins/<plugin>                # the plugin's tests
 
 The `claude plugin eval` cases in `plugins/instruction-writing/evals/` check that `writing-skills` fires on a skill request and not on an `AGENTS.md` request. A run costs about 1.20 USD, so no CI job runs it: [RELEASING.md](RELEASING.md#release-steps) asks the user first.
 
+## Prompt audit — `mise run prompt-audit`
+
+Runs Claude Code's `/doctor prompt-audit` on each path, one headless session per path, with read-only tools: it proposes edits and applies none. Each session costs one full audit, so no CI job runs it: ask the user first.
+
+```bash
+mise run prompt-audit -- plugins/*/skills/* plugins/*/agents plugins/*/references
+mise run prompt-audit -- --model <id> --out <dir> plugins/revier/skills/revier
+```
+
+`--help` lists the options. Each report states what it found; check a finding against its source before acting on it, since the audit picks between two conflicting texts by `git blame`, not by which is true.
+
 ## Docs validation
 
 Neither validator runs in CI — run both locally on any change to `AGENTS.md`, `CLAUDE.md`, `README.md`, or a file under `docs/`, from the repo root:
