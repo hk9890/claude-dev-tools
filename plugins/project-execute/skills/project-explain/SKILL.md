@@ -10,7 +10,7 @@ argument-hint: "[topic]"
 
 With no topic, list the topics this project's docs actually cover and ask which one to explain. If the topic is ambiguous or could mean several things, ask the user which they mean before answering.
 
-Read the project's own documentation for that topic and explain how *this* project handles it — a tight digest a teammate could read in a minute, not a copy of the doc. Ground every statement in what the project actually documents; do not invent conventions, steps, or rationale the project does not state.
+Read the project's own documentation for that topic and explain, in ~200 words, how *this* project handles it — a tight digest a teammate could read in a minute, not a copy of the doc. Ground every statement in what the project actually documents; do not invent conventions, steps, or rationale the project does not state.
 
 If the project has no documentation covering the topic, say it is not documented here, then offer to explain from the code instead or ask the user to narrow the topic.
 
