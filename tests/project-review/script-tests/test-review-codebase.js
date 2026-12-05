@@ -96,7 +96,7 @@ async function main() {
   eq('normalizeArgs: parsed object passes through',
     {
       repoRoot: '/r', scope: 'the api layer', vocabFile: '/v.md', vocabFileRejected: '', rulesFile: '', rulesFileRejected: '', level: 'medium', ultra: false,
-      reviewModel: 'opus', receivedKeys: ['repoRoot', 'scope', 'vocabFile'], error: null,
+      reviewModel: 'opus', reviewEffort: 'medium', receivedKeys: ['repoRoot', 'scope', 'vocabFile'], error: null,
     },
     normalizeArgs({ repoRoot: '/r', scope: 'the api layer', vocabFile: '/v.md' }));
 
@@ -289,10 +289,12 @@ async function main() {
   // agent call, and every assertion above would still pass.
   const runReview = async (level, over = {}) => {
     const labels = [];
+    const reviewEfforts = [];
     const prompts = [];
     const synthesis = {};
     const agent = async (prompt, opts = {}) => {
       labels.push(opts.label);
+      if (opts.label.startsWith('review:')) reviewEfforts.push(opts.effort);
       prompts.push(prompt);
       if (opts.label === 'synthesis') Object.assign(synthesis, { prompt, schema: opts.schema });
       if (opts.label.startsWith('review:')) {
@@ -328,7 +330,7 @@ async function main() {
         return v;
       })),
     });
-    return { ret, labels, prompts, synthesis };
+    return { ret, labels, reviewEfforts, prompts, synthesis };
   };
 
   const deep = await runReview('ultra');
@@ -345,6 +347,14 @@ async function main() {
     deep.prompts.some((p) => p.includes('Repo root: /repo')));
   truthy('orchestration: the scope reaches the dimension prompts',
     deep.prompts.some((p) => p.includes('the api layer')));
+
+  // medium and high review on the same model; the effort is all that tells them apart.
+  const mediumRun = await runReview('medium');
+  const highRun = await runReview('high');
+  eq('orchestration: medium dimension agents run at medium effort',
+    ['medium', 'medium', 'medium'], mediumRun.reviewEfforts);
+  eq('orchestration: high dimension agents run at high effort',
+    ['high', 'high', 'high'], highRun.reviewEfforts);
 
   const badRules = await runReview('medium', { rulesFile: '<SKILL_DIR>/rules.md' });
   eq('orchestration: a placeholder rulesFile spawns no rules agent',

@@ -5,14 +5,9 @@ Use when the target is a diff, pull request, or a concrete code change.
 ## Goal
 Judge whether the implementation solves the problem with obvious, minimal, maintainable code and without unjustified abstraction, dependency growth, or compatibility damage.
 
-## Sequence
+## Start
 
-1. Restate what the change is trying to accomplish.
-2. Identify new abstractions, dependencies, branches, flags, layers, public contracts, and hidden behavior.
-3. Challenge each addition: does it solve current pain, or only future speculation?
-4. Look for code that became harder to follow than the problem requires.
-5. Prefer local simplifications, deletions, and clearer data flow.
-6. Judge whether the change is justified, needs simplification, needs clarification, or should be rejected.
+Restate what the change is trying to accomplish first. Name each new branch, public contract, and piece of hidden behavior among the additions.
 
 ## Questions to ask
 

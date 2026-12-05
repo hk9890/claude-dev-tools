@@ -38,7 +38,7 @@ The start command line is:
 - Mount read-only, at the same path, the app's directory and each directory its start command runs from: a language runtime, a virtual environment and its base interpreter. Mount read-write, at the same path, each directory the contract says the app writes.
 - The container runs with no network. Where the contract says the app needs one, tell the user that this route cannot show it, and stop.
 
-This step replaces step 4 of `start-tui.md`. Wait until `<engine> exec tui-dev-${CLAUDE_SESSION_ID} test -S /tmp/k.sock` passes, at most 30 s, then until the ready text shows in `<engine> exec tui-dev-${CLAUDE_SESSION_ID} /kitty.app/bin/kitten @ --to unix:/tmp/k.sock get-text`, at most 30 s or the contract's first-start time. A container that exits, or no ready text in time: report `<scratch>/out/xvfb.log`, `<scratch>/out/kitty.log` where it exists, and the screen, remove the container, and stop.
+This step replaces step 4 of `start-tui.md`. Wait until `<engine> exec tui-dev-${CLAUDE_SESSION_ID} test -S /tmp/k.sock` passes, at most 30 s. Then wait until the ready text shows in `<engine> exec tui-dev-${CLAUDE_SESSION_ID} /kitty.app/bin/kitten @ --to unix:/tmp/k.sock get-text`, and after it, where the contract names a loading text, until it is gone there, each wait at most 30 s or the contract's first-start time. Where the container exits, the ready text does not show in time, or the loading text still shows after its wait: report `<scratch>/out/xvfb.log`, `<scratch>/out/kitty.log` where it exists, and the screen, remove the container, and stop.
 
 ## 4. Drive and capture
 

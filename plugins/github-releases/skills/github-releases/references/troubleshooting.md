@@ -48,11 +48,7 @@ Repository doesn't exist or isn't accessible. Check:
 
 ### Dirty working tree
 
-```bash
-git status
-git stash  # Temporarily save changes
-# Or: git add -A && git commit -m "pre-release cleanup"
-```
+Run `git status` and show the user the uncommitted changes. They land through the project's normal change flow, or the user sets them aside (`git stash push -u -m pre-release`) and restores them after the release; untracked files are handled as Gate 1 says.
 
 ### Tag already exists
 
@@ -99,7 +95,7 @@ gh run list --commit "$(git rev-parse HEAD)"
 gh run view <run-id> --log-failed
 ```
 
-Do NOT release with failing CI. Fix failures first.
+Report the failing runs to the user and hold the release, as [Gate 5](quality-gates.md#gate-5-ci-status) says.
 
 ### No CI configured
 

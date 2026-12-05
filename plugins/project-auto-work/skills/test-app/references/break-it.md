@@ -91,8 +91,3 @@ Something is worth reporting when the result would surprise a reasonable user, c
 the docs, or would cause data loss, confusion, or wasted time. **Deciding that is the
 analyst's job, not yours** — record what you did and what happened, in enough detail that
 someone else could repeat it, and let the analyst weigh it.
-
-FEW HICCUPPS / Test Tours vocabulary is the shared language for explaining *why* something
-counts. The eleven consistency oracles (Bach & Bolton, Rapid Software Testing) are:
-Familiar, Explainable, World, History, Image, Comparable products, Claims, Users' desires,
-Product, Purpose, and Statutes.

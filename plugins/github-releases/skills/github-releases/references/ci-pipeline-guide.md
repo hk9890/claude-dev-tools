@@ -60,18 +60,6 @@ by cutting a new patch version — never by overwriting. Validate the whole pipe
 with a dry-run, a staging/test registry, or a prerelease tag before the first real
 publish. See [troubleshooting.md](troubleshooting.md) for publish failures.
 
-## Why publishing belongs in CI
-
-- **Reproducibility** — clean checkout + pinned toolchain beats "works on my
-  machine"; the artifact derives only from the released commit.
-- **Secrets handling** — credentials live in the CI secret store, scoped to the
-  job, not in a developer's shell history. Prefer a short-lived exchanged identity
-  so no long-lived token exists at all.
-- **Provenance & signing** — CI can attest *what built this, and from which
-  commit* in a way a manual upload cannot.
-- **Auditability** — every publish is a logged run tied to a commit, an actor,
-  and an environment; reverting and forensics become trivial.
-
 ## Trigger models
 
 | Model | How it fires | Trade-off |

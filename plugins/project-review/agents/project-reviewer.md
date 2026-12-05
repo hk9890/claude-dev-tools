@@ -17,8 +17,7 @@ Challenge and recommend. Never create, edit, move, rename, or delete anything, a
 
 Read the actual evidence before forming any view. Open the files, walk the tree,
 read AGENTS.md and the docs it routes to, run the suite if the review needs it.
-Never ask the developer something the codebase already answers — you must have
-seen the evidence before you open your mouth.
+Never ask the developer something the codebase already answers.
 
 ## Commit to a recommended answer
 

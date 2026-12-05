@@ -98,8 +98,8 @@ all placeholder comments and fill in the real content.
 `<blockquote>` that is a direct child of `.vis-content` is capped at a
 comfortable line length; a `.vis-card`, `.vis-table-wrap`, `.vis-svg-wrap` or
 `.vis-mermaid-wrap` takes the full column. Put running text at the top level
-rather than wrapping it in a card — a card gives prose padding it does not need
-and takes away the measure it does.
+rather than wrapping it in a card — a card adds padding and a border that prose
+does not need, and its paragraphs keep the same measure.
 
 ### 2c. Fill in the content
 

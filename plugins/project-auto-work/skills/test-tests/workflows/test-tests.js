@@ -1173,7 +1173,7 @@ if (typeof agent === 'function') {
   const reach = reachabilitySummary(workers)
 
   const report = await agent(
-    `Assemble the final test-suite strength report for ${repoRoot}. Be adversarial and honest; a strong verdict must be earned.\n\n` +
+    `Assemble the final test-suite strength report for ${repoRoot}.\n\n` +
     `AUDIT SETUP: level=${level}, mode=${mode}${parallelWorkers ? '' : ' (serialized)'}, dials K=${dial.K} M=${dial.M} D=${dial.D} R=${dial.R} T=${dial.T} denial=${dial.denial}.\n` +
     `${hermeticityNote ? 'HERMETICITY: ' + hermeticityNote + '\n' : ''}` +
     `BASELINE (measured): ${JSON.stringify({ test_cmd: baseline.test_cmd, wall_s: baseline.wall_s, coverage_pct: baseline.coverage.pct, shuffle_flag: baseline.shuffle_flag, dirty_tree: baseline.dirty_tree, slow_tests: baseline.slow_tests }, null, 2)}\n\n` +
@@ -1231,7 +1231,7 @@ if (typeof agent === 'function') {
     `The proven-unreached sites are its audited counterpart, and those DO carry findings.` +
     `${coverageOn ? '' : ' This run had no coverage report, so the list is empty — say that in the section rather than leaving it blank.'}\n` +
     `6. checked: one compact prose line — components audited, mutants applied and which operator classes they covered, reachability probes run and what they proved, no-ops, delays, reruns, whether a coverage report was available at all, probes run, mode.\n` +
-    `7. verdict: untrustworthy = baseline flaky enough to distrust results; strong = kill_rate >= 0.75 across audited components AND zero flakes AND zero brittle breaks AND suite < ~120 s — must be EARNED; weak = kill_rate low or vacuous tests proven; else adequate.\n` +
+    `7. verdict: untrustworthy = baseline flaky enough to distrust results; strong = kill_rate >= 0.75 across audited components AND zero flakes AND zero brittle breaks AND suite < ~120 s; weak = kill_rate low or vacuous tests proven; else adequate.\n` +
     `${truthKills.length
       ? `COVERAGE CAP (binding): ${truthKills.length} coverage-truth mutant(s) were killed, so this repo's coverage command demonstrably under-reports. It ranked this audit's mutation sites and it produced untested_churn, so the sample was steered by data now proven incomplete — it pulled the run toward code the report called covered, which is exactly where the report was wrong. kill_rate is still measured on sites proven reachable, but it is a rate over a biased sample of them. The verdict therefore CANNOT be 'strong' — cap it at 'adequate' or lower — and the headline must say the coverage source is unreliable.\n`
       : ''}` +
