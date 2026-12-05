@@ -167,7 +167,7 @@ workflow returns a structured report; relay it, then apply what the user approve
    Done when each line the user said yes to is in that file, and `AGENTS.md` routes to the
    file wherever a line was written. With no yes, the step is done with nothing written.
 
-If `python3` is missing or the workflow cannot launch, read every doc in full by
+If `python3` is missing, `mktemp` fails, or the workflow cannot launch, read every doc in full by
 hand against all three parts of the standard — `<STANDARD_DIR>/references/project-setup.md`
 for what belongs in the file, `<STANDARD_DIR>/references/project-doc-guidelines.md`
 for how a doc set must be written, and

@@ -99,7 +99,7 @@ gh run list --commit "$(git rev-parse HEAD)"
 gh run view <run-id> --log-failed
 ```
 
-Report the failing runs to the user and hold the release. Once a fix has landed through the project's normal change flow, run Gates 1-5 again on the new HEAD.
+Report the failing runs to the user and hold the release, as [Gate 5](quality-gates.md#gate-5-ci-status) says.
 
 ### No CI configured
 
