@@ -72,8 +72,9 @@ workflow returns a structured report; relay it, then apply what the user approve
    Where `command -v` prints nothing, `python3` is missing: stop and fall back to a manual
    read. Where `ls` fails, the standard is incomplete under `STANDARD_DIR`: stop, because the
    instruction-writing install is broken and the agents would review against fewer rules.
-   Where `mktemp` fails, stop and do not launch the workflow: without a scratch dir it falls
-   back to the shared `/tmp/docreview-scratch`, where concurrent runs read each other's labels.
+   Where `mktemp` fails, do not launch the workflow: without a scratch dir it falls back to
+   the shared `/tmp/docreview-scratch`, where concurrent runs read each other's labels; fall
+   back to the manual read below.
 
    Done when `mktemp` has printed the scratch path.
 

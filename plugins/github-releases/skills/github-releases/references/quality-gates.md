@@ -48,4 +48,4 @@ Run the project's linter with the command established in Phase 2 of [release-wor
 gh run list --commit "$(git rev-parse HEAD)" --json name,status,conclusion
 ```
 
-The gate passes when the newest run of each workflow `name` has `status` `completed` and `conclusion` `success`, `skipped` or `neutral`. For a run in progress, list again after a few minutes. With no run listed, ask the user whether the project runs CI on this branch; with none, record that and move on. Never pass the gate on a run of another commit.
+The gate passes when the newest run of each workflow `name` has `status` `completed` and `conclusion` `success`, `skipped` or `neutral`. For a run in progress, list again after a few minutes. With no run listed, ask the user whether the project runs CI on this branch; with none, record that and move on. Never pass the gate on a run of another commit. On a failed run, report it and hold the release: the fix lands through the project's normal change flow, not from this skill, and the release starts again from Gate 1 on the new HEAD.

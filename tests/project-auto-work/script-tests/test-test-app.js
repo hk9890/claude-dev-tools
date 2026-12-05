@@ -388,6 +388,15 @@ async function main() {
     /assembled mechanically/.test(fb));
   truthy('renderFallbackMarkdown: its own output clears the usability floor',
     isUsableMarkdown(fb, { findings: [{}] }));
+  truthy('renderFallbackMarkdown: with no mutations it says none were reported',
+    /## Mutating actions the drivers performed\n\nnone reported/.test(fb));
+  const fbMut = renderFallbackMarkdown({ verdict: 'rough', findings: [] }, {
+    repoRoot: '/repo', level: 'medium', focus: '',
+    mutations: [{ iteration: 2, action: 'deleted record 7' }, { iteration: 3, action: 'reset the cache' }],
+  });
+  truthy('renderFallbackMarkdown: it lists every mutation with its iteration',
+    /- iteration 2: deleted record 7/.test(fbMut) && /- iteration 3: reset the cache/.test(fbMut)
+      && !/none reported/.test(fbMut));
 
   // ── bad-args bailout (orchestration) ─────────────────────────────────────────
   truthy('bailout: bad args return the diagnostic error object',

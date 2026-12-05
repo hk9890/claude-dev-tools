@@ -272,6 +272,12 @@ function renderFallbackMarkdown(report, meta) {
     ...sec('Proposals', (r.proposals || []).map(p => `- [${p.decision}] ${p.action} — ${p.rationale}`)),
     ...sec('What was checked', (r.checked || []).map(c => `- ${c}`)),
     ...sec('What was NOT checked', (r.not_checked || []).map(c => `- ${c}`)),
+    '## Mutating actions the drivers performed',
+    '',
+    ...((m.mutations || []).length
+      ? m.mutations.map(x => `- iteration ${x.iteration}: ${x.action}`)
+      : ['none reported']),
+    '',
   ].join('\n')
 }
 
@@ -602,7 +608,7 @@ if (typeof agent === 'function') {
   // Nothing downstream may receive a placeholder: SKILL.md writes this string to a file and
   // states its path, so an unusable one is a silently empty deliverable.
 
-  const writeDocument = async (report, context) => {
+  const writeDocument = async (report, context, mutations = []) => {
     const doc = await agent(
       `Write the standalone report document for an exploratory application test of ${repoRoot}.\n` +
       `Writing this document is your ONLY job — the analysis is finished and is given to you below. Do not re-judge it, ` +
@@ -620,7 +626,7 @@ if (typeof agent === 'function') {
     const md = doc && doc.report_markdown
     if (isUsableMarkdown(md, report)) return md
     log(`Document agent returned ${md ? `${md.trim().length} chars` : 'nothing'} for ${((report && report.findings) || []).length} finding(s) — assembling the document from the structured report instead.`)
-    return renderFallbackMarkdown(report, { repoRoot, level, focus })
+    return renderFallbackMarkdown(report, { repoRoot, level, focus, mutations })
   }
 
   // ── Abort helper — every abort IS a report, carrying the remediation.
@@ -1059,7 +1065,8 @@ if (typeof agent === 'function') {
     `THE APPLICATION: ${recon.app_summary}\n` +
     `MUTATING ACTIONS THE DRIVERS PERFORMED — include these, so the reader knows what happened to their data:\n` +
     `${JSON.stringify(ledger.mutations, null, 2)}\n` +
-    (drift ? `BUILD DRIFT the reader must be told about: ${drift}` : ''))
+    (drift ? `BUILD DRIFT the reader must be told about: ${drift}` : ''),
+    ledger.mutations)
 
   return {
     repoRoot,

@@ -109,7 +109,7 @@ fi
 
 # restart starts the session's last run again, with that run's sandbox.
 if [ "$sandbox" = 1 ] && { [ "$command" = run ] || [ "$command" = open ]; }; then
-  /usr/bin/bwrap --ro-bind / / true 2>/dev/null || stop "bubblewrap at /usr/bin/bwrap does not run here (missing, or user namespaces denied). Ask the user to install the distro package bubblewrap, or let the run docs name --no-sandbox with a reason."
+  /usr/bin/bwrap --ro-bind / / true 2>/dev/null || stop "bubblewrap at /usr/bin/bwrap does not run here (missing, or user namespaces denied). Ask the user to install the distro package bubblewrap, or whether to run with --no-sandbox."
   [ "$command" = run ] || refuse "$command starts a program this wrapper cannot sandbox; close the session and start it again with run -- <program>"
   # The tui-test homes of every session hold their daemons' sockets: the app sees none of them,
   # only its own home, runtime, config, cache and state directories.
