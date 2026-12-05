@@ -76,6 +76,8 @@ assert_contains "refuses monitor" "monitor prints the app's raw output" "$(run -
 out=$(run --no-sandbox --session claude-s1 run -- ./app --flag)
 assert_contains "runs the program unwrapped with --no-sandbox" "ARG: ./app" "$out"
 assert_not_contains "uses no bubblewrap with --no-sandbox" "bwrap" "$out"
+assert_contains "drops TUI_TEST_HOME for the program with --no-sandbox" "ARG: TUI_TEST_HOME" "$out"
+assert_contains "refuses a --no-sandbox run with no program" "run needs -- <program>" "$(run --no-sandbox --session claude-s1 run ./app)"
 
 out=$(run --writable "$WORK/data" --session claude-s1 run --cols 80 -- ./app --flag)
 if /usr/bin/bwrap --ro-bind / / true 2>/dev/null; then
@@ -107,6 +109,13 @@ assert_contains "binds avahi's socket with --network" "ARG: /run/avahi-daemon/so
 assert_contains "binds the lookup paths only where they exist" "ARG: --ro-bind-try" "$out"
 out=$(run_script "$WORK/tt-stub-bwrap.sh" --session claude-s1 run -- ./app)
 assert_contains "builds the sandbox without --network" "ARG: --unshare-net" "$out"
+assert_contains "gives the sandbox the session's home" "ARG: $WORK/cache/tui-dev/s1/home" "$out"
+mkdir -p "$WORK/fake-home"
+out=$(run_script "$WORK/tt-stub-bwrap.sh" --session claude-s1 run --env HOME="$WORK/fake-home" -- ./app)
+assert_contains "takes --env HOME as the sandbox home" "ARG: $WORK/fake-home" "$out"
+assert_contains "takes --env=HOME= as the sandbox home" "ARG: $WORK/fake-home" "$(run_script "$WORK/tt-stub-bwrap.sh" --session claude-s1 run --env=HOME="$WORK/fake-home" -- ./app)"
+assert_contains "refuses an --env HOME that names no directory" "--env HOME names no directory" "$(run_script "$WORK/tt-stub-bwrap.sh" --session claude-s1 run --env HOME="$WORK/none" -- ./app)"
+assert_contains "leaves other --env values to tui-test" "ARG: FOO=bar" "$(run_script "$WORK/tt-stub-bwrap.sh" --session claude-s1 run --env FOO=bar -- ./app)"
 assert_not_contains "binds no avahi socket without --network" "ARG: /run/avahi-daemon/socket" "$out"
 
 assert_contains "stops without a session id" "STOP: CLAUDE_CODE_SESSION_ID" \

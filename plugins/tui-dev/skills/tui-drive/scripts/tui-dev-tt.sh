@@ -11,7 +11,9 @@
 # For `run` and `open`, unless --no-sandbox: the program runs in bubblewrap with / read-only, an
 # empty /run and /tmp, the secret directories hidden, its own PTY as the only terminal device, and
 # no network. --writable binds a directory read-write, --network keeps the network and the name
-# lookups: resolv.conf and avahi's socket, for .local names, come back into the empty /run.
+# lookups: resolv.conf and avahi's socket, for .local names, come back into the empty /run. An
+# --env HOME=DIR of the run is the program's home there.
+# For `run` with --no-sandbox: the program runs without TUI_TEST_HOME, the way to this session's daemon.
 set -euo pipefail
 
 stop() { echo "STOP: $1" >&2; exit 3; }
@@ -20,6 +22,20 @@ refuse() { echo "tui-dev-tt: $1" >&2; exit 2; }
 command -v tui-test >/dev/null 2>&1 || stop "tui-test is not on PATH. Ask the user to install it (mise use -g github:microsoft/tui-test, or curl -fsSL https://tui-test.dev/install.sh | sh), and wait."
 [ "$(uname -s)" = Linux ] || stop "tui-dev runs on Linux only."
 [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || stop "CLAUDE_CODE_SESSION_ID is not set, so this session has no tui-test home of its own."
+
+# Puts words in front of the program, after the first `--` of the tui-test arguments.
+before_program() {
+  local rewritten=() separated=0 arg
+  for arg in "${args[@]}"; do
+    rewritten+=("$arg")
+    if [ "$arg" = -- ] && [ "$separated" = 0 ]; then
+      rewritten+=("$@")
+      separated=1
+    fi
+  done
+  [ "$separated" = 1 ] || refuse "run needs -- <program> [args]"
+  args=("${rewritten[@]}")
+}
 
 add_writable() {
   [ -d "$1" ] || refuse "--writable names no directory: '$1'"
@@ -119,7 +135,17 @@ if [ "$sandbox" = 1 ] && { [ "$command" = run ] || [ "$command" = open ]; }; the
   done
   for dir in "${writable[@]}"; do bw+=(--bind "$dir" "$dir"); done
   for dir in home run config cache data tmux; do bw+=(--bind "$state/$dir" "$state/$dir"); done
-  bw+=(--setenv HOME "$state/home" --unsetenv TUI_TEST_HOME --unshare-ipc --unshare-pid --die-with-parent)
+  # bwrap's --setenv wins over tui-test's --env, so it carries the run's --env HOME.
+  app_home="$state/home"
+  for ((i = 0; i < ${#args[@]}; i++)); do
+    [ "${args[i]}" = -- ] && break
+    case "${args[i]}" in
+      --env) [[ "${args[i + 1]:-}" == HOME=* ]] && app_home="${args[i + 1]#HOME=}" ;;
+      --env=HOME=*) app_home="${args[i]#--env=HOME=}" ;;
+    esac
+  done
+  [ -d "$app_home" ] || refuse "--env HOME names no directory: '$app_home'"
+  bw+=(--setenv HOME "$app_home" --unsetenv TUI_TEST_HOME --unshare-ipc --unshare-pid --die-with-parent)
   if [ "$network" = 1 ]; then
     # /run is empty in the sandbox: resolv.conf often points into it, and nss-mdns resolves .local
     # names only through avahi's socket there. That socket answers lookups and publishes nothing.
@@ -134,17 +160,9 @@ if [ "$sandbox" = 1 ] && { [ "$command" = run ] || [ "$command" = open ]; }; the
   # mounts in order: / first, then a private /dev, then the PTY and ptmx in an empty /dev/pts.
   # shellcheck disable=SC2016 # the shim's $p, $@ and $(tty) expand in the shim
   shim=(/bin/sh -c 'p=$(tty) || exit 1; b=$1 r=$2 s=$3 d=$4; shift 4; exec "$b" "$r" "$s" "$d" --dev /dev --tmpfs /dev/pts --dev-bind "$p" "$p" --dev-bind /dev/pts/ptmx /dev/pts/ptmx "$@"' tui-dev-shim "${bw[@]}" --)
-  rewritten=()
-  separated=0
-  for arg in "${args[@]}"; do
-    rewritten+=("$arg")
-    if [ "$arg" = -- ] && [ "$separated" = 0 ]; then
-      rewritten+=("${shim[@]}")
-      separated=1
-    fi
-  done
-  [ "$separated" = 1 ] || refuse "run needs -- <program> [args]"
-  args=("${rewritten[@]}")
+  before_program "${shim[@]}"
+elif [ "$command" = run ]; then
+  before_program /usr/bin/env -u TUI_TEST_HOME
 fi
 
 locale=()
