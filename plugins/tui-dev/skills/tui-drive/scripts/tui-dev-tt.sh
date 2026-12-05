@@ -124,9 +124,9 @@ if [ "$sandbox" = 1 ] && { [ "$command" = run ] || [ "$command" = open ]; }; the
     # /run is empty in the sandbox: resolv.conf often points into it, and nss-mdns resolves .local
     # names only through avahi's socket there. That socket answers lookups and publishes nothing.
     resolv=$(readlink -f /etc/resolv.conf)
-    case "$resolv" in /run/*) bw+=(--ro-bind "$resolv" "$resolv") ;; esac
-    avahi=/run/avahi-daemon/socket
-    if [ -S "$avahi" ]; then bw+=(--ro-bind "$avahi" "$avahi"); fi
+    # -try: a restart reuses these arguments, and either path can be gone by then.
+    case "$resolv" in /run/*) bw+=(--ro-bind-try "$resolv" "$resolv") ;; esac
+    bw+=(--ro-bind-try /run/avahi-daemon/socket /run/avahi-daemon/socket)
   else
     bw+=(--unshare-net)
   fi

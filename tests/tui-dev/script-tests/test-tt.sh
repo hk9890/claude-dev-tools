@@ -96,17 +96,17 @@ else
   assert_contains "stops where bubblewrap does not run" "STOP: bubblewrap" "$out"
 fi
 
-# avahi's socket is bound back under --network only. A copy of the wrapper takes a stub bubblewrap
-# and a socket of the test's own, so the check needs neither a running bubblewrap nor avahi.
-AVAHI="$WORK/avahi/socket"
-mkdir -p "$WORK/avahi"
+# The name lookups come back under --network only. A copy of the wrapper takes a stub bubblewrap,
+# so these checks run where bubblewrap does not.
 printf '#!/bin/sh\n' > "$WORK/bin/bwrap"
 chmod +x "$WORK/bin/bwrap"
-sed -e "s|/run/avahi-daemon/socket|$AVAHI|g" -e "s|/usr/bin/bwrap|$WORK/bin/bwrap|g" "$SCRIPT" > "$WORK/tt-avahi.sh"
-assert_not_contains "binds no avahi socket where none exists" "ARG: $AVAHI" "$(run_script "$WORK/tt-avahi.sh" --network --session claude-s1 run -- ./app)"
-python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$AVAHI"
-assert_contains "binds avahi's socket with --network" "ARG: $AVAHI" "$(run_script "$WORK/tt-avahi.sh" --network --session claude-s1 run -- ./app)"
-assert_not_contains "binds no avahi socket without --network" "ARG: $AVAHI" "$(run_script "$WORK/tt-avahi.sh" --session claude-s1 run -- ./app)"
+sed "s|/usr/bin/bwrap|$WORK/bin/bwrap|g" "$SCRIPT" > "$WORK/tt-stub-bwrap.sh"
+out=$(run_script "$WORK/tt-stub-bwrap.sh" --network --session claude-s1 run -- ./app)
+assert_contains "binds avahi's socket with --network" "ARG: /run/avahi-daemon/socket" "$out"
+assert_contains "binds the lookup paths only where they exist" "ARG: --ro-bind-try" "$out"
+out=$(run_script "$WORK/tt-stub-bwrap.sh" --session claude-s1 run -- ./app)
+assert_contains "builds the sandbox without --network" "ARG: --unshare-net" "$out"
+assert_not_contains "binds no avahi socket without --network" "ARG: /run/avahi-daemon/socket" "$out"
 
 assert_contains "stops without a session id" "STOP: CLAUDE_CODE_SESSION_ID" \
   "$(env -i HOME="$WORK/home" PATH="$WORK/bin:/usr/bin:/bin" bash "$SCRIPT" text 2>&1)"
