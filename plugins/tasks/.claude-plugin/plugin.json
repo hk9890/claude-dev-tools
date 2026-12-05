@@ -1,7 +1,7 @@
 {
   "name": "tasks",
   "description": "Work a taskmgr tracker from Claude Code: one skill that hands the model taskmgr's own guide, four you type for the jobs you repeat — starting, grooming, handing over to a new agent, and parking this session to resume later — and /tasks-board, a pane that shows the tracker without a model turn.",
-  "version": "1.58.1",
+  "version": "1.59.0",
   "author": {
     "name": "Hans Kohlreiter",
     "email": "hans.kohlreiter@gmail.com"
