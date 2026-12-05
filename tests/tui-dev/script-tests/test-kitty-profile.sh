@@ -73,9 +73,11 @@ fi
 assert_contains "a missing config says so" "no kitty config" \
   "$(KITTY_CONFIG_DIRECTORY="$WORK/none" python3 "$SCRIPT" "$WORK/x.toml" 2>&1)"
 
-# The skill runs it before anything else has made the scratch dir.
+# An agent can run it before it makes the scratch dir, with a kitty config or without one.
 KITTY_CONFIG_DIRECTORY="$WORK/kitty" python3 "$SCRIPT" "$WORK/new/scratch/fresh.toml" >/dev/null 2>&1
 if [[ -s "$WORK/new/scratch/fresh.toml" ]]; then ok "makes the missing directory of the profile"; else fail "makes the missing directory of the profile"; fi
+KITTY_CONFIG_DIRECTORY="$WORK/none" python3 "$SCRIPT" "$WORK/bare/scratch/x.toml" >/dev/null 2>&1
+if [[ -d "$WORK/bare/scratch" ]]; then ok "makes the directory without a kitty config"; else fail "makes the directory without a kitty config"; fi
 
 # tui-test refuses a config key it does not know, so the installed one checks the keys.
 if command -v tui-test >/dev/null 2>&1; then

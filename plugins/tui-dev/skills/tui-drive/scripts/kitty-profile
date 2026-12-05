@@ -87,6 +87,8 @@ def main():
     if len(sys.argv) != 2:
         sys.exit("usage: kitty-profile <out.toml>")
     out = sys.argv[1]
+    # The scratch dir the profile goes in may not exist yet, and the start binds it as --writable.
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     conf = os.path.join(config_dir(), "kitty.conf")
     settings = {}
     read_settings(conf, settings, set())
@@ -123,7 +125,6 @@ def main():
             lines.append("files = [%s]" % ", ".join(toml_string(f) for f in files))
 
     lines += ["", "[recording.style.window]", "title_bar = false", ""]
-    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
     print("Profile: %s (use: run --config %s --profile kitty)" % (out, out))
