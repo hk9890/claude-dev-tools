@@ -109,8 +109,8 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    > line with its result: passed, passed in the caller's run, failed, or could not run.
    > The caller saw these checks pass on commit `<git rev-parse <head>>`, with no change
    > to the tree since: `<each command this session saw pass on that commit, with no
-   > edit, commit or checkout in this tree after it, for a subject that is not a dirty
-   > tree | none>`.
+   > edit, commit or checkout in this tree after it, for a subject checked out here that
+   > is not a dirty tree | none>`.
    > `## Suggested rule additions` holds the additions the procedure admits, in its order
    > and form.
    >
@@ -161,7 +161,8 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
 
    Where an edit was made, run every command under `## Checks run` again on the edited
    tree and report each result. A command that passed, in the review or in the caller's
-   run, and fails now goes first in the report: the batch stays in the tree, for the caller to correct.
+   run, and fails now goes first in the report: the batch stays in the tree, for the
+   caller to correct.
 
    Leave the result uncommitted: the commit belongs to whoever asked for the review.
 
