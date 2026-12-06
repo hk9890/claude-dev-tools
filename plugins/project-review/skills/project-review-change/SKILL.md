@@ -106,7 +106,10 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    >
    > Add two sections between `## Findings` and `## Recommended actions`, each omitted when
    > it is empty. `## Checks run` lists every command you ran because a document says to
-   > run it, one per line with its result: passed, failed, or could not run.
+   > run it, one per line with its result: passed, failed, or could not run. The caller
+   > saw these checks pass on `<head>`, with no change to the tree since: `<each command
+   > this session saw pass on <head> since its last tree change, for a subject that is not
+   > a dirty tree | none>`.
    > `## Suggested rule additions` holds the additions the procedure admits, in its order
    > and form.
    >
