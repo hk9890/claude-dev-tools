@@ -96,6 +96,8 @@ const hooks = (agentImpl) => ({
     truthy('body prompt has a design task say where the decision is recorded', /tier-3 item.*where the decision is recorded/.test(body));
     truthy('body prompt sets an injected-fault failure against the unchanged code',
       /seen only under the injected fault at the named site, and what the unchanged code does, with the command for each/.test(body));
+    truthy('body prompt has an injected-fault finding name the close reason that stops refiling',
+      /closes with a reason that starts "Not a real failure"/.test(body));
 
     const prompts = [];
     const { ret } = await load(hooks(async (prompt, opts) => {

@@ -245,9 +245,9 @@ function renderFallbackMarkdown(report, meta) {
   const m = meta || {}
   const sec = (title, lines) => (lines.length ? [`## ${title}`, '', ...lines, ''] : [])
   const mutationLines = [
-    ...(m.mutations || []).map(x => `- iteration ${x.iteration}: ${x.action}`),
-    ...(m.deadDriverIterations || []).map(n => `- iteration ${n}: mutations unknown (driver died)`),
-  ]
+    ...(m.mutations || []).map(x => ({ iteration: x.iteration, line: `- iteration ${x.iteration}: ${x.action}` })),
+    ...(m.deadDriverIterations || []).map(n => ({ iteration: n, line: `- iteration ${n}: mutations unknown (driver died)` })),
+  ].sort((a, b) => a.iteration - b.iteration).map(x => x.line)
   const findings = (r.findings || []).map((f, i) => [
     `### ${i + 1}. ${f.title} — ${f.severity}`,
     '',
@@ -1059,7 +1059,7 @@ if (typeof agent === 'function') {
     return {
       error: 'synthesis agent failed — findings were collected but no report was assembled',
       repoRoot, level, focus, scratchDir,
-      raw: { findings: confirmed, questions: ledger.questions, iterations: ledger.iterations, mutations: ledger.mutations, not_checked: notChecked },
+      raw: { findings: confirmed, questions: ledger.questions, iterations: ledger.iterations, mutations: ledger.mutations, mutations_unknown_iterations: deadDriverIterations, not_checked: notChecked },
     }
   }
 
@@ -1094,6 +1094,7 @@ if (typeof agent === 'function') {
       iterations: ledger.iterations,
       builds: ledger.builds,
       mutations: ledger.mutations,
+      mutations_unknown_iterations: deadDriverIterations,
       findings: confirmed,
       questions: ledger.questions,
       not_checked: notChecked,

@@ -615,6 +615,9 @@ async function main() {
   const deadDoc = (deadDriver.ret && deadDriver.ret.report && deadDriver.ret.report.report_markdown) || '';
   truthy('orchestration: the fallback names the iteration whose driver died as mutations unknown',
     /- iteration 2: mutations unknown \(driver died\)/.test(deadDoc) && !/none reported/.test(deadDoc));
+  truthy('orchestration: the result names the iteration whose mutations are unknown',
+    JSON.stringify((deadDriver.ret && deadDriver.ret.raw && deadDriver.ret.raw.mutations_unknown_iterations) || []) === '[2]',
+    `got ${JSON.stringify(deadDriver.ret && deadDriver.ret.raw && deadDriver.ret.raw.mutations_unknown_iterations)}`);
 
   const unlaunchedMutation = await runTest({ level: 'medium' }, {
     analyst: finding,

@@ -160,7 +160,8 @@ function bodyPrompt(cfg, n, failedFix) {
     `For a tier-3 item (a design question), the criteria also say where the decision is recorded.\n` +
     `- For a finding from a fault-injection probe (a timing or delay-injection finding), the Problem says the failure was seen only under ` +
     `the injected fault at the named site, and what the unchanged code does, with the command for each; and the criteria name the check that ` +
-    `settles it, for example the test run N times on unchanged code under CPU load.\n` +
+    `settles it, for example the test run N times on unchanged code under CPU load, and say that where the check shows no failure the issue ` +
+    `closes with a reason that starts "Not a real failure", so later runs do not file it again.\n` +
     `- Put no tool metadata in the body: no dedup key, no repro flag (repro_confirmed), no audit provenance line. ` +
     `Where the repro is not confirmed, say so in prose.\n` +
     `\nReturn the issue title: under 80 characters, naming the place and the weakness.`
