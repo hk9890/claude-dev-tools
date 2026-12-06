@@ -19,7 +19,7 @@ Write only files that are absent. A file that already exists stays exactly as it
 
 ## 1. Load the standard
 
-Call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, and follow it. It owns the canonical file set, each file's *Inside* / *Not inside* contract, the worked examples, and the authoring rules — this skill decides *which* files to write, that skill decides how each one is written.
+Call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, and follow it. It owns the canonical file set, what each file holds and leaves to other files, the worked examples, and the authoring rules — this skill decides *which* files to write, that skill decides how each one is written.
 
 `project-execute` declares `instruction-writing` as a dependency, so a skill that fails to load means a broken install: stop and say so.
 
@@ -27,7 +27,7 @@ Call the Skill tool with `instruction-writing:writing-project-docs`, even where 
 
 Read what the project already carries and record two lists.
 
-**Present** — which of `README.md`, `AGENTS.md`, `CLAUDE.md` exist, and every file under `docs/`. Read each one against its *Inside* / *Not inside* contract in the standard and note what breaches it for step 4. Also note whether `docs/decisions/` holds a record, and any folder of decision records in another format (a MADR or Nygard ADR folder, say): steps 3 and 4 read that note, and the files of that other-format folder take part in no contract check.
+**Present** — which of `README.md`, `AGENTS.md`, `CLAUDE.md` exist, and every file under `docs/`. Read each one against what the standard says it holds and leaves to other files, and note each breach for step 4. Also note whether `docs/decisions/` holds a record, and any folder of decision records in another format (a MADR or Nygard ADR folder, say): steps 3 and 4 read that note, and the files of that other-format folder take part in no contract check.
 
 **Earned** — which canonical topics the repo has real local guidance for. A topic is *earned* only where the repo holds the evidence below; a topic doc for anything else would be hollow, which the standard rules out.
 
@@ -54,7 +54,7 @@ Keep the evidence you found for each earned topic. It is the material step 3 wri
 
 - `README.md`, `AGENTS.md`, `CLAUDE.md` — always, when absent. They are the required set.
 - `docs/<TOPIC>.md` — only for an earned topic that has no file yet.
-- `docs/decisions/NNNN-slug.md` — one per decision the evidence states, only where step 2 found no record in `docs/decisions/` and no folder of records in another format, numbered by the standard's lifecycle rule.
+- `docs/decisions/NNNN-slug.md` — one per decision the evidence states, only where step 2 found no record in `docs/decisions/` and no folder of records in another format, numbered the way the standard numbers a new decision record.
 
 **Ground every line in this repo.** Where the repo settles a question, write what it settles; where it does not, drop the point.
 
@@ -90,7 +90,7 @@ Where it exits non-zero otherwise, relay its `error:` line, or the shell's messa
 
 Private mode changes steps 1–4 in four places. `<private>` is `<git toplevel>/<folder>`: `<git toplevel>` is what `git rev-parse --show-toplevel` prints, and `<folder>` stands on the setup's last line, `folder  <folder>`:
 
-- The standard's *Private layout* section governs where each file goes.
+- The standard's rules for a private doc set govern where each file goes.
 - Step 2 reads the repository's own `AGENTS.md`, `CLAUDE.md` and `docs/` as the base, and `<private>/AGENTS.md` and the files under `<private>/docs/` as **Present**, and its decision-record note reads `<private>/docs/decisions/`. A topic is earned only for what the base lacks.
 - Step 3 writes topic docs and decision records into `<private>/docs/` and never `README.md` or `CLAUDE.md`. Add the route of each new doc to `<private>/AGENTS.md`, leave its other lines as they are, and commit the result in the `<private>` repository.
 - Step 4 checks routes in `<private>/AGENTS.md` only, and names `/project-review:project-review-docs <private>` for the full audit.

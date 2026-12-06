@@ -24,7 +24,7 @@ The new name obeys step 1 of [Adding a new plugin](#adding-a-new-plugin).
 
 ## Adding a canonical doc
 
-Register a new canonical topic doc in three plugins; each keeps its own copy, as no plugin can import another:
+Register a new canonical topic doc in three plugins; each owns its own list of the canonical docs and names no other plugin's list:
 
 1. `instruction-writing`, under `plugins/instruction-writing/skills/writing-project-docs/`: the name in the `## Canonical topic set` block and an ownership block (Audience, Inside, Not inside) in `references/project-setup.md`, a worked example at `examples/docs/<NAME>.md`, and a route in `examples/AGENTS.md`.
 2. `project-review`, under `plugins/project-review/skills/project-review-docs/`: the name in `CANONICAL_DOCS` in `scripts/manifest.py`, in topic-set order, one use case in `USE_CASE_DOCS` in `scripts/history.py` and in `USE_CASES` in `workflows/review-docs.js`, and the name in the canonical-topic list of the NON-STANDARD prompt in `workflows/review-docs.js`.
@@ -50,7 +50,7 @@ Depend on a specific technology only where the dependency is declared:
 
 A path to Claude Code's own files (transcripts, settings) starts at `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, where Claude Code keeps them when the variable is set; `revier`'s `prompting.md` is the worked example. `mise run check-consistency` fails on a bare `~/.claude` under `plugins/`.
 
-A call of another plugin's skill says in plain words what the caller wants, and acts only on what that skill reports. It never names that skill's steps, sections or exact result words: their plugin changes them without notice. `tasks-start` is the worked example: it asks `revier:revier` to resume a session, and the resume steps stay in `revier`.
+A call of another plugin's skill says in plain words what the caller wants, and acts only on what that skill reports. It never names that skill's steps, sections or exact result words: their plugin changes them without notice. `tasks-start` is the worked example: it asks `revier:revier` to resume a session, and the resume steps stay in `revier`. Text that two plugins both need is each plugin's own, such as the settled/open split in `project-review` and `project-auto-work`: neither names the other's copy. A test under `tests/` can keep the two the same, as `test-shared-vocabulary.sh` does for that split.
 
 ## Declaring plugin dependencies
 
@@ -78,19 +78,13 @@ Every skill is loaded with a `Base directory for this skill: <absolute path>` li
 
 ### Reaching another plugin's files
 
-`../..` stops at the plugin root, and a sibling's install directory is not derivable from this one's — versioned separately in a cached install, unversioned in a dev checkout.
+A plugin reaches another plugin's files only where that plugin's skill names them. `../..` stops at the plugin root, a sibling's install directory is not derivable from this one's — versioned separately in a cached install, unversioned in a dev checkout — and the sibling renames its files without notice.
 
-- Call the Skill tool with the sibling's skill, even where it loaded earlier in the session, and take the `Base directory for this skill:` line it prints. Where it answers that the skill is already loaded, it prints no such line: take the line of that earlier load.
-- Pass that value in explicitly (a workflow arg, a script flag) and validate it at that boundary.
+- Call the Skill tool with the sibling's skill, even where it loaded earlier in the session, and say in plain words which of the files it names the caller wants. Make each absolute against the `Base directory for this skill:` line it prints. Where it answers that the skill is already loaded, it prints no such line: take the line of that earlier load.
+- Pass those paths in explicitly (a workflow arg, a script flag) and validate them at that boundary.
 - Declare the sibling in `dependencies`, and say in the skill what to do when it is absent — a missing dependency is a broken install, not an optional extra.
 
-`project-review:project-review-docs` is the worked example: it calls the Skill tool with `instruction-writing:writing-project-docs`, passes the base directory as `standardDir`, and rejects a missing or relative value before spawning an agent.
-
-### Copying another plugin's text
-
-Where a plugin needs text that another plugin owns and cannot reach it, it keeps a copy. Each copy names the other copies and the part they share, and says that a change to that part in one is a change to all; text around it can differ. `decision-split.md` in `project-review` and in `project-auto-work` is the worked example: each names the other, they share the settled/open table, which `test-shared-vocabulary.sh` pins. No test checks a copy in prose, such as the relay lists that the Report step of `worktree-review` copies.
-
-Edit a sentence that skills repeat on purpose, such as the error paragraphs of `test-app` and `project-review-docs`, in every copy in the same change.
+`project-review:project-review-docs` is the worked example: it calls the Skill tool with `instruction-writing:writing-project-docs`, passes each file that skill names as its standard as `standardFiles`, and rejects an empty list or a relative path before spawning an agent.
 
 ## State across `Bash` calls
 

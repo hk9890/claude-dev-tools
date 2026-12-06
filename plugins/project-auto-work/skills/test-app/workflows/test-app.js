@@ -20,9 +20,8 @@ export const meta = {
 // Unit-tested via tests/project-auto-work/script-tests/test-test-app.js.
 // ---------------------------------------------------------------------------
 
-// The depth vocabulary is shared with test-tests, project-review-codebase and
-// project-review-docs: one argument name, one token set, so a token learned at one
-// skill means the same thing at the next.
+// The depth vocabulary is shared with test-tests: one argument name, one token set,
+// so a token learned at one skill means the same thing at the next.
 const LEVELS = ['low', 'medium', 'high', 'ultra']
 
 // Dials per level. Unlike the sibling audits, `ultra` is a real rung here rather than an

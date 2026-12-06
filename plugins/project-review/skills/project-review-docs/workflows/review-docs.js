@@ -10,14 +10,14 @@ export const meta = {
   ],
 }
 
-// args: { repoRoot, scriptsDir, standardDir, level?, scratchDir? }
+// args: { repoRoot, scriptsDir, standardFiles, level?, scratchDir? }
 
 // ---------------------------------------------------------------------------
 // Pure helpers — no runtime globals, so they are reachable without launching a
 // multi-agent run. Unit-tested via tests/project-review/script-tests/test-review-docs.js.
 // ---------------------------------------------------------------------------
 
-// The depth vocabulary is shared with project-review-codebase and test-tests: one
+// The depth vocabulary is shared with project-review-codebase: one
 // argument name, one token set, so a token learned at one skill means the same thing
 // at the next.
 const LEVELS = ['low', 'medium', 'high', 'ultra']
@@ -88,10 +88,9 @@ function normalizeArgs(rawArgs) {
 
   const repoRoot = String(parsed.repoRoot || '').replace(/\/$/, '')
   const scriptsDir = String(parsed.scriptsDir || '')
-  // The authoring standard lives in a different plugin, so its path cannot be derived
-  // from scriptsDir — SKILL.md loads that skill and passes the base directory the
-  // harness printed for it.
-  const standardDir = String(parsed.standardDir || '').replace(/\/$/, '')
+  // The authoring standard lives in a different plugin, which names its own files: SKILL.md
+  // loads that skill and passes the files its text names, as absolute paths.
+  const standardFiles = Array.isArray(parsed.standardFiles) ? parsed.standardFiles.map(String) : []
   const raw = String(parsed.level || '').toLowerCase()
   const level = LEVELS.includes(raw) ? raw : 'medium'
 
@@ -117,10 +116,12 @@ function normalizeArgs(rawArgs) {
     error = 'scriptsDir is required — it locates manifest.py'
   } else if (!scriptsDir.startsWith('/')) {
     error = `scriptsDir must be an absolute path (got ${JSON.stringify(scriptsDir)}) — it is interpolated into the manifest command`
-  } else if (!standardDir) {
-    error = 'standardDir is required — it is the base directory of the instruction-writing:writing-project-docs skill, which owns the authoring rules and the ownership contracts'
-  } else if (!standardDir.startsWith('/')) {
-    error = `standardDir must be an absolute path (got ${JSON.stringify(standardDir)}) — call the Skill tool with instruction-writing:writing-project-docs and pass the base directory it prints`
+  } else if (parsed.standardFiles !== undefined && !Array.isArray(parsed.standardFiles)) {
+    error = `standardFiles must be an array of absolute paths (got ${JSON.stringify(parsed.standardFiles)})`
+  } else if (!standardFiles.length) {
+    error = 'standardFiles is required — a list of the files the instruction-writing:writing-project-docs skill names as its standard, which owns the authoring rules and the ownership contracts'
+  } else if (!standardFiles.every(f => f.startsWith('/'))) {
+    error = `standardFiles must hold absolute paths only (got ${JSON.stringify(standardFiles)}) — call the Skill tool with instruction-writing:writing-project-docs and resolve each file it names against the base directory it prints`
   } else if (!scratchDir.startsWith('/')) {
     error = `scratchDir must be an absolute path (got ${JSON.stringify(scratchDir)}) — the history stage writes there, outside the repo`
   }
@@ -128,16 +129,9 @@ function normalizeArgs(rawArgs) {
   return {
     repoRoot,
     scriptsDir,
-    standardDir,
-    // Three artifacts of the authoring standard, all on every read-review agent's read list:
-    // the doc-set rules, the rules that bind any agent-facing document, and the ownership
-    // contract of each canonical file. The hygiene file climbs out of
-    // the skill to the plugin root because the two instruction-writing skills share it —
-    // a review agent is spawned with paths and never loads the skill, so it has to be
-    // passed explicitly or the guidelines' redirects to it dead-end.
-    guidelinesFile: standardDir + '/references/project-doc-guidelines.md',
-    hygieneFile: standardDir + '/../../references/writing-hygiene.md',
-    setupFile: standardDir + '/references/project-setup.md',
+    // On every read-review agent's read list: a review agent is spawned with paths and never
+    // loads the skill, so each file of the standard has to be passed explicitly.
+    standardFiles,
     level,
     levelConfig: LEVEL_CONFIG[level],
     scratchDir,
@@ -270,10 +264,10 @@ function recordTargets(manifestFiles) {
 }
 
 // What the records agent reads, and the questions it answers. Every question is a clause of
-// the docs/decisions/ contract in project-setup.md turned into something to check: asked
+// the standard's docs/decisions/ contract turned into something to check: asked
 // only to "judge the record against the contract", an agent reports what it happens to see.
-function recordsPrompt({ repoRoot, setupFile, hygieneFile, records, tree, hasAgents, privateLayout }) {
-  const readList = [setupFile, hygieneFile, ...(hasAgents ? [`${repoRoot}/AGENTS.md`] : []), ...records.map(t => `${repoRoot}/${t.file.path}`)]
+function recordsPrompt({ repoRoot, standardFiles, records, tree, hasAgents, privateLayout }) {
+  const readList = [...standardFiles, ...(hasAgents ? [`${repoRoot}/AGENTS.md`] : []), ...records.map(t => `${repoRoot}/${t.file.path}`)]
   const facts = [
     ...(tree.flagged || []).flatMap(f => f.flags.map(flag => `${f.path}: ${flag}`)),
     ...(tree.duplicate_numbers || []).map(d => `number ${d.number} is on ${d.paths.join(' and ')}`),
@@ -287,8 +281,8 @@ function recordsPrompt({ repoRoot, setupFile, hygieneFile, records, tree, hasAge
       : '') +
     `READ ONCE — your first action is ONE parallel batch of Read calls, one per file in this list. They are the only tool calls you make before you return: no Bash, no Grep, no Glob, no other Read. If a Read is refused for size, read that file in parts with offset and limit. You do not open the code, so whether the project follows a record is outside this audit.\n` +
     readList.map(p => `  ${p}\n`).join('') +
-    `\nTHE CONTRACT — in the first file, the block headed \`docs/decisions/\` under "File ownership boundaries": its Inside, Not inside, Lifecycle, Route and Precedence lines. The second file holds the Cache rule that Not inside names. Hold every record against that block, from the file rather than memory.\n\n` +
-    `ANOTHER FORMAT — a record in another format (a MADR or Nygard ADR, with a status, a date and sections) is misplaced, not a record to cut down: the Precedence line sends it to a folder outside docs/decisions/ that docs/DOCUMENTING.md registers. File one placement finding on it that recommends that move and the registration, take the manifest facts on it into that finding, and skip questions 1 to 7 for it.\n\n` +
+    `\nTHE CONTRACT — the first ${standardFiles.length} file(s) are the doc standard. Its contract for \`docs/decisions/\` says what a record holds and leaves out, when one is replaced, how AGENTS.md routes to the tree, and where a record in another format goes. Hold every record against that contract, from the files rather than memory.\n\n` +
+    `ANOTHER FORMAT — a record in another format (a MADR or Nygard ADR, with a status, a date and sections) is misplaced, not a record to cut down: the contract sends it to a folder outside docs/decisions/ that docs/DOCUMENTING.md registers. File one placement finding on it that recommends that move and the registration, take the manifest facts on it into that finding, and skip questions 1 to 7 for it.\n\n` +
     `FACTS FROM THE MANIFEST — a script checked each record's shape, its links and the tree. Report each line below as a finding on the file it names, and count no lines yourself:\n` +
     (facts.length ? facts.map(f => `  ${f}\n`).join('') : `  none\n`) +
     `\nEACH RECORD — answer all seven for every record:\n` +
@@ -302,7 +296,7 @@ function recordsPrompt({ repoRoot, setupFile, hygieneFile, records, tree, hasAge
     `THE SET — what no single record shows:\n` +
     `  8. CONFLICT — take the records in pairs. Does an agent that obeys one break the other? Does one record make the heading of another false? Quote both sides. File the finding on one record and name the other in routes_to. Which of the two holds the decision in force is the user's call: say what each side says, and recommend no winner.\n` +
     `  9. TWICE — do two records decide the same thing?\n\n` +
-    `THE ROUTE — the contract's Route and Lifecycle lines: AGENTS.md sends an agent to the records before it edits the paths they govern.\n` +
+    `THE ROUTE — the contract's route: AGENTS.md sends an agent to the records before it edits the paths they govern.\n` +
     (hasAgents
       ? `  10. Find that route in AGENTS.md and list the paths it names. For each record, take the paths, files or kinds of file that its text names as what it governs. One that the route does not cover is a finding on AGENTS.md that names the record and the path to add. Judge from the text of the records: a record that names no path adds none. No route to docs/decisions/ at all is one finding on AGENTS.md.\n`
       : `  10. This repository has no AGENTS.md, so nothing routes an agent to the records: report that once, on the first record.\n`) +
@@ -494,7 +488,7 @@ if (typeof agent === 'function') {
     return { error: cfg.error, got: { type: typeof args, keys: cfg.receivedKeys, repoRoot: cfg.repoRoot } }
   }
 
-  const { repoRoot, scriptsDir, guidelinesFile, hygieneFile, setupFile, level, levelConfig, scratchDir } = cfg
+  const { repoRoot, scriptsDir, standardFiles, level, levelConfig, scratchDir } = cfg
 
   // ── Manifest (deterministic facts)
 
@@ -564,11 +558,11 @@ if (typeof agent === 'function') {
     log(`Read-review: the ${records.length} decision records hold ${recordBytes} bytes, over the ${RECORDS_CONTEXT_BYTES} the doc batches read as context — no doc batch reads them, so a doc that states the opposite of a record is not checked this run`)
   }
 
-  // The contract text stays in project-setup.md, which every batch agent reads: carried in
+  // The contract text stays in the standard, which every batch agent reads: carried in
   // the manifest it was half of what the manifest agent has to retype.
-  const contractLines = (heading) =>
-    `  Ownership contract (the bar for "belongs here"): the Audience / Inside / Not inside block headed \`${heading}\` in project-setup.md` +
-    (/^docs\/[^/]+\.md$/.test(heading) ? ', together with the topic-doc exclusions stated above the blocks' : '') + '.\n'
+  const contractLines = (path) =>
+    `  Ownership contract (the bar for "belongs here"): what the standard says \`${path}\` is for, holds and leaves out` +
+    (/^docs\/[^/]+\.md$/.test(path) ? ', together with what it says every topic doc under docs/ leaves out' : '') + '.\n'
 
   // What is specific to one file: its facts, and the seat it is judged from. Everything
   // shared by every file is stated once in batchPrompt.
@@ -584,7 +578,7 @@ if (typeof agent === 'function') {
       return head +
         `  Use case "${t.useCase.useCase}": judge this file as an agent that arrives wanting to ${t.useCase.work}, sent here by AGENTS.md. AGENTS.md is always in that agent's context, so treat its route as already read. The route's wording: ${quotedRoute(t.useCase.doc)}\n` +
         `  A. COULD YOU DO THE WORK? Walk the task through the doc. Name every point where you would have to guess, leave the doc with no pointer to follow, or already know something it never states. A pointer to a named file, script or command that holds the rest is an answer, not a gap: the standard tells a topic doc to point there. A gap that stops the work is a blocker; one that slows it is major.\n` +
-        `  B. Does the route deliver you here at the right moment? A route that names a topic rather than a triggering action, or reads as optional, is an Obligation finding against AGENTS.md — report it on this file with routes_to "AGENTS.md".\n` +
+        `  B. Does the route deliver you here at the right moment? A route that names a topic rather than a triggering action, or reads as optional, is a finding against AGENTS.md, because every route is an obligation — report it on this file with routes_to "AGENTS.md".\n` +
         contractLines(f.path)
     }
     if (f.path === 'AGENTS.md') {
@@ -593,11 +587,11 @@ if (typeof agent === 'function') {
       // Reading the route is the only way to catch this — the history stage can confirm it,
       // but only where transcripts exist.
       return head +
-        `  The routing layer. Judge it as a router: every route an obligation naming the triggering action (the Obligation rule), no procedure that belongs in a destination, and short enough to scan in the first seconds of a task.\n` +
+        `  The routing layer. Judge it as a router: every route an obligation naming the triggering action, no procedure that belongs in a destination, and short enough to scan in the first seconds of a task.\n` +
         `  TRIGGER EDGE — apply this to EVERY route, separately from whether the route says MUST. Ask: is there a single, recognizable instant at which an agent knows it is about to do this?\n` +
         `  - Has an edge: "before creating or editing ANY file under \`src/\`" (the first Edit on that path), "before ANY git operation" (the first git command), "before cutting a release".\n` +
         `  - Has NO edge: "before searching this repository" — searching has no beginning; an agent greps within seconds of starting and never has a moment where "I am now beginning to search" occurs. Likewise "before judging whether a change is verified", or any trigger phrased as a symptom the agent must first diagnose ("when X will not connect"), which fires only after the work is underway.\n` +
-        `  An edgeless trigger is an Obligation finding even when the route is a correctly worded MUST: a diligent agent cannot obey it. Severity major. The fix names an action with a detectable first instant — e.g. replace "before searching this repository" with "before your first grep, rg, or Glob in this repo" — and replaces the existing trigger rather than being added beside it.\n` +
+        `  An edgeless trigger is a finding against AGENTS.md even when the route is a correctly worded MUST: a diligent agent cannot obey it. Severity major. The fix names an action with a detectable first instant — e.g. replace "before searching this repository" with "before your first grep, rg, or Glob in this repo" — and replaces the existing trigger rather than being added beside it.\n` +
         contractLines(f.path)
     }
     if (f.canonical_name) return head + contractLines(f.path)
@@ -623,9 +617,7 @@ if (typeof agent === 'function') {
 
   const batchPrompt = (batch) => {
     const readList = [
-      guidelinesFile,
-      hygieneFile,
-      setupFile,
+      ...standardFiles,
       ...(hasDocumenting ? [documentingFile] : []),
       // docs/DOCUMENTING.md can also be one of the batch's own files; one Read covers both.
       ...batch.map(t => `${repoRoot}/${t.file.path}`).filter(p => !(hasDocumenting && p === documentingFile)),
@@ -638,9 +630,9 @@ if (typeof agent === 'function') {
         : '') +
       `READ ONCE — your first action is ONE parallel batch of Read calls, one per file in this list. They are the only tool calls you make before you return: no Bash, no Grep, no Glob, no other Read. The audit is judged on these files alone, and what they do not show is outside it. If a Read is refused for size, read that file in parts with offset and limit.\n` +
       readList.map(p => `  ${p}`).join('\n') + '\n\n' +
-      `THE STANDARD — the first file holds the doc-set rules: the six named rules (Ownership, Local delta, Anchors, Command register, Economy, Obligation), the failure modes, and the closing bar every fix you recommend must itself clear. The second binds any document an agent reads: single source of truth, cache, relevance, sediment, no-ops and negation. A finding under either is a finding. The third, project-setup.md, holds under its "File ownership boundaries" section the ownership contract of each canonical file below; a NON-STANDARD doc has none.\n` +
+      `THE STANDARD — the first ${standardFiles.length} file(s) are the doc standard: how a doc set is written, the ways one fails, the bar every fix you recommend must itself clear, the rules that bind any document an agent reads, and the ownership contract of each canonical file below; a NON-STANDARD doc has none. A finding under any of them is a finding.\n` +
       (hasDocumenting
-        ? `\nRECORDED DOC DECISIONS — the fourth file, docs/DOCUMENTING.md, carries this project's own doc conventions and the decisions it has taken about what it documents and what it leaves out on purpose. A decision settles a gap it answers, and a DECLINED finding: where a decision names a file and content that stays in it, a finding about where that content sits or how much of it the file holds. Return a settled finding all the same, with covered_by quoting the decision that settles it: the synthesis stage drops it and names it in the report, so a decision that no longer fits the doc stays visible. The decisions settle nothing else: a false or contradictory claim, a stale command, a dead link, or out-of-boundary content that no decision names stays a finding at full severity however the decisions read. A decision that contradicts what the other files show is itself a finding, against docs/DOCUMENTING.md.\n`
+        ? `\nRECORDED DOC DECISIONS — the file after the standard, docs/DOCUMENTING.md, carries this project's own doc conventions and the decisions it has taken about what it documents and what it leaves out on purpose. A decision settles a gap it answers, and a DECLINED finding: where a decision names a file and content that stays in it, a finding about where that content sits or how much of it the file holds. Return a settled finding all the same, with covered_by quoting the decision that settles it: the synthesis stage drops it and names it in the report, so a decision that no longer fits the doc stays visible. The decisions settle nothing else: a false or contradictory claim, a stale command, a dead link, or out-of-boundary content that no decision names stays a finding at full severity however the decisions read. A decision that contradicts what the other files show is itself a finding, against docs/DOCUMENTING.md.\n`
         : '') +
       // Severity is a required enum on every finding, so leaving the bar unstated does not
       // produce fewer severities — it produces severities assigned from the model's priors,
@@ -649,12 +641,12 @@ if (typeof agent === 'function') {
       `  blocker: a documented fact or procedure that is wrong, or a doc largely in the wrong genre for its owner — it misleads confidently.\n` +
       `  major:   a real scope, actionability, or belonging gap (a localized out-of-boundary spill, a stale command, a routing gap), or bloat heavy enough to obscure the procedure the file exists to document.\n` +
       `  minor:   clarity, scanability, economy, and cache defects a reader absorbs without being misled.\n` +
-      `Raise one level when the defect directly breaks a real workflow — a stale command in RELEASING.md is a blocker, not a minor. Judge Economy by what the bloat costs a reader rather than by line count, and treat minor as its floor, not its ceiling.\n\n` +
+      `Raise one level when the defect directly breaks a real workflow — a stale command in RELEASING.md is a blocker, not a minor. Judge bloat by what it costs a reader rather than by line count, and treat minor as its floor, not its ceiling.\n\n` +
       // The read-only contract below is what bounds the cost: an agent allowed to check
       // claims against the code spends one turn per claim, and each turn re-sends all it
       // has read so far.
       `ACCURACY FROM THE TEXT — you do not open the code, so you cannot confirm that a command, path, or flag still exists, and you do not raise a finding that only says a claim is unverified. Raise an accuracy finding on what the files show: two docs that contradict each other, a doc that contradicts itself, a procedure whose steps cannot all be true, an unresolved link listed below.\n\n` +
-      `FOR EVERY FILE — for each unit of content (claim, command, path, table, section) ask whether it BELONGS HERE. Content that matches the file's Not-inside boundary is a belonging finding even when accurate (the Ownership rule); its fix routes the content to the owning file, never "keep it as a subsection here". In a file written for agents, also ask whether the unit fails the hygiene Cache rule — most often a description of what the code already declares: what a function does, what a log line means, where a file is written. Raise it as a form finding whose fix replaces it with a pointer to that code, and keeps in the doc any rule the agent must act on; this fix also replaces a belonging fix on the same unit, because a cache moved to another doc is still a cache. Then judge the file as a whole against the Economy rule, from the rules file rather than memory, and raise what fails it as a form finding naming the spans you would cut. A Code narration fix is a Cache fix: a pointer to the code, and the doc keeps the rule the agent must act on, such as a wait before driving, because you do not open the code and that rule can be the only copy.\n` +
+      `FOR EVERY FILE — for each unit of content (claim, command, path, table, section) ask whether it BELONGS HERE. Content that the file's ownership contract leaves out is a belonging finding even when accurate; its fix routes the content to the owning file, never "keep it as a subsection here". In a file written for agents, also ask whether the unit is a cache — a copy of what the code already declares: what a function does, what a log line means, where a file is written. Raise it as a form finding whose fix replaces it with a pointer to that code, and keeps in the doc any rule the agent must act on; this fix also replaces a belonging fix on the same unit, because a cache moved to another doc is still a cache. Then judge the file as a whole for economy, against what the standard says a doc may spend, from its files rather than memory, and raise what fails it as a form finding naming the spans you would cut. A fix for a doc that narrates the code is a cache fix: a pointer to the code, and the doc keeps the rule the agent must act on, such as a wait before driving, because you do not open the code and that rule can be the only copy.\n` +
       recordsInForce +
       decisionPlacement(batch) +
       batch.map((t, i) => fileSection(t, i + 1)).join('') +
@@ -662,7 +654,7 @@ if (typeof agent === 'function') {
   }
 
   const recordsAgentPrompt = () => recordsPrompt({
-    repoRoot, setupFile, hygieneFile, records, tree: manifest.decisions,
+    repoRoot, standardFiles, records, tree: manifest.decisions,
     hasAgents: manifest.files.some(f => f && f.path === 'AGENTS.md'), privateLayout: manifest.private,
   })
   const reviewResults = await parallel(batches.map((batch, i) => () =>
@@ -785,9 +777,9 @@ if (typeof agent === 'function') {
           `TRIGGER EDGE — apply this before attributing any miss. For each segment, find the exact turn at which the route's named trigger fired.\n` +
           `- If you can point at one ("turn 213, the first git command" for a route reading "before ANY git operation"), the trigger has a recognizable edge and the agent simply crossed it.\n` +
           `- If no single unambiguous moment exists — the route names something diffuse that has no starting instant, like "before searching this repository" or "before judging whether a change is verified", which an agent is doing continuously and never begins — then the trigger has NO edge. A diligent agent would miss it too.\n` +
-          `Set route_wording to "advisory" for an edgeless trigger even when it is phrased as a MUST: it fails the Obligation rule for the same reason an advisory route does, and its fix is the same kind of edit — name an action with a detectable first instant (e.g. "before your first grep/rg/Glob in this repo"). Say so in the finding, and route it to AGENTS.md.\n\n` +
+          `Set route_wording to "advisory" for an edgeless trigger even when it is phrased as a MUST: it fails for the same reason an advisory route does, and its fix is the same kind of edit — name an action with a detectable first instant (e.g. "before your first grep/rg/Glob in this repo"). Say so in the finding, and route it to AGENTS.md.\n\n` +
           `ATTRIBUTION — this is the judgment that decides whether the finding is worth anything:\n` +
-          `- advisory, edgeless, or absent route + misses => attribution "doc", a real finding against AGENTS.md: the Advisory-route failure mode, now measured rather than guessed. Severity major.\n` +
+          `- advisory, edgeless, or absent route + misses => attribution "doc", a real finding against AGENTS.md: an advisory route, now measured rather than guessed. Severity major.\n` +
           `- obligation route WITH a recognizable edge + misses => attribution "agent". The route is written correctly and was skipped anyway; report it at minor as an observation about agent behaviour, NOT as a defect in the doc. A miss here is never evidence the doc is redundant — the agent could not know what the doc contained before opening it.\n` +
           `- everything routed => attribution "none", severity none.\n\n` +
           `SUPERSEDED ROUTES — each file's "historical" array holds segments that ran under an EARLIER wording of the route, summarised as: the old route text, how many segments did real work, and how many opened the doc. These are excluded from every count above because they are not evidence about today's route.\n` +

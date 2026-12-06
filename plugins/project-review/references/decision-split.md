@@ -4,10 +4,6 @@ Every review here classifies what it found into two kinds, and every skill relay
 them the same way. This file governs that for `project-review`; each review owns
 only what the line means in its own domain.
 
-`project-auto-work` carries its own copy of the same vocabulary, because plugins
-install independently and neither can reach the other's files. Changing what
-settled or open *means* is a two-file edit, in both plugins, or they drift.
-
 | Kind | What it is |
 |---|---|
 | **settled** | One correct answer, and no consequence anyone could reasonably weigh differently. Just do it. |
@@ -37,9 +33,7 @@ open ones last, numbered continuously across two lists that the user answers in 
 
 An open item that misses any condition of **Done on "go"** goes to **Needs you**. The
 relay picks the list; the item stays open, and nothing in either list is applied before
-the user's reply. The `project-auto-work` copy relays every open item as a question.
-`worktree-flow`'s `worktree-review` step 5 copies these two lists: a change to them is a
-change to both.
+the user's reply.
 
 ## The browser form
 

@@ -29,6 +29,9 @@ under discussion.
    `<base directory for this skill>/../../references/` (the `../../` is the layout, not a
    mistake) — single source of truth, cache, relevance, sediment, no-ops, negation.
 
+The standard is `references/project-setup.md`, `references/project-doc-guidelines.md` and
+`../../references/writing-hygiene.md`: a skill that applies it reads all three.
+
 ## Done means
 
 Every section you added or changed has been held against its file's *Inside* / *Not inside*

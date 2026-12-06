@@ -83,8 +83,6 @@ mkdir -p "$folder/docs"
 if [[ -f "$folder/AGENTS.md" ]]; then
   echo "kept    $folder/AGENTS.md"
 else
-  # The "Every route below" line copies the one in writing-project-docs' examples/AGENTS.md
-  # (instruction-writing): a change to one is a change to both.
   cat > "$folder/AGENTS.md" <<EOF
 # AGENTS.md — $(basename "$top") private routing
 
