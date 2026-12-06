@@ -32,7 +32,7 @@ mise exec -- bunx depcruise --config .dependency-cruiser.cjs --output-type text 
 
 Where the doc names a layer that has no directory, or a directory under `src/` is in no layer, keep it as a question for the report.
 
-Done when each statement of the doc is in your list with its anchor, and each `src/` directory is mapped to a layer or kept as a question.
+Done when each statement of each layer doc is in your list with its anchor, and each `src/` directory is mapped to a layer or kept as a question.
 
 ## 3. Write the rules
 
@@ -62,7 +62,7 @@ Done when depcruise ran and each violation is in your list.
 
 ## 5. Report
 
-Report:
+Commit `.dependency-cruiser.cjs` where the intro says to commit. Then report:
 
 - Each rule written or changed: name, from → to, doc anchor.
 - Each clash from step 3: the derived rule and the existing rule of the same name.
@@ -72,6 +72,4 @@ Report:
 - Where `docs/CODING.md` (or the layer doc) does not name dependency-cruiser and each rule, the lines to add.
 - The commits.
 
-Commit `.dependency-cruiser.cjs` where the intro says to commit.
-
-Done when every statement of the layer doc appears in the report once.
+Done when every statement of each layer doc appears in the report once.

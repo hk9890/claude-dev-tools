@@ -33,7 +33,7 @@ The standard is `<base directory for this skill>/../../references/standard.md`. 
   2. Else, where `<repo>` holds a `go.mod`, `<repo>`.
   3. Else, the directory of the `go.mod` that `git ls-files '*go.mod'` lists outside `vendor/` and `testdata/`; where it lists several, ask the user which.
 
-  A run sets up one module; tell the user that each other module needs its own run. `<module>` holds every other file of the standard, and each `go` and `mise` command of this skill runs in it.
+  A run sets up one module; tell the user that each other module needs its own run. Each file of the standard is where its location paragraph puts it, and each `go` and `mise` command of this skill runs in `<module>`.
 
 Done when mise runs and `<module>` holds a `go.mod`.
 
@@ -56,9 +56,9 @@ Fill only the placeholders that the templates of the failed rules hold.
 
 Where the project already pins a tool or an action at an exact version, in the mise config, `.tool-versions`, a `version:` input or a `uses:` SHA of a workflow, keep that version in that file, write no second pin, and change it only where a rule requires it. Resolve the current version only for a pin the project lacks: `mise latest <tool>` for a tool in `[tools]` (for example `mise latest go:gotest.tools/gotestsum`), and for an action `gh api repos/<owner>/<action>/releases/latest --jq .tag_name`, then `gh api repos/<owner>/<action>/commits/<tag> --jq .sha`. Where a command fails, keep the pin of the template and name it in the report.
 
-A Go tool builds only with a Go at least as new as the `go` line of its own `go.mod`. For each Go tool pin, the kept and template ones included, read that line: `mise exec -- go mod download -json <module>@v<version>` prints the path of that `go.mod` as `GoMod`, where `<module>` is the module that holds the tool (`golang.org/x/tools` for `golang.org/x/tools/cmd/goimports`, `github.com/golangci/golangci-lint/v2` for golangci-lint). Where it is above the Go pin, take the newest version whose line is not, or plan a raise of the Go pin, and put the choice in the plan of step 4.
+A Go tool builds only with a Go at least as new as the `go` line of its own `go.mod`. For each Go tool pin, the kept and template ones included, read that line: `mise exec -- go mod download -json <tool-module>@v<version>` prints the path of that `go.mod` as `GoMod`, where `<tool-module>` is the module that holds the tool (`golang.org/x/tools` for `golang.org/x/tools/cmd/goimports`, `github.com/golangci/golangci-lint/v2` for golangci-lint). Where it is above the Go pin, take the newest version whose line is not, or plan a raise of the Go pin, and put the choice in the plan of step 4.
 
-Where `cmd/` holds a binary and `.goreleaser.yaml` is missing, ask the user whether the project ships binaries: the area `release` and the rule `go-release` apply only where it does.
+Where `cmd/` holds a binary and no GoReleaser config that the standard names exists, ask the user whether the project ships binaries: the area `release` and the rule `go-release` apply only where it does.
 
 Done when each placeholder and pin has a value and its source.
 
@@ -67,7 +67,7 @@ Done when each placeholder and pin has a value and its source.
 For each failed rule, list the target to write or merge and the template it comes from (the area table). Fit the templates to the project:
 
 - Keep a test tier task, its tag in `vet` and in `run.build-tags`, and its place in `quality` only where a test file has that tier tag. Where `test:integration` stays, `quality` runs it in place of `test`; else `quality` runs `test`.
-- Keep the `goreleaser` pin, the `release:check` task and its place in `quality` only where this run writes `.goreleaser.yaml` or `<module>` holds one.
+- Keep the `goreleaser` pin, the `release:check` task and its place in `quality` only where this run writes `.goreleaser.yaml` or a GoReleaser config that the standard names exists.
 - List only the changes a failed rule requires. Offer any other change as a separate, optional item, marked recommended or not, with the reason. A change to a pin that step 3 kept, or to the project's code, is never recommended.
 - Plan a `.gitignore` entry for each output that the written files make and the project does not ignore, such as `dist/` of GoReleaser.
 - Where a step after the plan needs a change the user did not agree to, stop and ask before you make it.

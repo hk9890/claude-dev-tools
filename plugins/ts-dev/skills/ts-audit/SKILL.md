@@ -28,7 +28,9 @@ For each rule, read the files that its "how to check" names, and decide:
 
 - **pass** — the project meets each part of the "how to check". Quote each checked key with its `path:line`.
 - **fail** — the project breaks any part of the "how to check". Cite the `path:line` that breaks it, or the path and what is missing.
-- **n-a** — the condition of the rule does not hold (no layers, no build); cite the condition. Or the project departs from the whole rule: apply the departure lines of `standard.md`, never pass. Where the departure covers one part of the rule, judge the other parts: pass where they pass, fail where one breaks, and quote the departure's doc line in the evidence.
+- **n-a** — the condition of the rule does not hold (no layers, no build); cite the condition. Or the project departs from the whole rule, never pass.
+
+Apply the departure lines of `standard.md`.
 
 Done when every rule of `standard.md` has a status and evidence.
 

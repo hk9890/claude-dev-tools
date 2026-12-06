@@ -36,7 +36,7 @@ Read each layer doc. Note each statement about which layer may import which, wit
 <go> list -tags=<tags> -f '{{.ImportPath}}: {{join .Imports " "}} | {{join .TestImports " "}} {{join .XTestImports " "}}' ./...
 ```
 
-Assign each first-party package to a layer of the doc.
+Assign each first-party package to a layer of each layer doc.
 
 Done when each statement has its heading, and each first-party package has a layer or is named as outside every layer.
 

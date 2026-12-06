@@ -18,7 +18,7 @@ argument-hint: "[--file]"
   2. Else, where `<repo>` holds a `go.mod`, `<repo>`.
   3. Else, the directory of each `go.mod` that `git ls-files '*go.mod'` lists outside `vendor/` and `testdata/`; where it lists none, stop and tell the user that this is not a Go project.
 
-  Each module holds every other file of the standard, and step 3 judges each module.
+  Each file of the standard is where its location paragraph puts it, and step 3 judges each module.
 
 Done when each module is known and holds a `go.mod`.
 
@@ -30,7 +30,7 @@ Done when you hold every rule id of the standard.
 
 ## 3. Judge each rule
 
-For each rule, read the files that its "How to check" names, and decide `pass`, `fail` or `n-a`. A rule that breaks any part of its "How to check" is `fail`. Apply the departure lines at the top of the standard: a departure from one part of a rule makes that part not count, and the evidence quotes its doc line. Evidence is `path:line` with the checked keys quoted, or the name of the file or key that is missing; for `go-arch`, quote each rule's name with its `desc` citation or allow-list comment, at the line of the name and the line of the citation.
+For each rule, read the files that its "How to check" names, and decide `pass`, `fail` or `n-a`. A rule that breaks any part of its "How to check" is `fail`. Apply the departure lines at the top of the standard. Evidence is `path:line` with the checked keys quoted, or the name of the file or key that is missing; for `go-arch`, quote each rule's name with its `desc` citation or allow-list comment, at the line of the name and the line of the citation.
 
 Done when every rule id has a status and evidence.
 
