@@ -29,6 +29,8 @@
 //   - a dead synthesis agent returns an error whose raw keeps the mutating actions
 //   - a driver that dies or does not launch: the fallback document names its iteration
 //     as mutations unknown, or lists the mutations it reported
+//   - a confirm agent that dies: a janitor runs before the next confirm run, and synthesis
+//     names its finding as not re-run
 //   - a broken runtime (no agent hook) fails loudly instead of no-op
 
 const fs = require('fs');
@@ -534,6 +536,33 @@ async function main() {
   eq('orchestration: the result lists each confirm run with its finding and whether it died',
     '[{"run":1,"title":"alpha","died":false},{"run":2,"title":"beta","died":true}]',
     JSON.stringify(mixedConfirm.ret && mixedConfirm.ret.raw && mixedConfirm.ret.raw.confirm_runs));
+  // A dead confirm agent can leave the application running, so the janitor runs before the
+  // next confirm run starts on top of it.
+  const firstConfirmDies = await runTest({ level: 'ultra' }, {
+    analyst: twoFindings, confirmDies: (n) => n === 1, driver: launchedDriver,
+  });
+  const janitorAt = firstConfirmDies.labels.indexOf('janitor-confirm-1');
+  truthy('orchestration: a janitor runs after a dead confirm agent, before the next confirm run',
+    janitorAt > firstConfirmDies.labels.indexOf('confirm-1') && janitorAt < firstConfirmDies.labels.indexOf('confirm-2'),
+    `labels: ${firstConfirmDies.labels.join(', ')}`);
+  eq('orchestration: no janitor runs after a confirm agent that returned',
+    ['janitor-confirm-1'], firstConfirmDies.labels.filter((l) => l && l.startsWith('janitor-')));
+
+  // Synthesis is told only what the confirm runs that returned support.
+  const synthesisPrompt = (run) => run.prompts[run.labels.indexOf('synthesis')] || '';
+  const allConfirmDie = await runTest({ level: 'ultra' }, {
+    analyst: twoFindings, confirmDies: () => true, driver: launchedDriver,
+  });
+  const deadSynth = synthesisPrompt(allConfirmDie);
+  truthy('orchestration: where every confirm agent died, synthesis is not told the findings were re-run',
+    !/each already re-run/.test(deadSynth) && !/repro-confirm=ran/.test(deadSynth), deadSynth.slice(0, 600));
+  truthy('orchestration: where every confirm agent died, synthesis is told which findings were not re-run',
+    /none was re-run in isolation: the confirmation agent died for each of "alpha", "beta"/.test(deadSynth));
+  truthy('orchestration: where some confirm agents died, synthesis names those as not re-run',
+    /except "alpha", whose confirmation agent died, so it was not re-run/.test(synthesisPrompt(firstConfirmDies)));
+  truthy('orchestration: where every confirm agent returned, synthesis is told each finding was re-run',
+    /each already re-run in isolation/.test(synthesisPrompt(deep)) && /repro-confirm=ran\./.test(synthesisPrompt(deep)));
+
   const ultraAgentDoc = await runTest({ level: 'ultra' }, { analyst: oneFinding });
   truthy('orchestration: the document agent is given each confirm run to disclose',
     ultraAgentDoc.prompts.some((p, i) => ultraAgentDoc.labels[i] === 'document' && /CONFIRM RUNS/.test(p) && /confirm run 1/.test(p)));

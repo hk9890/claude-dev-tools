@@ -772,17 +772,17 @@ if (typeof agent === 'function') {
   let stopReason = 'ceiling'
   let dryStreak = 0
 
-  // A driver that dies mid-iteration leaves the application running against the user's
+  // An agent that dies while it runs the application leaves it running against the user's
   // environment — ports held, connections open, possibly writing. Nothing else in the run
-  // will clean that up, and the next iteration would launch a second instance on top of it.
-  const janitor = (iteration, why) => agent(
+  // will clean that up, and the next run would launch a second instance on top of it.
+  const janitor = (who, why, label, phase) => agent(
     `You are the cleanup agent of an exploratory application test of ${repoRoot}. ` +
-    `The driver of iteration ${iteration} ${why}, so the application may still be running.\n` +
+    `${who} ${why}, so the application may still be running.\n` +
     `Documented teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
     `Check whether the application is still running and stop it using the documented teardown. ` +
     `If nothing is running, do nothing. Do not kill unrelated processes, and do not touch the project's files.\n` +
     `Report in one short paragraph what you found and what you stopped.`,
-    { label: `janitor-${iteration}`, phase: 'Loop', schema: {
+    { label, phase, schema: {
         type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'] } }
   )
 
@@ -836,7 +836,7 @@ if (typeof agent === 'function') {
       const why = observations ? 'could not launch the application' : 'died mid-run'
       if (observations) (observations.mutating_actions || []).forEach(a => ledger.mutations.push({ iteration: i, action: a }))
       else deadDriverIterations.push(i)
-      const j = await janitor(i, why)
+      const j = await janitor(`The driver of iteration ${i}`, why, `janitor-${i}`, 'Loop')
       if (j) log(`Janitor ${i}: ${j.summary}`)
       failedIterations.push(i)
       ledger.iterations.push(`iteration ${i}: ${why}${observations && observations.launch_notes ? ` — ${observations.launch_notes}` : ''}`)
@@ -862,7 +862,7 @@ if (typeof agent === 'function') {
     ;(observations.mutating_actions || []).forEach(a => ledger.mutations.push({ iteration: i, action: a }))
 
     if (!observations.teardown_ok) {
-      const j = await janitor(i, 'reported an incomplete teardown')
+      const j = await janitor(`The driver of iteration ${i}`, 'reported an incomplete teardown', `janitor-${i}`, 'Loop')
       if (j) log(`Janitor ${i}: ${j.summary}`)
     }
 
@@ -989,6 +989,10 @@ if (typeof agent === 'function') {
         { label: `confirm-${n + 1}`, phase: 'Confirm', schema: CONFIRM_SCHEMA }
       )
       confirmRuns.push({ run: n + 1, title: f.title, died: !verdict })
+      if (!verdict) {
+        const j = await janitor(`The confirmation agent of run ${n + 1}`, 'died mid-run', `janitor-confirm-${n + 1}`, 'Confirm')
+        if (j) log(`Janitor confirm-${n + 1}: ${j.summary}`)
+      }
       confirmed.push({
         ...f,
         // A dead confirmation agent is not a failed reproduction. Saying "no" here would
@@ -1018,18 +1022,32 @@ if (typeof agent === 'function') {
     notChecked.push(`a single consistent build — ${drift}`)
   }
 
+  // A confirm agent that died never re-ran its finding: the prompt names those findings, so
+  // synthesis cannot present one as checked in isolation.
+  const notRerun = confirmRuns.filter(c => c.died).map(c => JSON.stringify(c.title))
+  const confirmStatus = !dial.confirm ? 'not run'
+    : notRerun.length && notRerun.length === confirmRuns.length ? 'attempted, but every confirmation agent died'
+    : notRerun.length ? `ran, but ${notRerun.length} of ${confirmRuns.length} confirmation agent(s) died`
+    : 'ran'
+  const findingsNote = !dial.confirm ? ''
+    : notRerun.length && notRerun.length === confirmRuns.length
+      ? ` (none was re-run in isolation: the confirmation agent died for each of ${notRerun.join(', ')} — carry repro_confirmed through verbatim)`
+    : notRerun.length
+      ? ` (each re-run in isolation except ${notRerun.join(', ')}, whose confirmation agent died, so it was not re-run — carry repro_confirmed through verbatim)`
+    : ' (each already re-run in isolation — carry repro_confirmed through verbatim)'
+
   const raw = await agent(
     `Assemble the final report for the exploratory application test of ${repoRoot}. ` +
     `A good verdict must be earned by what was actually exercised.\n\n` +
     `THE APPLICATION: ${recon.app_summary}\n` +
     `SETUP: level=${level}, focus=${focus || '(none — broad exploration)'}, iteration ceiling ${dial.ceiling}, ` +
-    `${dial.flows} flow(s) per iteration, aggression=${dial.aggression}, repro-confirm=${dial.confirm ? 'ran' : 'not run'}.\n` +
+    `${dial.flows} flow(s) per iteration, aggression=${dial.aggression}, repro-confirm=${confirmStatus}.\n` +
     `STOP REASON: ${stopReason}\n` +
     `EVIDENCE BASIS: ${basis}${basis === 'surface-only' ? ' — no monitoring contract; only externally visible behaviour was observed' : ''}\n\n` +
     `ITERATION LOG:\n${ledger.iterations.map(l => `  ${l}`).join('\n') || '  (no iteration completed)'}\n` +
     `BUILD EXERCISED PER ITERATION: ${ledger.builds.map(b => `${b.iteration}="${b.build_identity || 'not reported'}"`).join(', ') || 'none reported'}\n` +
     (drift ? `BUILD DRIFT — say this plainly in the headline: ${drift}\n` : '') + `\n` +
-    `FINDINGS${dial.confirm ? ' (each already re-run in isolation — carry repro_confirmed through verbatim)' : ''}:\n${JSON.stringify(confirmed, null, 2)}\n\n` +
+    `FINDINGS${findingsNote}:\n${JSON.stringify(confirmed, null, 2)}\n\n` +
     `QUESTIONS:\n${JSON.stringify(ledger.questions, null, 2)}\n\n` +
     `FLOWS EXERCISED: ${ledger.exercised.join(', ') || '(none)'}\n` +
     `FLOWS ATTEMPTED BUT NOT COMPLETABLE (present these as attempted-and-blocked, never as untested):\n${JSON.stringify(ledger.blocked, null, 2)}\n` +
@@ -1039,7 +1057,8 @@ if (typeof agent === 'function') {
     `the user-visible behaviour that went wrong, as "<area>: <behaviour>" in the docs' words (for example "export: CSV keeps the header row"). ` +
     `No flow ids, counts or run-specific words in subject: the triage step dedups across runs on it. Dedupe: the same problem seen twice is ONE finding with the strongest evidence. ` +
     `${dial.confirm
-      ? 'repro_confirmed comes from the confirmation pass — never change it. A finding with repro_confirmed="no" stays in the report, presented as observed once and not reproduced, and cannot be a blocker.'
+      ? 'repro_confirmed comes from the confirmation pass — never change it. A finding with repro_confirmed="no" stays in the report, presented as observed once and not reproduced, and cannot be a blocker. ' +
+        'A finding with repro_confirmed="not-run" was not re-run: present it as observed once and not re-checked, never as verified.'
       : 'repro_confirmed is "not-run" for every finding — no confirmation pass runs below level=ultra. Say so where findings are presented rather than implying each was verified.'}\n` +
     `2. questions: genuine ambiguity for a human to decide. Give each an id (Q1, Q2, …) and a subject, named by the same rule as a finding's subject. Keep them separate from findings; do not promote or demote between the two lists.\n` +
     `3. proposals: concrete actions — what to fix, what to document. Each tied to its finding or question: related_finding_id is that finding's or question's id. No code. ` +
