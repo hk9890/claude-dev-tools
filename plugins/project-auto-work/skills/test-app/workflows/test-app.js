@@ -968,7 +968,6 @@ if (typeof agent === 'function') {
   if (dial.confirm && ledger.findings.length > 0) {
     phase('Confirm')
     confirmed = []
-    confirm.ran = true
     // Serial, like the drive loop: a confirmation run whose result could be explained by
     // another agent touching the application at the same time would confirm nothing.
     for (let n = 0; n < ledger.findings.length; n++) {
@@ -985,7 +984,8 @@ if (typeof agent === 'function') {
         `Put what you actually observed in evidence, verbatim.`,
         { label: `confirm-${n + 1}`, phase: 'Confirm', schema: CONFIRM_SCHEMA }
       )
-      if (!verdict) confirm.deadRuns.push(n + 1)
+      if (verdict) confirm.ran = true
+      else confirm.deadRuns.push(n + 1)
       confirmed.push({
         ...f,
         // A dead confirmation agent is not a failed reproduction. Saying "no" here would

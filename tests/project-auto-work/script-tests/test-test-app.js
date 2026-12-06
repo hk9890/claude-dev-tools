@@ -526,6 +526,8 @@ async function main() {
   });
   truthy('orchestration: the fallback names a confirm run whose agent died as mutations unknown',
     /- confirm run 1: mutations unknown \(confirmation agent died\)/.test(docOf(deadConfirm)) && !/none reported/.test(docOf(deadConfirm)));
+  truthy('orchestration: with every confirm agent dead the fallback has no re-run line',
+    !/re-ran each finding's repro/.test(docOf(deadConfirm)));
   eq('orchestration: the result names the confirm run whose mutations are unknown',
     '[1]', JSON.stringify(deadConfirm.ret && deadConfirm.ret.raw && deadConfirm.ret.raw.mutations_unknown_confirm_runs));
 
