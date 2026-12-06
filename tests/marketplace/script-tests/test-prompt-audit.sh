@@ -51,13 +51,13 @@ args="$(cat "$report" 2>/dev/null)"
 grep -qxF "/doctor prompt-audit plugins/demo/skills/one" <<<"$args" \
   && ok "the session runs /doctor prompt-audit on the path" \
   || fail "prompt: got $args"
-grep -A1 -xF -- "--model" <<<"$args" | grep -qxF "test-model" \
+grep -A1 -xF -- "--model" <<<"$args" | grep -xF "test-model" >/dev/null \
   && ok "--model is passed on" \
   || fail "--model not passed on: $args"
-grep -A1 -xF -- "--append-system-prompt" <<<"$args" | tail -n1 | grep -q "do not create, edit or delete any file" \
+grep -A1 -xF -- "--append-system-prompt" <<<"$args" | tail -n1 | grep "do not create, edit or delete any file" >/dev/null \
   && ok "the session is told not to change files" \
   || fail "no report-only instruction: $args"
-grep -A1 -xF -- "--permission-mode" <<<"$args" | grep -qxF "bypassPermissions" \
+grep -A1 -xF -- "--permission-mode" <<<"$args" | grep -xF "bypassPermissions" >/dev/null \
   && ok "the session runs its tools without asking, since a headless session cannot ask" \
   || fail "permission mode not set: $args"
 

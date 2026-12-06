@@ -172,7 +172,7 @@ test_get_root_token_injection() {
   rm -f "$tmp_html"
 
   # Check for const CSRF_TOKEN = "...";
-  if ! printf '%s' "$html" | grep -qP 'const CSRF_TOKEN = "[^"]{20,}"'; then
+  if ! grep -qP 'const CSRF_TOKEN = "[^"]{20,}"' <<<"$html"; then
     fail "GET /: CSRF_TOKEN not injected or too short"
     printf '  body snippet: %s\n' "$(printf '%s' "$html" | head -5)"
     return
@@ -203,13 +203,13 @@ test_startup_output() {
   # -F, not -E: a hostname is not a regex. An ERE metacharacter in it (`runner+1`)
   # would stop the pattern matching the line it was built from, and the dots in
   # an FQDN would quietly match anything.
-  if ! printf '%s' "$log_content" | grep -qF "URL: http://${expected_host}:"; then
+  if ! grep -qF "URL: http://${expected_host}:" <<<"$log_content"; then
     fail "startup: URL not printed with the machine hostname ($expected_host)"
     return
   fi
   ok "startup: URL printed to stdout under the machine hostname"
 
-  if ! printf '%s' "$log_content" | grep -q 'Feedback file:'; then
+  if ! grep -q 'Feedback file:' <<<"$log_content"; then
     fail "startup: Feedback file path not printed to stdout"
     return
   fi
@@ -710,13 +710,13 @@ test_no_wait_no_feedback_line() {
   kill_server
   rm -f "$tmp_html"
 
-  if ! printf '%s' "$log_content" | grep -qE 'URL: http://[^/]+:[0-9]+/'; then
+  if ! grep -qE 'URL: http://[^/]+:[0-9]+/' <<<"$log_content"; then
     fail "visualize startup: URL not printed to stdout"
     return
   fi
   ok "visualize startup: URL printed to stdout"
 
-  if printf '%s' "$log_content" | grep -q 'Feedback file:'; then
+  if grep -q 'Feedback file:' <<<"$log_content"; then
     fail "visualize startup: Feedback file line should NOT be printed in visualize mode"
     return
   fi
@@ -1225,7 +1225,7 @@ test_invalid_host_flag_exits_nonzero() {
   fi
   ok "invalid --host: server exits non-zero at startup"
 
-  if ! printf '%s' "$output" | grep -q -- '--host'; then
+  if ! grep -q -- '--host' <<<"$output"; then
     fail "invalid --host: error message does not name --host (got: $output)"
     return
   fi

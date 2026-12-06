@@ -50,7 +50,7 @@ assert_exit() {
 
 assert_contains() {
   local label="$1" needle="$2" haystack="$3"
-  if printf '%s' "$haystack" | grep -qF "$needle"; then
+  if grep -qF "$needle" <<<"$haystack"; then
     ok "$label"
   else
     fail "$label — expected to contain $(printf '%q' "$needle")"
@@ -59,7 +59,7 @@ assert_contains() {
 
 assert_not_contains() {
   local label="$1" needle="$2" haystack="$3"
-  if ! printf '%s' "$haystack" | grep -qF "$needle"; then
+  if ! grep -qF "$needle" <<<"$haystack"; then
     ok "$label"
   else
     fail "$label — expected NOT to contain $(printf '%q' "$needle")"

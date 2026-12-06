@@ -25,12 +25,12 @@ assert_eq() {
 }
 assert_contains() {
   local label="$1" needle="$2" haystack="$3"
-  if echo "$haystack" | grep -qF "$needle"; then ok "$label"; else
+  if grep -qF "$needle" <<<"$haystack"; then ok "$label"; else
     fail "$label — expected to contain $(printf '%q' "$needle")"; fi
 }
 assert_missing() {
   local label="$1" needle="$2" haystack="$3"
-  if echo "$haystack" | grep -qF "$needle"; then
+  if grep -qF "$needle" <<<"$haystack"; then
     fail "$label — did not expect $(printf '%q' "$needle")"; else ok "$label"; fi
 }
 json_val() { python3 -c "import json,sys; d=json.loads(sys.stdin.read()); print($1)"; }

@@ -65,6 +65,10 @@ mise run prompt-audit -- --model <id> --out <dir> plugins/revier/skills/revier
 
 `--help` lists the options. Each report states what it found; check a finding against its source before acting on it, since the audit picks between two conflicting texts by `git blame`, not by which is true.
 
+### Prompt audit with A/B tests — the `prompt-audit-ab` workflow
+
+To act on an audit, run the saved Workflow `.claude/workflows/prompt-audit-ab.js` with `args` `{paths: [...]}`, or `{reports: "<dir>"}` to read the reports of an earlier `mise run prompt-audit`. It checks each finding, A/B-tests its edit against HEAD with `scripts/ab-run.sh`, and writes `report.md` and `applied.patch` to its output directory. Ask the user first: each finding that holds costs `2 × runs` sessions. Run it from the main checkout: in a worktree the audit has no git history.
+
 ## Docs validation
 
 Neither validator runs in CI — run both locally on any change to `AGENTS.md`, `CLAUDE.md`, `README.md`, or a file under `docs/`, from the repo root:

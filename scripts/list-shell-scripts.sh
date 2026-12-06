@@ -11,7 +11,7 @@ set -uo pipefail
 git ls-files '*.sh'
 
 git ls-files 'plugins/*/libexec/*' | while IFS= read -r f; do
-  if head -n1 "$f" | grep -qE '^#!.*/(env[[:space:]]+)?(bash|sh|dash|ksh|zsh)$'; then
+  if grep -qE '^#!.*/(env[[:space:]]+)?(bash|sh|dash|ksh|zsh)$' < <(head -n1 "$f"); then
     printf '%s\n' "$f"
   fi
 done

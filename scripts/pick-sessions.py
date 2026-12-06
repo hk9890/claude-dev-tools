@@ -58,6 +58,9 @@ VERSION_RE = re.compile(r"\d+\.\d+\.\d+")
 RELEASE_TAG_RE = re.compile(f"v{VERSION_RE.pattern}")
 WORKTREE_RE = re.compile(r"/\.claude/worktrees/([^/]+)/")
 SLASH_COMMAND_RE = re.compile(r"<command-name>/([^<\s]+)</command-name>")
+# The project folder of a session that scripts/ab-run.sh started: Claude Code names it for
+# the session's directory, <out>/<arm>-<n>/run/repo, with each / and . as -.
+AB_RUN_PROJECT_RE = re.compile(r"-(?:old|new)-[0-9]+-run-repo$")
 
 RANKED_BUCKETS = ("pushback", "errors", "output_tokens")
 
@@ -778,8 +781,11 @@ def mirror(host):
 
 
 def window_summaries(session_files, cutoff, plugins, reviewed_until):
-    """The summary of each session written since `cutoff`, less those Claude Code deleted after the glob."""
+    """The summary of each session written since `cutoff`, less those Claude Code deleted after
+    the glob and the test runs of scripts/ab-run.sh, which no user had."""
     for session_file in session_files:
+        if AB_RUN_PROJECT_RE.search(session_file.parent.name):
+            continue
         try:
             written = session_file.stat().st_mtime
         except FileNotFoundError:
