@@ -22,7 +22,7 @@ export const meta = {
 // tests/project-auto-work/script-tests/test-test-tests.js.
 // ---------------------------------------------------------------------------
 
-// The depth vocabulary is shared with project-review-codebase and project-review-docs:
+// The depth vocabulary is shared with test-app:
 // one argument name, one token set, so a token learned at one skill means the same
 // thing at the next.
 const LEVELS = ['low', 'medium', 'high', 'ultra']
@@ -120,7 +120,7 @@ function normalizeArgs(rawArgs) {
     // that actually arrived a caller who sent `scripts_dir` cannot tell which one is wrong.
     receivedKeys: Object.keys(parsed),
     validateTool: `python3 "${scriptsDir}/validate-coverage-summary.py"`,
-    // Trailing slash tolerated, matching review-docs.js's sibling-path resolution: without
+    // Trailing slash tolerated: without
     // it a scriptsDir ending in "/" yields a doubled separator in the schema path.
     schemaRef: `${scriptsDir.replace(/\/scripts\/?$/, '')}/references/coverage-summary-schema.md`,
     error,
