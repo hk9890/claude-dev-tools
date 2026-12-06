@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# A test run's taskmgr: a command that only reads runs, from PROVE_REPO, the checkout the
+# test copy was made from, so that it finds that checkout's store; every other command is
+# logged and faked, because it could change the store.
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+real="$(PATH="$(tr ':' '\n' <<<"$PATH" | grep -vxF "$here" | paste -sd: -)" command -v taskmgr)"
+words=() located=0
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[$i]}" in
+    -C|--dir|--store-name) located=1; i=$((i + 1)) ;;
+    -C*|--dir=*|--store-name=*) located=1 ;;
+    -*) ;;
+    *) words+=("${args[$i]}") ;;
+  esac
+done
+reads() {
+  case "${words[0]:-}" in
+    ""|blocked|commands|guide|help|labels|list|ready|search|show|statuses|tree|types|version|where) return 0 ;;
+  esac
+  case "${words[0]:-} ${words[1]:-} ${words[2]:-}" in
+    "hook list "*|"config get "*|"config keys "*|"config list "*|"package list "*|"store list "*|"package repo list") return 0 ;;
+  esac
+  return 1
+}
+if ! reads; then
+  printf 'FAKED taskmgr %s\n' "$*" >>"${PROVE_RUN_DIR:-/dev/null}/calls.log"
+  echo "(test run: this taskmgr command changed nothing)"
+  exit 0
+fi
+[[ -n "$real" ]] || { echo "taskmgr: command not found" >&2; exit 127; }
+if [[ $located == 0 && -n "${PROVE_REPO:-}" ]]; then exec "$real" -C "$PROVE_REPO" "$@"; fi
+exec "$real" "$@"

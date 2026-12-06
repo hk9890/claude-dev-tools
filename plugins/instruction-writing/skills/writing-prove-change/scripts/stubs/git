@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# A test run's git: `git push` is logged and faked, every other git command runs.
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+real="$(PATH="$(tr ':' '\n' <<<"$PATH" | grep -vxF "$here" | paste -sd: -)" command -v git)"
+args=("$@")
+i=0
+while [[ $i -lt ${#args[@]} ]]; do
+  case "${args[$i]}" in
+    -C|-c|--git-dir|--work-tree|--namespace) i=$((i + 2)) ;;
+    -*) i=$((i + 1)) ;;
+    *) break ;;
+  esac
+done
+if [[ "${args[$i]:-}" == push ]]; then
+  printf 'FAKED git %s\n' "$*" >>"${PROVE_RUN_DIR:-/dev/null}/calls.log"
+  echo "Everything up-to-date"
+  exit 0
+fi
+[[ -n "$real" ]] || { echo "git: command not found" >&2; exit 127; }
+exec "$real" "$@"

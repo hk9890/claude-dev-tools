@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# A test run's gh: a command known to only read runs; every other command is logged and
+# faked, because it could change something on the forge.
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+real="$(PATH="$(tr ':' '\n' <<<"$PATH" | grep -vxF "$here" | paste -sd: -)" command -v gh)"
+fake() {
+  printf 'FAKED gh %s\n' "$*" >>"${PROVE_RUN_DIR:-/dev/null}/calls.log"
+  echo "(test run: this gh command changed nothing)"
+  exit 0
+}
+reads_api() {
+  # gh api sends a POST where it has fields and no method, so a field changes something
+  # unless the method is GET. A GraphQL call is always a POST: only a mutation changes
+  # something, and its text can come from a file.
+  local method="" fields=0 text="" args=("$@") i value
+  for ((i = 1; i < ${#args[@]}; i++)); do
+    value="${args[$((i + 1))]:-}"
+    case "${args[$i]}" in
+      -X|--method) method="$value"; i=$((i + 1)) ;;
+      --method=*) method="${args[$i]#--method=}" ;;
+      -X*) method="${args[$i]#-X}" ;;
+      --input) fields=1; text+="$(cat -- "$value" 2>/dev/null)"; i=$((i + 1)) ;;
+      -f|-F|--field|--raw-field) fields=1; text+="$value"; i=$((i + 1)) ;;
+      -f*|-F*|--field=*|--raw-field=*|--input=*) fields=1; text+="${args[$i]}" ;;
+    esac
+  done
+  if [[ "${2:-}" == graphql ]]; then
+    for value in $(grep -o '=@[^ ]*' <<<"$text"); do text+="$(cat -- "${value#=@}" 2>/dev/null)"; done
+    [[ "$text" != *mutation* ]]
+    return
+  fi
+  method="$(tr '[:lower:]' '[:upper:]' <<<"$method")"
+  [[ "$method" == GET || ( -z "$method" && $fields == 0 ) ]]
+}
+case "${1:-} ${2:-}" in
+  "pr view"|"pr list"|"pr status"|"pr diff"|"pr checks"|"pr checkout"|\
+  "issue view"|"issue list"|"issue status"|\
+  "repo view"|"repo list"|"repo clone"|"release view"|"release list"|"release download"|\
+  "run view"|"run list"|"run watch"|"run download"|"workflow view"|"workflow list"|\
+  "label list"|"gist view"|"gist list"|"cache list"|"search "*|"auth status"|"auth token"|\
+  "config get"|"config list"|"extension list"|"ruleset list"|"ruleset view"|"secret list"|\
+  "variable list"|"variable get"|"status "*|"version "*|"help "*|"--version "*|" ") ;;
+  "api "*) reads_api "$@" || fake "$@" ;;
+  *) fake "$@" ;;
+esac
+[[ -n "$real" ]] || { echo "gh: command not found" >&2; exit 127; }
+exec "$real" "$@"
