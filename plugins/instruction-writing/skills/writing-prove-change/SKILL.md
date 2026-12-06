@@ -1,6 +1,6 @@
 ---
-name: prove-change
-description: "A/B test of a change to a repository's instruction files (CLAUDE.md, AGENTS.md, docs, skills, agents): it runs tasks from the repository's past sessions in an old and a new copy, grades the runs blind, and says whether to keep the change; with audit, it first runs Claude Code's prompt audit and tests each finding."
+name: writing-prove-change
+description: "A/B-test a change to a repository's instruction files on tasks from its past sessions, and say whether to keep it."
 user-invocable: true
 disable-model-invocation: true
 argument-hint: "[audit] [path ...]"

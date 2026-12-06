@@ -145,8 +145,12 @@ def meets(rel, name, args):
     if skill and name == "Skill":
         called = str(args.get("skill", ""))
         return called == skill.group(1) or called.endswith(":" + skill.group(1))
-    if skill and name in ("Read", "Edit", "Write") and f"/skills/{skill.group(1)}/SKILL.md" in target:
-        return True
+    if skill and name in ("Read", "Edit", "Write") and target.endswith(f"/skills/{skill.group(1)}/SKILL.md"):
+        # An installed copy reads from the plugin cache, under the plugin's name: the owner
+        # of skills/ must be in the path too, so a skill of the same name elsewhere is no match.
+        parts = rel.split("/")
+        owner = parts[parts.index("skills") - 1] if parts.index("skills") > 0 else ""
+        return not owner or f"/{owner}/" in target
     agent = AGENT_FILE.search(rel)
     if agent and name == "Agent":
         return str(args.get("subagent_type", "")).split(":")[-1] == agent.group(1)

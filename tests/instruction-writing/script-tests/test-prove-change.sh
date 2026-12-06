@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-prove-change.sh — the helpers and the flow of prove-change's workflow.
+# test-prove-change.sh — the helpers and the flow of writing-prove-change's workflow.
 #
 # Wraps test-prove-change.js (same directory), which runs the workflow script with stub
 # agents and asserts its argument checks, the decision rule, the limiter and the outcome

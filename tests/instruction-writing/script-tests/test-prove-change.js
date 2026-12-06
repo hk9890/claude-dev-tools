@@ -1,6 +1,6 @@
 'use strict';
-// test-prove-change.js — the pure helpers and the flow of prove-change's workflow
-// (plugins/instruction-writing/skills/prove-change/workflows/prove-change.js).
+// test-prove-change.js — the pure helpers and the flow of writing-prove-change's workflow
+// (plugins/instruction-writing/skills/writing-prove-change/workflows/prove-change.js).
 //
 // The workflow is a Workflow-tool script (`export const meta`, top-level await and return),
 // so it runs here inside an async-function wrapper, the shape the Workflow runtime uses,
@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const SCRIPT = path.resolve(__dirname, '../../../plugins/instruction-writing/skills/prove-change/workflows/prove-change.js');
+const SCRIPT = path.resolve(__dirname, '../../../plugins/instruction-writing/skills/writing-prove-change/workflows/prove-change.js');
 
 async function load(globals = {}) {
   const src = fs.readFileSync(SCRIPT, 'utf8').replace(/^export const meta/m, 'const meta');

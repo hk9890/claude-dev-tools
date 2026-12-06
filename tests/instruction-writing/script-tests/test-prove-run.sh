@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-prove-run.sh — prove-change's prove-run.sh, its stubs and prove-report.py, against a
+# test-prove-run.sh — writing-prove-change's prove-run.sh, its stubs and prove-report.py, against a
 # fixture repository and a fake claude on PATH that writes a stream-json log: the two
 # copies, the patch in the new one only, the session flags, the stubs, how each run ended,
 # the input checks, and the blind summaries and tally. No real session starts.
@@ -7,7 +7,7 @@ set -uo pipefail
 
 REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 [[ -n "$REPO_ROOT" ]] || { printf 'FAIL: cannot resolve repo root from %s\n' "${BASH_SOURCE[0]}" >&2; exit 1; }
-S="$REPO_ROOT/plugins/instruction-writing/skills/prove-change/scripts"
+S="$REPO_ROOT/plugins/instruction-writing/skills/writing-prove-change/scripts"
 RUNNER="$S/prove-run.sh"
 REPORT="$S/prove-report.py"
 for f in "$RUNNER" "$REPORT" "$S/stubs/git" "$S/stubs/gh" "$S/stubs/taskmgr"; do

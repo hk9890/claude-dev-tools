@@ -1,5 +1,5 @@
 export const meta = {
-  name: 'prove-change',
+  name: 'writing-prove-change',
   description: "A/B-test a change to a repository's instruction files with tasks from its past sessions, and sort each change into keep, drop and needs-you",
   phases: [
     { title: 'Prepare', detail: 'the patch of the uncommitted change, or the audit findings, each with its patch' },
@@ -10,7 +10,8 @@ export const meta = {
   ],
 }
 
-// Started by the prove-change skill, which passes absolute paths it checked.
+// Started by the writing-prove-change skill, which passes absolute paths it checked.
+// SKILL.md step 4 states the cost from these defaults: a change to one is a change to both.
 const DEFAULTS = { tasks: 3, runs: 3, jobs: 2, model: 'claude-opus-5-5', budget: 3, timeout: 900 }
 const SAFE_PATH = /^\/[A-Za-z0-9._/+@:-]*$/
 const REPO_PATH = /^[A-Za-z0-9._/+@-]+$/

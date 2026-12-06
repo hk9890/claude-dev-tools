@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# test-past-tasks.sh — prove-change's past-tasks.py against a fixture repository and a
+# test-past-tasks.sh — writing-prove-change's past-tasks.py against a fixture repository and a
 # fixture projects directory: which sessions met a changed file, the task each one gives,
 # the sessions and messages it leaves out, and the patch check per commit.
 set -uo pipefail
 
 REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 [[ -n "$REPO_ROOT" ]] || { printf 'FAIL: cannot resolve repo root from %s\n' "${BASH_SOURCE[0]}" >&2; exit 1; }
-SCRIPT="$REPO_ROOT/plugins/instruction-writing/skills/prove-change/scripts/past-tasks.py"
+SCRIPT="$REPO_ROOT/plugins/instruction-writing/skills/writing-prove-change/scripts/past-tasks.py"
 [[ -x "$SCRIPT" ]] || { printf 'FAIL: %s not found or not executable\n' "$SCRIPT" >&2; exit 1; }
 
 PASS=0
@@ -75,9 +75,11 @@ read_task="$(jq -c '.candidates[] | select(.session == "s-read")' <<<"$out")"
 [[ "$(jq -r '.candidates[] | select(.session == "s-old") | .applies' <<<"$out")" == false ]] && ok "the patch does not apply at the commit of January" || fail "applies January"
 [[ "$(jq -r '.candidates[] | select(.session == "s-read") | .commit' <<<"$out")" == "$(git -C "$T/repo" rev-parse HEAD)" ]] && ok "commit is the repository's commit at that time" || fail "commit"
 
+session "$P/$slug/i.jsonl" s-other "$(user 'look at the other writer' 2026-03-04T11:00:00Z)" "$(tool Read '{"file_path":"/cache/other/1.0/skills/writer/SKILL.md"}')"
+session "$P/$slug/j.jsonl" s-cache "$(user 'look at the demo writer' 2026-03-04T12:00:00Z)" "$(tool Read '{"file_path":"/cache/demo/1.0/skills/writer/SKILL.md"}')"
 skill="$(CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo" plugins/demo/skills/writer/SKILL.md)"
-[[ "$(jq -r '.candidates | map(.session) | join(" ")' <<<"$skill")" == s-skill ]] && ok "a Skill call meets its SKILL.md" || fail "skill: $skill"
-[[ "$(jq -r '.candidates[0].task' <<<"$skill")" == "review my skill" ]] && ok "/clear is no task" || fail "clear: $(jq -r '.candidates[0].task' <<<"$skill")"
+[[ "$(jq -r '.candidates | map(.session) | sort | join(" ")' <<<"$skill")" == "s-cache s-skill" ]] && ok "a Skill call or a Read of the installed copy meets its SKILL.md, a skill of the same name in another plugin does not" || fail "skill: $(jq -c '[.candidates[].session]' <<<"$skill")"
+[[ "$(jq -r '.candidates[] | select(.session == "s-skill") | .task' <<<"$skill")" == "review my skill" ]] && ok "/clear is no task" || fail "clear: $(jq -r '.candidates[0].task' <<<"$skill")"
 
 always="$(CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo" AGENTS.md --limit 2)"
 [[ "$(jq '.candidates | length' <<<"$always")" == 2 ]] && ok "AGENTS.md meets every session, up to --limit" || fail "always: $always"
