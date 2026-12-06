@@ -237,6 +237,14 @@ function isUsableMarkdown(md, report) {
   return md.trim().length >= floor
 }
 
+// One line per confirm run: each replayed a finding's repro against the user's data. The
+// finding is named by title, because the run number counts findings before synthesis merges them.
+function confirmRunLine(c) {
+  return c.died
+    ? `confirm run ${c.run} ("${c.title}"): mutations unknown (confirmation agent died)`
+    : `confirm run ${c.run} ("${c.title}"): re-ran this repro, so its changes to the data happened again`
+}
+
 // A deterministic document assembled from the structured report. The fallback when the
 // document agent fails or punts: less readable than agent-authored prose, but it always
 // contains the findings, which a placeholder does not.
@@ -248,6 +256,7 @@ function renderFallbackMarkdown(report, meta) {
     ...(m.mutations || []).map(x => ({ iteration: x.iteration, line: `- iteration ${x.iteration}: ${x.action}` })),
     ...(m.deadDriverIterations || []).map(n => ({ iteration: n, line: `- iteration ${n}: mutations unknown (driver died)` })),
   ].sort((a, b) => a.iteration - b.iteration).map(x => x.line)
+  ;(m.confirmRuns || []).forEach(c => mutationLines.push(`- ${confirmRunLine(c)}`))
   const findings = (r.findings || []).map((f, i) => [
     `### ${i + 1}. ${f.title} — ${f.severity}`,
     '',
@@ -276,7 +285,7 @@ function renderFallbackMarkdown(report, meta) {
     ...sec('Proposals', (r.proposals || []).map(p => `- [${p.decision}] ${p.action} — ${p.rationale}`)),
     ...sec('What was checked', (r.checked || []).map(c => `- ${c}`)),
     ...sec('What was NOT checked', (r.not_checked || []).map(c => `- ${c}`)),
-    '## Mutating actions the drivers performed',
+    '## Mutating actions this run performed',
     '',
     ...(mutationLines.length ? mutationLines : ['none reported']),
     '',
@@ -610,7 +619,7 @@ if (typeof agent === 'function') {
   // Nothing downstream may receive a placeholder: SKILL.md writes this string to a file and
   // states its path, so an unusable one is a silently empty deliverable.
 
-  const writeDocument = async (report, context, mutations = [], deadDriverIterations = []) => {
+  const writeDocument = async (report, context, mutations = [], deadDriverIterations = [], confirmRuns = []) => {
     const doc = await agent(
       `Write the standalone report document for an exploratory application test of ${repoRoot}.\n` +
       `Writing this document is your ONLY job — the analysis is finished and is given to you below. Do not re-judge it, ` +
@@ -628,7 +637,7 @@ if (typeof agent === 'function') {
     const md = doc && doc.report_markdown
     if (isUsableMarkdown(md, report)) return md
     log(`Document agent returned ${md ? `${md.trim().length} chars` : 'nothing'} for ${((report && report.findings) || []).length} finding(s) — assembling the document from the structured report instead.`)
-    return renderFallbackMarkdown(report, { repoRoot, level, focus, mutations, deadDriverIterations })
+    return renderFallbackMarkdown(report, { repoRoot, level, focus, mutations, deadDriverIterations, confirmRuns })
   }
 
   // ── Abort helper — every abort IS a report, carrying the remediation.
@@ -958,6 +967,7 @@ if (typeof agent === 'function') {
   // ── Phase 3 — Repro-confirm (ultra only): re-run each finding alone
 
   let confirmed = ledger.findings.map(f => ({ ...f, repro_confirmed: 'not-run' }))
+  const confirmRuns = []   // each replayed a repro against the user's data; one that died never said what it did
 
   if (dial.confirm && ledger.findings.length > 0) {
     phase('Confirm')
@@ -978,6 +988,7 @@ if (typeof agent === 'function') {
         `Put what you actually observed in evidence, verbatim.`,
         { label: `confirm-${n + 1}`, phase: 'Confirm', schema: CONFIRM_SCHEMA }
       )
+      confirmRuns.push({ run: n + 1, title: f.title, died: !verdict })
       confirmed.push({
         ...f,
         // A dead confirmation agent is not a failed reproduction. Saying "no" here would
@@ -1059,7 +1070,7 @@ if (typeof agent === 'function') {
     return {
       error: 'synthesis agent failed — findings were collected but no report was assembled',
       repoRoot, level, focus, scratchDir,
-      raw: { findings: confirmed, questions: ledger.questions, iterations: ledger.iterations, mutations: ledger.mutations, mutations_unknown_iterations: deadDriverIterations, not_checked: notChecked },
+      raw: { findings: confirmed, questions: ledger.questions, iterations: ledger.iterations, mutations: ledger.mutations, mutations_unknown_iterations: deadDriverIterations, confirm_runs: confirmRuns, not_checked: notChecked },
     }
   }
 
@@ -1071,8 +1082,9 @@ if (typeof agent === 'function') {
     `MUTATING ACTIONS THE DRIVERS PERFORMED — include these, so the reader knows what happened to their data:\n` +
     `${JSON.stringify(ledger.mutations, null, 2)}\n` +
     (deadDriverIterations.length ? `MUTATIONS UNKNOWN — the driver died in iteration(s) ${deadDriverIterations.join(', ')}, so what it did to the data was never reported; say so.\n` : '') +
+    (confirmRuns.length ? `CONFIRM RUNS — each replayed a finding's repro against the user's data; list each, so the reader knows those changes happened again or are unknown:\n${confirmRuns.map(confirmRunLine).join('\n')}\n` : '') +
     (drift ? `BUILD DRIFT the reader must be told about: ${drift}` : ''),
-    ledger.mutations, deadDriverIterations)
+    ledger.mutations, deadDriverIterations, confirmRuns)
 
   return {
     repoRoot,
@@ -1095,6 +1107,7 @@ if (typeof agent === 'function') {
       builds: ledger.builds,
       mutations: ledger.mutations,
       mutations_unknown_iterations: deadDriverIterations,
+      confirm_runs: confirmRuns,
       findings: confirmed,
       questions: ledger.questions,
       not_checked: notChecked,

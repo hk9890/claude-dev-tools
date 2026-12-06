@@ -35,7 +35,7 @@ know what the app reaches. Point it at an environment whose data you can afford 
    - `high` — 8 iterations, pushing hard: volume, interruption, malformed input.
    - `ultra` — `high`, plus a repro-confirm pass that re-runs each finding in isolation
      and reports whether it happened again. The only rung that runs the app a second
-     time to check itself.
+     time to check itself, so each finding's repro changes the data a second time.
 
    The exact per-level dials live in the workflow's `DIALS` table.
 
