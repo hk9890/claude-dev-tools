@@ -2,22 +2,29 @@
 # test-shared-vocabulary.sh — pin the places this marketplace deliberately
 # duplicates prose, so a one-sided edit fails instead of drifting quietly.
 #
-# 1. html-visualization's three modes share one /submit contract. It used to be
+# 1. decision-split.md exists twice, in project-auto-work and project-review.
+#    Plugins install independently, so each owns its copy and names no other
+#    plugin's. This repo test, not either plugin, keeps the settled and open rows
+#    the same, so both plugins sort a finding alike. They had drifted before:
+#    project-review's `open` gained "it changes a name people type" and
+#    project-auto-work's did not.
+#
+# 2. html-visualization's three modes share one /submit contract. It used to be
 #    written out in each <mode>-submit-schema.md, and the copies disagreed about
 #    whether constant-time comparison was a SHOULD or a statement of fact. The
 #    contract now lives once in submit-contract.md; these checks stop a mode file
 #    from growing its own copy back.
 #
-# 2. worktree-flow states the test for a reviewed PR head once, in
+# 3. worktree-flow states the test for a reviewed PR head once, in
 #    worktree-review. worktree-ship used to carry a second copy to skip its own
 #    steps on a resumed run; it now calls worktree-review, which skips a head it
 #    reviewed. These checks stop worktree-ship from growing that copy back.
 #
-# 3. worktree-review and worktree-merge both read the PR's merge state, and
+# 4. worktree-review and worktree-merge both read the PR's merge state, and
 #    each skill acts on it alone. The states that block, and the wait on
 #    UNKNOWN, must stay the same in both.
 #
-# 4. worktree-ship names the issues a PR resolves on the **Issues:** line of
+# 5. worktree-ship names the issues a PR resolves on the **Issues:** line of
 #    pr-body.md, and worktree-merge closes them after the merge. Its update of
 #    the default branch reads the main checkout's branch first and leaves a
 #    checkout on another branch as it is: another session can be working there.
@@ -33,7 +40,31 @@ FAIL=0
 ok()   { printf 'PASS: %s\n' "$1"; PASS=$((PASS + 1)); }
 fail() { printf 'FAIL: %s\n' "$1"; FAIL=$((FAIL + 1)); }
 
-# ── 1. One /submit contract, pointed at by every mode ────────────────────────
+# ── 1. The settled/open vocabulary, one row at a time ────────────────────────
+AW="$REPO_ROOT/plugins/project-auto-work/references/decision-split.md"
+RV="$REPO_ROOT/plugins/project-review/references/decision-split.md"
+
+for f in "$AW" "$RV"; do
+  [[ -f "$f" ]] || fail "missing $f"
+done
+
+if [[ -f "$AW" && -f "$RV" ]]; then
+  for kind in settled open; do
+    a=$(grep -F "| **${kind}** |" "$AW")
+    b=$(grep -F "| **${kind}** |" "$RV")
+    if [[ -z "$a" || -z "$b" ]]; then
+      fail "decision-split: no \`${kind}\` row in one of the two copies"
+    elif [[ "$a" == "$b" ]]; then
+      ok "decision-split: \`${kind}\` is identical in both plugins"
+    else
+      fail "decision-split: \`${kind}\` differs between the plugins — edit both or they drift
+     project-auto-work: ${a}
+     project-review:    ${b}"
+    fi
+  done
+fi
+
+# ── 2. One /submit contract, pointed at by every mode ────────────────────────
 REF="$REPO_ROOT/plugins/html-visualization/references"
 CONTRACT="$REF/submit-contract.md"
 
@@ -91,7 +122,7 @@ if [[ -f "$CONTRACT" ]]; then
   fi
 fi
 
-# ── 2. The test for a reviewed PR head, in worktree-review only ──────────────
+# ── 3. The test for a reviewed PR head, in worktree-review only ──────────────
 SHIP="$REPO_ROOT/plugins/worktree-flow/skills/worktree-ship/SKILL.md"
 REVIEW="$REPO_ROOT/plugins/worktree-flow/skills/worktree-review/SKILL.md"
 
@@ -113,7 +144,7 @@ if [[ -f "$SHIP" && -f "$REVIEW" ]]; then
   fi
 fi
 
-# ── 3. The merge-state check, the same in worktree-review and worktree-merge ─
+# ── 4. The merge-state check, the same in worktree-review and worktree-merge ─
 MERGE="$REPO_ROOT/plugins/worktree-flow/skills/worktree-merge/SKILL.md"
 [[ -f "$MERGE" ]] || fail "missing $MERGE"
 
@@ -128,7 +159,7 @@ for f in "$REVIEW" "$MERGE"; do
   fi
 done
 
-# ── 4. The issues a PR resolves, from worktree-ship to worktree-merge ───────
+# ── 5. The issues a PR resolves, from worktree-ship to worktree-merge ───────
 BODY="$REPO_ROOT/plugins/worktree-flow/skills/worktree-ship/references/pr-body.md"
 [[ -f "$BODY" ]] || fail "missing $BODY"
 
