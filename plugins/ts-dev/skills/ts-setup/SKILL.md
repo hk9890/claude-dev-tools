@@ -52,7 +52,7 @@ For each failed rule, name the template that fixes it, and for each template the
 - `__DEFAULT_BRANCH__` — `git symbolic-ref --short refs/remotes/origin/HEAD` without `origin/`, else `main`.
 - `__BUN_VERSION__` — the output of `mise latest bun`; where it fails, the `bun` version of the project's `.mise.toml`, else ask the user.
 
-Resolve each action pin in the workflow templates to its current release: `gh api repos/<owner>/<repo>/releases/latest --jq .tag_name`, then `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`, and write the SHA with the tag as a comment. Where `gh` fails, keep the template pin.
+Resolve each action pin in the workflow templates to its current release: `gh api repos/<owner>/<repo>/releases/latest --jq .tag_name`, then `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`, and write the SHA with the tag as a comment. Where `gh` fails, keep the template pin and name it in the report.
 
 Show the user the plan: each file, write or merge, the rules it fixes, and the dev dependencies that step 4 adds. List the optional rules apart; write one only where the user selects it. `ts-knip` has no template: where the user selects it, add `knip` as a dev dependency, a `knip.json` of `{}`, and `&& knip` in the `ci` script. Ask the user to agree before you write.
 
@@ -95,6 +95,6 @@ Done when the delta is written, or the user has the list.
 
 ## 7. Report
 
-Report the files written and merged, the rules each fixes, the gate result, the rules that still fail after the second audit, and what the user must do next. Where the project has 2 or more layers under `src/`, tell the user to run `/ts-dev:ts-arch-rules` to write the layer rules. Commit nothing.
+Report the files written and merged, the rules each fixes, each pin with its version and source (resolved or template), the gate result, the rules that still fail after the second audit, and what the user must do next. Where the project has 2 or more layers under `src/`, tell the user to run `/ts-dev:ts-arch-rules` to write the layer rules. Commit nothing.
 
 Done when the report names each rule of the area as fixed, still failing, or `n-a`.

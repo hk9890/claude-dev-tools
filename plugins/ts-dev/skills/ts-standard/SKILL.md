@@ -10,4 +10,4 @@ Read `<base directory for this skill>/../../references/standard.md` before the e
 
 Make the edit meet every rule of that file that it touches. A project doc that states another rule with a reason overrides a `should` rule: name the rule id and the doc. Where the edit must break a `must` rule, stop and tell the user which rule and why, before the edit.
 
-Done when each rule the edit touches is met, or its departure is named to the user with the reason.
+Done when each rule the edit touches is met, a `should` departure cites its project doc, or the user approved a `must` departure.
