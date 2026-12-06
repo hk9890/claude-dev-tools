@@ -6,7 +6,7 @@ disable-model-invocation: true
 argument-hint: "[tools|lint|tests|ci|release|all]"
 ---
 
-**Bring the Go project in the current repository to the go-dev standard.** Write only after the user agrees to the plan. Commit by the project's change workflow where its docs give one (a branch or worktree, a gate before each commit), and push or merge nothing; where they give none, commit nothing.
+**Bring the Go project in the current repository to the go-dev standard.** Write only after the user agrees to the plan. Commit by the project's change workflow where its docs give one (a branch or worktree, a gate before each commit), and push or merge nothing; where they give none, commit nothing. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement.
 
 **Area:** $ARGUMENTS. One of `tools`, `lint`, `tests`, `ci`, `release`, `all`. With no argument, set up `all`. For any other value, stop and list the areas.
 
@@ -70,7 +70,6 @@ For each failed rule, list the target to write or merge and the template it come
 - Keep the `goreleaser` pin, the `release:check` task and its place in `quality` only where this run writes `.goreleaser.yaml` or a GoReleaser config that the standard names exists.
 - List only the changes a failed rule requires. Offer any other change as a separate, optional item, marked recommended or not, with the reason. A change to a pin that step 3 kept is never recommended. The plan holds no change to the project's code: a finding in it is fixed only after the report of step 8, where the user asks for it.
 - Plan a `.gitignore` entry for each output that the written files make and the project does not ignore, such as `dist/` of GoReleaser.
-- Where a step after the plan needs a change the user did not agree to, stop and ask before you make it.
 - Name each check that the plan turns on for code it did not check before, such as a linter, linted tests or a build tag: it can fail on the project's existing code, and step 6 reports each such finding.
 - List the docs delta of step 7: each target doc, a new one included, what it gets, each route with the section that holds it (a new section by its heading), and the `enabledPlugins` entry of step 7 where it is missing. Any other doc edit, such as a list that the written files make stale, is an optional item. Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, before you list the delta, so that the plan names the files its rules give.
 - Where `<module>` is not `<repo>`, set `working_directory` of `jdx/mise-action` and `defaults.run.working-directory` of each workflow to the path of `<module>` under `<repo>`.
@@ -81,7 +80,7 @@ Done when the user agreed to the list, or to a part of it.
 
 ## 5. Write and merge
 
-Write a missing file from its template. Where `.golangci.yml` exists without `version: "2"`, run `mise exec -- golangci-lint migrate` in `<module>` before the merge. Merge into a file that exists: add or change only the keys a failed rule names, and keep the rest of the project's content, such as extra tools, extra tasks and their order, depguard rules, extra workflow jobs and steps, and comments.
+Where the change workflow names a branch or worktree, create it before the first write. Write a missing file from its template. Where `.golangci.yml` exists without `version: "2"`, run `mise exec -- golangci-lint migrate` in `<module>` before the merge. Merge into a file that exists: add or change only the keys a failed rule names, and keep the rest of the project's content, such as extra tools, extra tasks and their order, depguard rules, extra workflow jobs and steps, and comments.
 
 Done when each agreed file is written or merged and holds no `__` placeholder.
 
@@ -100,6 +99,8 @@ Write the agreed delta: the same files, routes and content as the plan of step 4
 Done when the agreed delta is in the docs, or listed for the user.
 
 ## 8. Report
+
+Commit the written files where the intro says to commit. Commit only where the project's gate is green; with a red gate, hold the commit and give the reason in the report.
 
 Report the files written and merged, each pin with its version and source (kept, resolved or template), the commits, the gate result, each failure and doc move left for the user, and each rule still failed. Where the project's docs name layers and `.golangci.yml` enables no depguard rules, tell the user to run `/go-dev:go-arch-rules`.
 

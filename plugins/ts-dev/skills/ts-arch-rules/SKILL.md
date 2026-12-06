@@ -46,7 +46,7 @@ Give each rule a `name` in kebab-case, `severity: "error"`, and a `comment` that
 
 Where a statement is not an import rule, keep it for the report with the mechanism that the pitfalls of `standard.md` name for it.
 
-Show the user each rule to add, each `comment` to change with the old and the new text, and each clash, and ask the user to agree (AskUserQuestion, or a plain question). Then write the agreed rules.
+Show the user each rule to add, each `comment` to change with the old and the new text, and each clash, and ask the user to agree (AskUserQuestion, or a plain question). Then write the agreed rules; where the change workflow names a branch or worktree, create it before the first write.
 
 Done when every agreed rule is written, or its clash is kept for the report, and each other statement is kept with its mechanism.
 
@@ -62,7 +62,7 @@ Done when depcruise ran and each violation is in your list.
 
 ## 5. Report
 
-Commit `.dependency-cruiser.cjs` where the intro says to commit. Then report:
+Commit `.dependency-cruiser.cjs` where the intro says to commit. Commit only where the project's gate is green; with a red gate, hold the commit and give the reason in the report. Then report:
 
 - Each rule written or changed: name, from → to, doc anchor.
 - Each clash from step 3: the derived rule and the existing rule of the same name.

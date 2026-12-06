@@ -63,7 +63,7 @@ Done when the user agreed to the plan, or to a part of it.
 
 ## 5. Write the rules
 
-Merge the agreed rules into each `.golangci.yml` that step 1 noted for the modules the rules cover: add `depguard` to `linters.enable`, add the new rules under `linters.settings.depguard.rules`, and write each agreed replacement in place of the old rule. Keep each other rule that exists.
+Where the change workflow names a branch or worktree, create it before the first write. Merge the agreed rules into each `.golangci.yml` that step 1 noted for the modules the rules cover: add `depguard` to `linters.enable`, add the new rules under `linters.settings.depguard.rules`, and write each agreed replacement in place of the old rule. Keep each other rule that exists.
 
 Done when every agreed rule and replacement is written, and every other rule the file held before is still in it.
 
@@ -77,7 +77,7 @@ Done when each finding of the run is in the report, each rule fired once on its 
 
 ## 7. Report
 
-Commit the `.golangci.yml` files where the intro says to commit.
+Commit the `.golangci.yml` files where the intro says to commit. Commit only where the project's gate is green; with a red gate, hold the commit and give the reason in the report.
 
 Report each rule written or replaced (name, files, and each deny entry with its desc), each clash with an existing rule, the commits, each current import that breaks a rule, and each statement depguard cannot express with its mechanism. Tell the user that `/go-dev:go-audit` checks the result.
 

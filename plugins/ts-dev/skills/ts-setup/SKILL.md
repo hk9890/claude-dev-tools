@@ -8,7 +8,7 @@ argument-hint: "[tools|lint|tests|ci|all]"
 
 **Bring the project to the standard.** Area: $ARGUMENTS
 
-Write only after the user agrees to the plan. Commit by the project's change workflow where its docs give one (a branch or worktree, a gate before each commit), and push or merge nothing; where they give none, commit nothing.
+Write only after the user agrees to the plan. Commit by the project's change workflow where its docs give one (a branch or worktree, a gate before each commit), and push or merge nothing; where they give none, commit nothing. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement.
 
 With no argument, the area is `all`. With a word that is not `tools`, `lint`, `tests`, `ci` or `all`, ask the user which area.
 
@@ -65,7 +65,7 @@ Done when the user agreed to the plan, or changed it.
 
 ## 4. Write
 
-Write each agreed file. Where the project file does not exist, copy the template and fill its placeholders. Where it exists, merge, and keep every part of the project's own. In both cases, put the project's test directory (`test/` or `tests/`) in `tsconfig.json` `include` and in the ESLint `files` globs.
+Where the change workflow names a branch or worktree, create it before the first write. Write each agreed file. Where the project file does not exist, copy the template and fill its placeholders. Where it exists, merge, and keep every part of the project's own. In both cases, put the project's test directory (`test/` or `tests/`) in `tsconfig.json` `include` and in the ESLint `files` globs.
 
 - `package.json` — add each missing script of `package-scripts.json`, and write each replacement the user agreed to. Where another script of the same name exists, keep its commands and add only the missing step (`check` that does not run `lint` gets `&& bun run lint`). Keep `check:boundaries` only where `.dependency-cruiser.cjs` exists or this run writes it; where you drop it, also remove `&& bun run check:boundaries` from `check`.
 - The mise config — add or change only the `bun` pin. Where the project has none, write the template as `.mise.toml`.
@@ -74,7 +74,7 @@ Write each agreed file. Where the project file does not exist, copy the template
 - `.dependency-cruiser.cjs` — only where `src/` has layers. Add `no-circular`, `no-unresolvable` and the missing `options`; keep each existing rule.
 - A workflow — where the project has one with the same job, add the missing steps to it; else write the template.
 
-Where mise reports that the config is not trusted, run `mise trust`: the user agreed to the file at step 3. Then run `mise install`, so that `bun` is present. Then add each dev dependency that a written script or file uses and `package.json` does not list: `typescript` and `@types/bun` for `check:types` and `tsconfig.json`, `eslint` and `typescript-eslint` for `lint` and the ESLint config, `dependency-cruiser` for `check:boundaries`. Use `mise exec -- bun add -d <pkg>@<version>`, with the version of the plan; upgrade each agreed dev dependency the same way. Where a step after the plan needs a change the user did not agree to, such as another version, stop and ask before you make it.
+Where mise reports that the config is not trusted, run `mise trust`: the user agreed to the file at step 3. Then run `mise install`, so that `bun` is present. Then add each dev dependency that a written script or file uses and `package.json` does not list: `typescript` and `@types/bun` for `check:types` and `tsconfig.json`, `eslint` and `typescript-eslint` for `lint` and the ESLint config, `dependency-cruiser` for `check:boundaries`. Use `mise exec -- bun add -d <pkg>@<version>`, with the version of the plan; upgrade each agreed dev dependency the same way.
 
 Done when each agreed file is written or merged, no part of the project's own is lost, and `package.json` lists each dev dependency that the written files use.
 
@@ -96,6 +96,8 @@ This skill ships no doc template. Where `instruction-writing:writing-project-doc
 Done when the agreed delta is written, or the user has the list.
 
 ## 7. Report
+
+Commit the written files where the intro says to commit. Commit only where the project's gate is green; with a red gate, hold the commit and give the reason in the report.
 
 Report the files written and merged, the rules each fixes, each pin with its version and source (kept, resolved or template), the commits, each dev dependency that step 4 added with the version in `package.json`, the gate result, the rules that still fail, and under "left for you" what the user does next, each move of existing doc content included. Where `src/` has layers, tell the user to run `/ts-dev:ts-arch-rules` to write the layer rules.
 
