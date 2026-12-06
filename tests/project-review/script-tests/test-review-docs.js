@@ -846,6 +846,11 @@ async function main() {
     synthesisPrompt.includes('adds rename_to to .gitignore'));
   truthy('synthesis: moving a personal file is an open finding',
     synthesisPrompt.includes('moves a personal file (the user edits those'));
+  truthy('synthesis: a claim that two files disagree needs a quoted line from each, or is dropped',
+    synthesisPrompt.includes('quotes one line from each file, with file:line for each') &&
+    synthesisPrompt.includes('Without a quoted pair from two different files, drop the claim.'));
+  truthy('synthesis: a merged finding keeps the file scope of each source finding',
+    synthesisPrompt.includes('A merged finding keeps the file scope of each source finding'));
   truthy('read-review: a personal file under the old name is never read-reviewed',
     !deep.prompts.slice(0, -1).some((p) => p.includes('.claude.local.md')));
 
