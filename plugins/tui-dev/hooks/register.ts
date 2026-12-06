@@ -26,7 +26,6 @@ const ALL_CONTAINERS =
 // `tui-dev-tt.sh ... run --`, which runs in the sandbox, unless the call keeps the network or drops
 // the sandbox: then the program is read as a command of its own.
 
-// This guard keeps a quoted string's text.
 const HEREDOC_BODY = /((?<!<)<<-?[ \t]*(["']?)([\w-]+)\2.*\n)[\s\S]*?^[ \t]*\3$/gm
 const NOT_RUN = /\\(?:\r?\n|[\s\S])|(?<=^|\s)#.*|'[^']*'|"(?:\\[\s\S]|[^"\\])*"/gm
 const ESCAPED = /\\[\s\S]/g

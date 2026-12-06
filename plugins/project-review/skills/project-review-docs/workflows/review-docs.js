@@ -116,6 +116,8 @@ function normalizeArgs(rawArgs) {
     error = 'scriptsDir is required — it locates manifest.py'
   } else if (!scriptsDir.startsWith('/')) {
     error = `scriptsDir must be an absolute path (got ${JSON.stringify(scriptsDir)}) — it is interpolated into the manifest command`
+  } else if (parsed.standardFiles !== undefined && !Array.isArray(parsed.standardFiles)) {
+    error = `standardFiles must be an array of absolute paths (got ${JSON.stringify(parsed.standardFiles)})`
   } else if (!standardFiles.length) {
     error = 'standardFiles is required — a list of the files the instruction-writing:writing-project-docs skill names as its standard, which owns the authoring rules and the ownership contracts'
   } else if (!standardFiles.every(f => f.startsWith('/'))) {

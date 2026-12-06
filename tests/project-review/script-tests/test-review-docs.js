@@ -122,6 +122,8 @@ async function main() {
     /standardFiles/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts' }).error || ''));
   truthy('normalizeArgs: an empty standardFiles is rejected and named',
     /standardFiles/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: [] }).error || ''));
+  truthy('normalizeArgs: a standardFiles that is not an array is rejected as such, not as missing',
+    /must be an array/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: '/std/rules.md' }).error || ''));
   truthy('normalizeArgs: a relative path in standardFiles is rejected',
     /absolute paths/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: ['/std/rules.md', 'rel/std.md'] }).error || ''));
   truthy('normalizeArgs: non-JSON string is rejected', normalizeArgs('not json').error);
@@ -576,7 +578,7 @@ async function main() {
     ['/repo/docs/CODING.md', '/repo/AGENTS.md', '/repo/docs/A.md'].every((p) => reviewPrompts[0].includes(`  ${p}\n`)));
   // The contract text is no longer in the manifest, so the agent must read it itself.
   truthy('read-review: the standard files open every read list, and the prompt counts them',
-    reviewPrompts.every((p) => p.includes('\n  /std/rules.md\n  /std/contracts.md\n  /shared/hygiene.md\n')) &&
+    reviewPrompts.every((p) => p.includes('offset and limit.\n  /std/rules.md\n  /std/contracts.md\n  /shared/hygiene.md\n')) &&
     reviewPrompts[0].includes('the first 3 file(s) are the doc standard'));
   truthy('read-review: a canonical file is sent to the contract the standard gives its path',
     reviewPrompts[0].includes('what the standard says `docs/CODING.md` is for') &&

@@ -84,7 +84,7 @@ A plugin reaches another plugin's files only where that plugin's skill names the
 - Pass those paths in explicitly (a workflow arg, a script flag) and validate them at that boundary.
 - Declare the sibling in `dependencies`, and say in the skill what to do when it is absent — a missing dependency is a broken install, not an optional extra.
 
-`project-review:project-review-docs` is the worked example: it calls the Skill tool with `instruction-writing:writing-project-docs`, passes each file that skill tells a writer to read as `standardFiles`, and rejects an empty list or a relative path before spawning an agent.
+`project-review:project-review-docs` is the worked example: it calls the Skill tool with `instruction-writing:writing-project-docs`, passes each file that skill names as its standard as `standardFiles`, and rejects an empty list or a relative path before spawning an agent.
 
 ## State across `Bash` calls
 

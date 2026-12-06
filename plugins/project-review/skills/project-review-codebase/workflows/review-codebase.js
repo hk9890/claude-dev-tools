@@ -171,9 +171,8 @@ const DIMENSION_SCHEMA = dimensionSchema()
 const STRUCTURE_SCHEMA = dimensionSchema({ tree_mermaid: { type: 'string' } })
 const ARCHITECTURE_SCHEMA = dimensionSchema({ candidates: { type: 'array', items: CANDIDATE_ITEMS } })
 
-// Same shape as the verify schema in review-docs.js — duplicated
-// by hand because workflow scripts are self-contained and cannot import shared
-// modules. The refutation prompt is per-workflow, not shared.
+// Written out here because workflow scripts are self-contained and cannot import
+// shared modules. The refutation prompt is per-workflow, not shared.
 const VERIFY_SCHEMA = {
   type: 'object',
   properties: {

@@ -28,8 +28,6 @@ const NO_SESSION =
 // with an option that takes a value (`pnpm --filter web exec`, `npm --prefix web exec`, `yarn
 // workspace web`), and an `export` in an earlier command is not seen.
 
-// This guard keeps a quoted string's text.
-//
 // Text the shell does not run, so a commit message, a heredoc or a grep pattern that mentions the
 // command passes: a heredoc body, then a comment or a quoted string. An escaped character is
 // matched too, so `\'` opens no string.
