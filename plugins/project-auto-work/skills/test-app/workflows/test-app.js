@@ -309,7 +309,7 @@ function unreachedReason(stopReason, dial, level) {
 // `attemptedIds` and `exercisedIds` are deliberately different sets: a flow the driver tried
 // and could not complete was NOT never-reached, and reporting it that way would send the
 // reader looking for time that was never the problem.
-function notCheckedList({ level, dial, focus, monitoring, inventory, exercisedIds, attemptedIds, blocked, stopReason, failedIterations }) {
+function notCheckedList({ level, dial, focus, monitoring, inventory, exercisedIds, attemptedIds, blocked, stopReason, failedIterations, confirmRuns = [], failedCleanups = [] }) {
   const tried = new Set(attemptedIds || exercisedIds)
   const unreached = inventory.filter(f => f && f.id && !tried.has(f.id))
   return [
@@ -322,6 +322,8 @@ function notCheckedList({ level, dial, focus, monitoring, inventory, exercisedId
     ...(dial.aggression === 'happy-path' ? ['edge cases, malformed input, volume and interruption — level=low exercises documented happy paths only'] : []),
     ...(focus ? [`everything outside the requested focus (${focus})`] : []),
     ...failedIterations.map(n => `iteration ${n} — the agent did not complete, so its assigned flows produced no evidence`),
+    ...confirmRuns.filter(c => c.died).map(c => `repro-confirmation of "${c.title}" — its confirmation agent died, so it was not re-checked`),
+    ...failedCleanups,
   ]
 }
 
@@ -496,8 +498,9 @@ const CONFIRM_SCHEMA = {
     reproduced: { type: 'boolean' },
     evidence: { type: 'string' },
     notes: { type: 'string' },
+    teardown_ok: { type: 'boolean' },
   },
-  required: ['reproduced', 'evidence'],
+  required: ['reproduced', 'evidence', 'teardown_ok'],
 }
 
 const REPORT_SCHEMA = {
@@ -771,19 +774,28 @@ if (typeof agent === 'function') {
   let stopReason = 'ceiling'
   let dryStreak = 0
 
-  // A driver that dies mid-iteration leaves the application running against the user's
+  // An agent that dies while it runs the application leaves it running against the user's
   // environment — ports held, connections open, possibly writing. Nothing else in the run
-  // will clean that up, and the next iteration would launch a second instance on top of it.
-  const janitor = (iteration, why) => agent(
-    `You are the cleanup agent of an exploratory application test of ${repoRoot}. ` +
-    `The driver of iteration ${iteration} ${why}, so the application may still be running.\n` +
-    `Documented teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
-    `Check whether the application is still running and stop it using the documented teardown. ` +
-    `If nothing is running, do nothing. Do not kill unrelated processes, and do not touch the project's files.\n` +
-    `Report in one short paragraph what you found and what you stopped.`,
-    { label: `janitor-${iteration}`, phase: 'Loop', schema: {
-        type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'] } }
-  )
+  // will clean that up, and the next run would launch a second instance on top of it.
+  const failedCleanups = []   // a janitor that died never stopped what it was sent to stop
+  const janitor = async (who, why, label, phaseName) => {
+    const j = await agent(
+      `You are the cleanup agent of an exploratory application test of ${repoRoot}. ` +
+      `${who} ${why}, so the application may still be running.\n` +
+      `Documented teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
+      `Check whether the application is still running and stop it using the documented teardown. ` +
+      `If nothing is running, do nothing. Do not kill unrelated processes, and do not touch the project's files.\n` +
+      `Report in one short paragraph what you found and what you stopped. Set still_running=true if the application, or anything it started, is still running when you finish.`,
+      { label, phase: phaseName, schema: {
+          type: 'object', properties: { summary: { type: 'string' }, still_running: { type: 'boolean' } }, required: ['summary', 'still_running'] } }
+    )
+    if (j) log(`${label}: ${j.summary}`)
+    else log(`${label}: the cleanup agent died — the application may still be running.`)
+    if (!j || j.still_running) {
+      const outcome = j ? 'the cleanup agent could not stop it, so it is still running' : 'the cleanup agent died, so it may still be running'
+      failedCleanups.push(`that the application was stopped after ${who.toLowerCase()} ${why} — ${outcome}`)
+    }
+  }
 
   for (let i = 1; i <= dial.ceiling; i++) {
     const batch = composeBatch(inventory, ledger.attempted, dial.flows)
@@ -835,8 +847,7 @@ if (typeof agent === 'function') {
       const why = observations ? 'could not launch the application' : 'died mid-run'
       if (observations) (observations.mutating_actions || []).forEach(a => ledger.mutations.push({ iteration: i, action: a }))
       else deadDriverIterations.push(i)
-      const j = await janitor(i, why)
-      if (j) log(`Janitor ${i}: ${j.summary}`)
+      await janitor(`The driver of iteration ${i}`, why, `janitor-${i}`, 'Loop')
       failedIterations.push(i)
       ledger.iterations.push(`iteration ${i}: ${why}${observations && observations.launch_notes ? ` — ${observations.launch_notes}` : ''}`)
       log(`Iteration ${i}: driver ${why}.`)
@@ -861,8 +872,7 @@ if (typeof agent === 'function') {
     ;(observations.mutating_actions || []).forEach(a => ledger.mutations.push({ iteration: i, action: a }))
 
     if (!observations.teardown_ok) {
-      const j = await janitor(i, 'reported an incomplete teardown')
-      if (j) log(`Janitor ${i}: ${j.summary}`)
+      await janitor(`The driver of iteration ${i}`, 'reported an incomplete teardown', `janitor-${i}`, 'Loop')
     }
 
     const analysis = await agent(
@@ -984,10 +994,13 @@ if (typeof agent === 'function') {
         `This runs the application for real and may mutate data, exactly as the original run did.\n` +
         `reproduced=true only if you observed the reported \`actual\` behaviour yourself. If the repro steps are too vague to follow, ` +
         `set reproduced=false and say so in notes — that is a fact about the finding's quality, and the report will show it.\n` +
-        `Put what you actually observed in evidence, verbatim.`,
+        `Put what you actually observed in evidence, verbatim. Set teardown_ok=false if the application, or anything it started, is still running after your teardown.`,
         { label: `confirm-${n + 1}`, phase: 'Confirm', schema: CONFIRM_SCHEMA }
       )
       confirmRuns.push({ run: n + 1, title: f.title, died: !verdict })
+      if (!verdict || !verdict.teardown_ok) {
+        await janitor(`The confirmation agent of run ${n + 1}`, verdict ? 'reported an incomplete teardown' : 'died mid-run', `janitor-confirm-${n + 1}`, 'Confirm')
+      }
       confirmed.push({
         ...f,
         // A dead confirmation agent is not a failed reproduction. Saying "no" here would
@@ -1008,7 +1021,7 @@ if (typeof agent === 'function') {
   const notChecked = notCheckedList({
     level, dial, focus, monitoring, inventory,
     exercisedIds: ledger.exercised, attemptedIds: ledger.attempted,
-    blocked: ledger.blocked, stopReason, failedIterations,
+    blocked: ledger.blocked, stopReason, failedIterations, confirmRuns, failedCleanups,
   })
 
   const drift = buildDrift(ledger.builds)
@@ -1017,18 +1030,33 @@ if (typeof agent === 'function') {
     notChecked.push(`a single consistent build — ${drift}`)
   }
 
+  // A confirm agent that died may or may not have replayed its repro, but it never reported a
+  // result: the prompt names those findings, so synthesis cannot present one as checked.
+  const notRerun = confirmRuns.filter(c => c.died).map(c => `"${c.title}"`)
+  const confirmStatus = !dial.confirm ? 'not run'
+    : confirmRuns.length === 0 ? 'not run — no findings to confirm'
+    : notRerun.length && notRerun.length === confirmRuns.length ? 'attempted, but every confirmation agent died'
+    : notRerun.length ? `ran, but ${notRerun.length} of ${confirmRuns.length} confirmation agent(s) died`
+    : 'ran'
+  const findingsNote = !dial.confirm || confirmRuns.length === 0 ? ''
+    : notRerun.length && notRerun.length === confirmRuns.length
+      ? ` (none was re-checked in isolation: the confirmation agent died for each of ${notRerun.join(', ')})`
+    : notRerun.length
+      ? ` (each re-run in isolation except these, whose confirmation agents died, so they were not re-checked: ${notRerun.join(', ')})`
+    : ' (each already re-run in isolation)'
+
   const raw = await agent(
     `Assemble the final report for the exploratory application test of ${repoRoot}. ` +
     `A good verdict must be earned by what was actually exercised.\n\n` +
     `THE APPLICATION: ${recon.app_summary}\n` +
     `SETUP: level=${level}, focus=${focus || '(none — broad exploration)'}, iteration ceiling ${dial.ceiling}, ` +
-    `${dial.flows} flow(s) per iteration, aggression=${dial.aggression}, repro-confirm=${dial.confirm ? 'ran' : 'not run'}.\n` +
+    `${dial.flows} flow(s) per iteration, aggression=${dial.aggression}, repro-confirm=${confirmStatus}.\n` +
     `STOP REASON: ${stopReason}\n` +
     `EVIDENCE BASIS: ${basis}${basis === 'surface-only' ? ' — no monitoring contract; only externally visible behaviour was observed' : ''}\n\n` +
     `ITERATION LOG:\n${ledger.iterations.map(l => `  ${l}`).join('\n') || '  (no iteration completed)'}\n` +
     `BUILD EXERCISED PER ITERATION: ${ledger.builds.map(b => `${b.iteration}="${b.build_identity || 'not reported'}"`).join(', ') || 'none reported'}\n` +
     (drift ? `BUILD DRIFT — say this plainly in the headline: ${drift}\n` : '') + `\n` +
-    `FINDINGS${dial.confirm ? ' (each already re-run in isolation — carry repro_confirmed through verbatim)' : ''}:\n${JSON.stringify(confirmed, null, 2)}\n\n` +
+    `FINDINGS${findingsNote}:\n${JSON.stringify(confirmed, null, 2)}\n\n` +
     `QUESTIONS:\n${JSON.stringify(ledger.questions, null, 2)}\n\n` +
     `FLOWS EXERCISED: ${ledger.exercised.join(', ') || '(none)'}\n` +
     `FLOWS ATTEMPTED BUT NOT COMPLETABLE (present these as attempted-and-blocked, never as untested):\n${JSON.stringify(ledger.blocked, null, 2)}\n` +
@@ -1038,7 +1066,8 @@ if (typeof agent === 'function') {
     `the user-visible behaviour that went wrong, as "<area>: <behaviour>" in the docs' words (for example "export: CSV keeps the header row"). ` +
     `No flow ids, counts or run-specific words in subject: the triage step dedups across runs on it. Dedupe: the same problem seen twice is ONE finding with the strongest evidence. ` +
     `${dial.confirm
-      ? 'repro_confirmed comes from the confirmation pass — never change it. A finding with repro_confirmed="no" stays in the report, presented as observed once and not reproduced, and cannot be a blocker.'
+      ? 'repro_confirmed comes from the confirmation pass — never change it. A finding with repro_confirmed="no" stays in the report, presented as observed once and not reproduced, and cannot be a blocker. ' +
+        'Present a finding with repro_confirmed="not-run" as observed once and not re-checked, never as verified; a proposal resting on it is open, not settled.'
       : 'repro_confirmed is "not-run" for every finding — no confirmation pass runs below level=ultra. Say so where findings are presented rather than implying each was verified.'}\n` +
     `2. questions: genuine ambiguity for a human to decide. Give each an id (Q1, Q2, …) and a subject, named by the same rule as a finding's subject. Keep them separate from findings; do not promote or demote between the two lists.\n` +
     `3. proposals: concrete actions — what to fix, what to document. Each tied to its finding or question: related_finding_id is that finding's or question's id. No code. ` +
@@ -1074,6 +1103,8 @@ if (typeof agent === 'function') {
   }
 
   const report = stampBasis(raw, basis)
+  // The not-checked list is assembled in code; an entry synthesis dropped goes back in.
+  report.not_checked = [...(report.not_checked || []), ...notChecked.filter(c => !(report.not_checked || []).includes(c))]
 
   report.report_markdown = await writeDocument(report,
     `SETUP: level=${level}, focus=${focus || 'none (broad exploration)'}, stopped: ${stopReason}, evidence basis: ${basis}.\n` +
