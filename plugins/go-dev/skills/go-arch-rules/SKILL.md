@@ -18,9 +18,10 @@ Read the standard at `<base directory for this skill>/../../references/standard.
 - The modules: where `<repo>` holds a `go.work`, its `use` directories; else the directory of `go.mod`, `<repo>` where it holds a `go.mod`, else ask the user. Steps 2 and 5 run in each module, as the project's lint task does; note which `.golangci.yml` each module reads. `<module>` is the module a command runs in.
 - Go: `mise exec -- go version`, else `go version`, runs. Else stop and tell the user to install Go, for example through mise. `<go>` is the form that worked.
 - golangci-lint v2: `mise exec -- golangci-lint version`, else `golangci-lint version`, prints 2.x. Else stop and offer `/go-dev:go-setup tools`. `<lint>` is the form that worked.
-- `.golangci.yml` has `version: "2"`. Else stop and offer `/go-dev:go-setup lint`.
+- Each `.golangci.yml` that a module reads has `version: "2"`. Else stop and offer `/go-dev:go-setup lint`.
+- Run `git status --porcelain` and keep its output as `<before>`.
 
-Done when each module holds a `go.mod`, `<go>` and `<lint>` both run, and `.golangci.yml` has `version: "2"`.
+Done when each module holds a `go.mod`, `<go>` and `<lint>` both run, each `.golangci.yml` has `version: "2"`, and `<before>` is kept.
 
 ## 2. Read the layers
 
@@ -49,7 +50,7 @@ Done when each statement is a rule or is named with its mechanism, and the test 
 
 ## 4. Write the rules
 
-Merge the rules into `.golangci.yml`: add `depguard` to `linters.enable`, and add the rules under `linters.settings.depguard.rules`. Keep each rule that exists. Where a derived rule has the name of an existing rule, keep the existing rule, leave the derived one out, and report the clash (step 6).
+Merge the rules into each `.golangci.yml` that step 1 noted for the modules the rules cover: add `depguard` to `linters.enable`, and add the rules under `linters.settings.depguard.rules`. Keep each rule that exists. Where a derived rule has the name of an existing rule, keep the existing rule, leave the derived one out, and report the clash (step 6).
 
 Done when every derived rule is written, or its clash is reported, and every rule the file held before is still in it.
 
@@ -59,7 +60,7 @@ Run `<lint> run --enable-only depguard ./...`. Each depguard finding is a curren
 
 For each rule, add a temporary file in a directory it covers that imports a package it bans, run the same command, confirm a finding names the rule, and delete the file. Where the probe import would make an import cycle (the banned package already imports the covered package), put the probe in a new subdirectory that the rule's `files` cover, as its own package.
 
-Done when each finding of the run is in the report, each rule fired once on its temporary file (a rule whose probe did not fire is reported as unchecked), and `git status` shows only `.golangci.yml` changed.
+Done when each finding of the run is in the report, each rule fired once on its temporary file (a rule whose probe did not fire is reported as unchecked), and `git status --porcelain` differs from `<before>` only in the `.golangci.yml` files.
 
 ## 6. Report
 

@@ -1,7 +1,7 @@
 ---
 name: ts-standard
 description: "The ts-dev standard: the tools and techniques of every Bun + TypeScript project."
-when_to_use: "Use before planning or making an edit to a Bun + TypeScript project's package.json scripts, tsconfig.json, eslint.config.*, .dependency-cruiser.cjs or .github/workflows/. Also loaded by name when a project's AGENTS.md routes an edit of its Bun + TypeScript tooling to it. Not for checking a whole project (`/ts-dev:ts-audit`), bringing one to the standard (`/ts-dev:ts-setup`), or deriving import rules from the docs (`/ts-dev:ts-arch-rules`)."
+when_to_use: "Use before planning or making an edit to a Bun + TypeScript project's mise config, package.json scripts, tsconfig.json, eslint.config.*, .dependency-cruiser.cjs or .github/workflows/. Also loaded by name when a project's AGENTS.md routes an edit of its Bun + TypeScript tooling to it. Not for checking a whole project (`/ts-dev:ts-audit`), bringing one to the standard (`/ts-dev:ts-setup`), or deriving import rules from the docs (`/ts-dev:ts-arch-rules`)."
 ---
 
 **Hold a tooling edit to the standard.**

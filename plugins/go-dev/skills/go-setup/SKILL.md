@@ -28,7 +28,7 @@ The standard is `<base directory for this skill>/../../references/standard.md`. 
 
 - `command -v mise` exits 0. Else stop and point the user to https://mise.jdx.dev to install mise. Go needs no global install: run each `go` command of this skill as `mise exec -- go …`, and step 6 installs the pinned Go.
 - `<repo>` is the output of `git rev-parse --show-toplevel`. It holds `.github/workflows/`.
-- `<module>` is the directory of `go.mod`: `<repo>` where it holds a `go.mod`, else ask the user. It holds every other file of the standard, and each `go` and `mise` command of this skill runs in it.
+- `<module>` is the directory of `go.mod`: `<repo>` where it holds a `go.mod` and no `go.work`, else ask the user which module (one of the `use` directories of `go.work`). A run sets up one module; tell the user that each other module needs its own run. It holds every other file of the standard, and each `go` and `mise` command of this skill runs in it.
 
 Done when mise runs and `<module>` holds a `go.mod`.
 

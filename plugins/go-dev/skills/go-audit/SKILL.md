@@ -38,7 +38,7 @@ Report one table, the `fail` rows first, then `n-a`, then `pass`:
 
 Under the table, name the fix: `/go-dev:go-arch-rules` for `go-arch`, and `/go-dev:go-setup` for each other failed rule. Say in one line that the audit judges the config and does not run the gate, and that `mise run quality` shows the findings in the code.
 
-Done when every rule id of the standard has one row.
+Done when every rule id of the standard has one row; with several modules, the row's evidence names the module of each site, and the row fails where one module fails.
 
 ## 5. File the failures
 
