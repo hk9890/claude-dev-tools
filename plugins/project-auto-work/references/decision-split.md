@@ -4,10 +4,6 @@ Both skills here classify what a run proposed into two kinds, and relay them the
 same way. This file governs that for `project-auto-work`; each skill's workflow
 owns only what the line means in its own domain.
 
-`project-review` carries its own copy of the same vocabulary, because plugins
-install independently and neither can reach the other's files. Changing what
-settled or open *means* is a two-file edit, in both plugins, or they drift.
-
 | Kind | What it is |
 |---|---|
 | **settled** | One correct answer, and no consequence anyone could reasonably weigh differently. Just do it. |
