@@ -38,7 +38,7 @@ For each statement, write one rule in the `forbidden` list of `.dependency-cruis
 
 - A direct ban ("core does not import ui") — `from.path` and `to.path`, anchored at `^src/`.
 - A ban through other modules ("core never reaches the database driver") — `to.reachable: true`.
-- A single public surface per layer ("other layers import a layer through its index.ts") — the commented `cross-layer-through-barrel` rule in the project's `.dependency-cruiser.cjs` (`ts-setup` writes it). Where it is absent, write `from.path "^src/([^/]+)/"`, `to.path "^src/[^/]+/.+"` and `to.pathNot ["^src/$1/", "^src/[^/]+/index\\.ts$"]`. The `$1` in `to.pathNot` is the first group that `from.path` captured, so an import inside one layer stays free.
+- A single public surface per layer ("other layers import a layer through its index.ts") — the commented `cross-layer-through-barrel` rule in the project's `.dependency-cruiser.cjs` (`ts-setup` writes it). Where it is absent, write `from.path "^src/([^/]+)"`, `to.path "^src/[^/]+/.+"` and `to.pathNot ["^src/$1/", "^src/[^/]+/index\\.ts$"]`. The `$1` in `to.pathNot` is the first group that `from.path` captured, so an import inside one layer stays free.
 
 Give each rule a `name` in kebab-case, `severity: "error"`, and a `comment` that states the rule and ends with its doc anchor in parentheses. Keep every rule that is already there; where an existing rule states the same thing, change only its `comment`. Where a derived rule has the `name` of an existing rule that states another thing, keep the existing rule, leave the derived one out, and keep the clash for the report.
 

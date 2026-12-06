@@ -33,7 +33,7 @@ module.exports = {
     //   name: "cross-layer-through-barrel",
     //   severity: "error",
     //   comment: "Import another layer through its barrel src/<layer>/index.ts (docs/CODING.md#layers).",
-    //   from: { path: "^src/([^/]+)/" },
+    //   from: { path: "^src/([^/]+)" },
     //   to: {
     //     path: "^src/[^/]+/.+",
     //     pathNot: ["^src/$1/", "^src/[^/]+/index\\.ts$"],
@@ -59,6 +59,7 @@ module.exports = {
       extensions: [".ts", ".tsx", ".js", ".jsx", ".json"],
       mainFields: ["module", "main"],
       conditionNames: ["import", "require", "node", "default"],
+      exportsFields: ["exports"],
     },
   },
 };

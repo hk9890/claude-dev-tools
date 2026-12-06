@@ -24,4 +24,5 @@ The mise config is `.mise.toml`, `mise.toml` or `.config/mise.toml`. The ESLint 
 - Without `tsPreCompilationDeps: true`, depcruise does not see an `import type` edge, so a type import passes every rule.
 - Where depcruise reports `0 modules` cruised, the rules checked nothing, and it still exits 0.
 - List `bun` and the `bun:*` modules under `options.builtInModules.add`, or `no-unresolvable` fails on `import ... from "bun"`.
+- Without `exportsFields: ["exports"]` in `options.enhancedResolveOptions`, a package that exports only through an `exports` map does not resolve, and `no-unresolvable` fails on it.
 - To ban one exported name, not the whole module, use ESLint `no-restricted-imports` with `importNames`. To ban a behaviour (a call, a global, a literal), use ESLint `no-restricted-syntax` or a custom ESLint rule.

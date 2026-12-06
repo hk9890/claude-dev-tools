@@ -26,9 +26,9 @@ Done when you have the list of rule ids.
 
 For each rule, read the files that its "how to check" names, and decide:
 
-- **pass** — the project meets the rule. Cite the `path:line` that shows it.
-- **fail** — the project does not meet it. Cite the `path:line` that breaks it, or the path and what is missing.
-- **n-a** — the condition of the rule does not hold (no layers, no build), or the project departs from it as `standard.md` allows. Cite the condition or the doc.
+- **pass** — the project meets each part of the "how to check". Quote each checked key with its `path:line`.
+- **fail** — the project breaks any part of the "how to check". Cite the `path:line` that breaks it, or the path and what is missing.
+- **n-a** — the condition of the rule does not hold (no layers, no build); cite the condition. Or the project departs from the rule: apply the departure line of `standard.md`, never pass.
 
 Done when every rule of `standard.md` has a status and evidence.
 
@@ -39,9 +39,11 @@ Report one table, the failed rules first:
 | rule id | status | evidence | fix |
 |---|---|---|---|
 
-Fix is `/ts-dev:ts-setup`, or `/ts-dev:ts-arch-rules` for `ts-arch`.
+Fix is `/ts-dev:ts-arch-rules` for `ts-arch`; for `ts-tests`, a move of the tests, or a departure in the testing doc; for each other rule, `/ts-dev:ts-setup`.
 
-Done when the table has a row for every rule of `standard.md`.
+Under the table, write one line: the audit judges the config and does not run the gate; run `bun run ci` for the findings in the code.
+
+Done when the table has a row for every rule of `standard.md`, and the gate line is under it.
 
 ## 5. File the failures
 

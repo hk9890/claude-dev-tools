@@ -49,7 +49,7 @@ Fill only the placeholders that the templates of the failed rules hold.
 | `__GO_VERSION__` | `mise latest go@1.N`, at the higher of the minor `1.N` of the `go` line of `go.mod` and `1.23` (the gate runs `go mod tidy -diff`, Go 1.23+). Where this raises the `go` line, tell the user at step 4 |
 | `__DEFAULT_BRANCH__` | `git symbolic-ref --short refs/remotes/origin/HEAD` without `origin/`, else ask |
 
-Resolve the current version of each other pin: `mise latest <tool>` for a tool in `[tools]` (for example `mise latest go:gotest.tools/gotestsum`), and for an action `gh api repos/<owner>/<action>/releases/latest --jq .tag_name`, then `gh api repos/<owner>/<action>/commits/<tag> --jq .sha`. Where a command fails, keep the pin of the template and name it in the report.
+Where the project already pins a tool, in the mise config or as a `version:` input of a workflow, keep that version, and change it only where a rule requires it. Resolve the current version only for a pin the project lacks: `mise latest <tool>` for a tool in `[tools]` (for example `mise latest go:gotest.tools/gotestsum`), and for an action `gh api repos/<owner>/<action>/releases/latest --jq .tag_name`, then `gh api repos/<owner>/<action>/commits/<tag> --jq .sha`. Where a command fails, keep the pin of the template and name it in the report.
 
 Done when each placeholder and pin has a value and its source.
 
@@ -59,6 +59,7 @@ For each failed rule, list the target to write or merge and the template it come
 
 - Keep a test tier task, its tag in `vet` and in `run.build-tags`, and its place in `quality` only where a test file has that tier tag.
 - Keep the `goreleaser` pin, the `release:check` task and its place in `quality` only where this run writes `.goreleaser.yaml` or `<module>` holds one.
+- List the docs delta of step 7: each target doc and what it gets.
 - Where `<module>` is not `<repo>`, set `working_directory` of `jdx/mise-action` and `defaults.run.working-directory` of each workflow to the path of `<module>` under `<repo>`.
 
 Show the list and ask the user to agree (AskUserQuestion, or a plain question).
@@ -73,20 +74,20 @@ Done when each agreed file is written or merged and holds no `__` placeholder.
 
 ## 6. Run the gate
 
-Where mise reports that the config is not trusted, run `mise trust`: the user agreed to the file at step 4. Run `mise install`, then `mise run quality`, then judge the rules of the area again as at step 2. Fix a failure that the written files cause. Report a failure in the project's own code (a lint finding, a failing test, an unformatted file) and leave it to the user.
+Where mise reports that the config is not trusted, run `mise trust`: the user agreed to the file at step 4. Run `mise install`, then `mise run quality`, then judge the rules of the area again as at step 2. Decide from the message and file of each failure whether the written files cause it, and leave the git state as it is: run no `git stash`, `checkout`, `reset` or `restore` to compare with the old tree. Fix a failure that the written files cause. Report a failure in the project's own code (a lint finding, a failing test, an unformatted file) and leave it to the user.
 
 Done when each rule of the area passes, or each remaining failure is reported with its cause.
 
 ## 7. Docs
 
-The docs delta: the project's testing doc names the test tiers and the gate `mise run quality`, and `AGENTS.md` routes an edit to the Go tooling to a Skill tool call with `go-dev:go-standard`.
+The docs delta: the project's testing doc names the test tiers and the gate `mise run quality`, and the file Claude Code loads routes an edit to the Go tooling to a Skill tool call with `go-dev:go-standard`: `AGENTS.md`, or, where `CLAUDE.md` exists and does not import `@AGENTS.md`, `CLAUDE.md` or the import added to it. Name that file in the delta.
 
-Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, and add the delta by its rules. Else list the delta for the user and write no doc.
+Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, and write the agreed delta by its rules. Where the delta needs existing doc content moved or cut, keep that content and name the move as left for the user. Else list the delta for the user and write no doc.
 
-Done when the delta is in the docs, or listed for the user.
+Done when the agreed delta is in the docs, or listed for the user.
 
 ## 8. Report
 
-Report the files written and merged, each pin with its version and source (resolved or template), the gate result, each failure left for the user, and each rule still failed. Where the project's docs name layers and `.golangci.yml` enables no depguard rules, tell the user to run `/go-dev:go-arch-rules`.
+Report the files written and merged, each pin with its version and source (resolved or template), the gate result, each failure and doc move left for the user, and each rule still failed. Where the project's docs name layers and `.golangci.yml` enables no depguard rules, tell the user to run `/go-dev:go-arch-rules`.
 
 Done when the report has each of these parts.

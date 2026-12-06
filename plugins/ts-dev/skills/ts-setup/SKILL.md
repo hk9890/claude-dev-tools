@@ -47,17 +47,23 @@ Resolve each action pin in the workflow templates to its current release: `gh ap
 
 Where the `build` script runs `tsc`, name it in the plan with `ts-build` and propose the `build` script of `package-scripts.json`.
 
-Show the user the plan: each file, write or merge, the rules it fixes, the dev dependencies that step 4 adds, and each listed dev dependency older than the templates need (`eslint` 9.22, `typescript-eslint` 8, `typescript` 5), which step 4 upgrades. Ask the user to agree before you write.
+Where a project script of a template name runs another tool (a `lint` without `eslint`), plan to replace it. Name each project script that does the work of a template script (`typecheck` = `check:types`).
+
+Where plain `bun test` also runs tests that CI does not run today (e2e, a real runtime), plan `ci` to run the project's own test scripts in place of `bun test`, with a departure line for the testing doc.
+
+List the docs delta, each target doc with what it gets: the coding doc names dependency-cruiser and its rules; the testing doc names the test layers, the gate `bun run ci` and each departure line; the route of a tooling edit to `ts-dev:ts-standard` goes in `AGENTS.md`, or in `CLAUDE.md` where it exists and does not import `@AGENTS.md`, since Claude Code loads only `CLAUDE.md`.
+
+Show the user the plan: each file, write or merge, the rules it fixes, each script it replaces, the docs delta, the dev dependencies that step 4 adds, and each listed dev dependency older than the templates need (`eslint` 9.22, `typescript-eslint` 8, `typescript` 5), which step 4 upgrades. Ask the user to agree before you write.
 
 Done when the user agreed to the plan, or changed it.
 
 ## 4. Write
 
-Write each agreed file. Where the project file does not exist, copy the template and fill its placeholders. Where it exists, merge, and keep every part of the project's own:
+Write each agreed file. Where the project file does not exist, copy the template and fill its placeholders. Where it exists, merge, and keep every part of the project's own. In both cases, put the project's test directory (`test/` or `tests/`) in `tsconfig.json` `include` and in the ESLint `files` globs.
 
-- `package.json` — add each missing script of `package-scripts.json`. Where a script of the same name exists, keep its commands and add only the missing step (`check` that does not run `lint` gets `&& bun run lint`). Keep `check:boundaries` only where `.dependency-cruiser.cjs` exists or this run writes it; where you drop it, also remove `&& bun run check:boundaries` from `check`.
+- `package.json` — add each missing script of `package-scripts.json`, and write each replacement the user agreed to. Where another script of the same name exists, keep its commands and add only the missing step (`check` that does not run `lint` gets `&& bun run lint`). Keep `check:boundaries` only where `.dependency-cruiser.cjs` exists or this run writes it; where you drop it, also remove `&& bun run check:boundaries` from `check`.
 - The mise config — add or change only the `bun` line in `[tools]`. Where the project has none, write the template as `.mise.toml`.
-- `tsconfig.json` — set each option that `ts-tsconfig` names, and set `module` to `esnext` where it is not `esnext` or `preserve`: `moduleResolution: bundler` needs it. Where the `build` script still runs `tsc`, leave `noEmit` unset and report the conflict. Keep the other options, `paths` and `include` entries.
+- `tsconfig.json` — set each option that `ts-tsconfig` names, and set `module` to `esnext` where it is not `esnext` or `preserve`: `moduleResolution: bundler` needs it. Where the `build` script still runs `tsc`, leave `noEmit` unset and report the conflict. Where `rootDir` excludes the tests that `include` covers, remove `rootDir`. Keep the other options, `paths` and `include` entries.
 - The ESLint config — add the typed blocks to the one that exists; keep the project's blocks after them. Where the project has none and `package.json` `type` is not `module`, write the template as `eslint.config.mjs`. Keep the project's `type` as it is.
 - `.dependency-cruiser.cjs` — only where `src/` has layers. Add `no-circular`, `no-unresolvable` and the missing `options`; keep each existing rule.
 - A workflow — where the project has one with the same job, add the missing steps to it; else write the template.
@@ -73,18 +79,18 @@ mise exec -- bun install
 mise exec -- bun run ci
 ```
 
-Report each failure of `bun run ci` with the first lines of its output. Where a failure comes from a config of the lint area that the project does not have (`tsconfig.json`, the ESLint config), tell the user to run `/ts-dev:ts-setup lint`. Where `check:boundaries` reports `0 modules` cruised, report it with the pitfall of `standard.md` that names it. Fix a failure that the written files cause (a config that does not load, options that conflict), then run the gate again. Keep the project's code as it is: a new lint or type rule that fails on existing code is a finding for the user. Then check the area again, as in step 2.
+Report each failure of `bun run ci` with the first lines of its output. Where a failure comes from a config of the lint area that the project does not have (`tsconfig.json`, the ESLint config), tell the user to run `/ts-dev:ts-setup lint`. Where `check:boundaries` reports `0 modules` cruised, report it with the pitfall of `standard.md` that names it. Decide from the failure's message and the file it names whether the written files cause it (a config that does not load, options that conflict); fix such a failure, then run the gate again. Leave the git state as it is: no `git stash`, `checkout`, `reset` or `restore` to compare with the old tree. Keep the project's code as it is: a new lint or type rule that fails on existing code is a finding for the user. Then check the area again, as in step 2.
 
 Done when the gate ran and each rule of the area has its new status.
 
 ## 6. Docs
 
-This skill ships no doc template. The project docs need this delta: the project's coding doc names dependency-cruiser and its rules, its testing doc names the test layers and the gate `bun run ci`, and `AGENTS.md` routes a tooling edit to `ts-dev:ts-standard`. Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, and add that delta with it. Where it is not, give the user the delta as a list.
+This skill ships no doc template. Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, and write with it only the docs delta that the user agreed to at step 3. Where it is not, give the user that delta as a list. A move of existing doc content is outside the delta: keep it for the report under "left for you".
 
-Done when the delta is written, or the user has the list.
+Done when the agreed delta is written, or the user has the list.
 
 ## 7. Report
 
-Report the files written and merged, the rules each fixes, each pin with its version and source (resolved or template), each dev dependency that step 4 added with the version in `package.json`, the gate result, the rules that still fail, and what the user does next. Where `src/` has layers, tell the user to run `/ts-dev:ts-arch-rules` to write the layer rules. Commit nothing.
+Report the files written and merged, the rules each fixes, each pin with its version and source (resolved or template), each dev dependency that step 4 added with the version in `package.json`, the gate result, the rules that still fail, and under "left for you" what the user does next, each move of existing doc content included. Where `src/` has layers, tell the user to run `/ts-dev:ts-arch-rules` to write the layer rules. Commit nothing.
 
 Done when the report names each rule of the area as pass, fixed, still failing, or n-a.

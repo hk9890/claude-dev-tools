@@ -13,9 +13,9 @@ argument-hint: "[--file]"
 ## 1. Find the project
 
 - `<repo>` is the output of `git rev-parse --show-toplevel`. It holds `.github/workflows/`.
-- `<module>` is the directory of `go.mod`: `<repo>` where it holds a `go.mod`, else ask the user. It holds every other file of the standard.
+- The modules: where `<repo>` holds a `go.work`, its `use` directories; else the directory of `go.mod`, `<repo>` where it holds a `go.mod`, else ask the user. Each module holds every other file of the standard, and step 3 judges each module.
 
-Done when `<module>` is known and holds a `go.mod`.
+Done when each module is known and holds a `go.mod`.
 
 ## 2. Read the standard
 
@@ -25,7 +25,7 @@ Done when you hold every rule id of the standard.
 
 ## 3. Judge each rule
 
-For each rule, read the files that its "How to check" names, and decide `pass`, `fail` or `n-a`. Evidence is `path:line`, or the name of the file or key that is missing.
+For each rule, read the files that its "How to check" names, and decide `pass`, `fail` or `n-a`. A rule that breaks any part of its "How to check" is `fail`. Apply the departure line at the top of the standard. Evidence is `path:line` with the checked keys quoted, or the name of the file or key that is missing.
 
 Done when every rule id has a status and evidence.
 
@@ -36,7 +36,7 @@ Report one table, the `fail` rows first, then `n-a`, then `pass`:
 | Rule | Status | Evidence |
 |---|---|---|
 
-Under the table, name the fix: `/go-dev:go-arch-rules` for `go-arch`, and `/go-dev:go-setup` for each other failed rule.
+Under the table, name the fix: `/go-dev:go-arch-rules` for `go-arch`, and `/go-dev:go-setup` for each other failed rule. Say in one line that the audit judges the config and does not run the gate, and that `mise run quality` shows the findings in the code.
 
 Done when every rule id of the standard has one row.
 
