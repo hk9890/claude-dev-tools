@@ -79,6 +79,6 @@ Done when each finding of the run is in the report, each rule fired once on its 
 
 Commit the `.golangci.yml` files where the intro says to commit. Commit only where the project's gate is green; with a red gate, hold the commit and give the reason in the report.
 
-Report each rule written or replaced (name, files, and each deny entry with its desc), each clash with an existing rule, the commits, each current import that breaks a rule, and each statement depguard cannot express with its mechanism. Tell the user that `/go-dev:go-audit` checks the result.
+Report each rule written or replaced (name, files, and each deny entry with its desc), each clash with an existing rule, the commits, each current import that breaks a rule, each rule whose probe did not fire with the reason, each first-party package outside every layer, and each statement depguard cannot express with its mechanism. Tell the user that `/go-dev:go-audit` checks the result.
 
 Done when the report has each of these parts.

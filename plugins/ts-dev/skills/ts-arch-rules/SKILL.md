@@ -34,7 +34,7 @@ Where the doc names a layer that has no directory, or a directory under `src/` i
 
 Done when each statement of each layer doc is in your list with its anchor, and each `src/` directory is mapped to a layer or kept as a question.
 
-## 3. Write the rules
+## 3. Plan and ask
 
 For each statement, derive one rule for the `forbidden` list of `.dependency-cruiser.cjs`:
 
@@ -46,11 +46,17 @@ Give each rule a `name` in kebab-case, `severity: "error"`, and a `comment` that
 
 Where a statement is not an import rule, keep it for the report with the mechanism that the pitfalls of `standard.md` name for it.
 
-Show the user each rule to add, each `comment` to change with the old and the new text, and each clash, and ask the user to agree (AskUserQuestion, or a plain question). Then write the agreed rules; where the change workflow names a branch or worktree, create it before the first write.
+Show the user each rule to add, each `comment` to change with the old and the new text, each clash, and each question of step 2, and ask the user to agree (AskUserQuestion, or a plain question).
 
-Done when every agreed rule is written, or its clash is kept for the report, and each other statement is kept with its mechanism.
+Done when the user agreed to the plan, or to a part of it, and each other statement is kept with its mechanism.
 
-## 4. Check the current imports
+## 4. Write the rules
+
+Where the change workflow names a branch or worktree, create it before the first write. Write the agreed rules into `.dependency-cruiser.cjs`.
+
+Done when every agreed rule is written, and every rule the file held before is still in it.
+
+## 5. Check the current imports
 
 ```bash
 mise exec -- bunx depcruise --config .dependency-cruiser.cjs src
@@ -60,13 +66,13 @@ Where the output says `0 modules` cruised, stop and tell the user, with the pitf
 
 Done when depcruise ran and each violation is in your list.
 
-## 5. Report
+## 6. Report
 
 Commit `.dependency-cruiser.cjs` where the intro says to commit. Commit only where the project's gate is green; with a red gate, hold the commit and give the reason in the report. Then report:
 
 - Each rule written or changed: name, from → to, doc anchor.
 - Each clash from step 3: the derived rule and the existing rule of the same name.
-- Each violation from step 4.
+- Each violation from step 5.
 - Each statement that is not an import rule, with its mechanism.
 - Each question from step 2.
 - Where `docs/CODING.md` (or the layer doc) does not name dependency-cruiser and each rule, the lines to add.
