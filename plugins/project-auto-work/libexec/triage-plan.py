@@ -26,6 +26,8 @@ import sys
 
 SOURCE_LABEL = 'source:project-auto-work'
 DESIGN_LABEL = 'kind:design'
+# A bug or chore filed from an open proposal closes on a decision, as a task does.
+DECISION_LABEL = 'kind:decision'
 DESIGN_SUFFIX = '|design'
 PR_CAP = 3
 NO_FIX_VERDICTS = {'untrustworthy', 'not-auditable', 'not-runnable'}
@@ -36,7 +38,7 @@ WONTFIX_WORDS = ("won't fix", 'not planned', 'declined', 'rejected', 'duplicate'
 WONTFIX = re.compile(r"\s*(won'?t[ -]?fix|not planned|declined|rejected|duplicate|invalid|not a real)\b", re.I)
 STOP_REFILING = ('Later runs file an item again unless it is closed with a reason that starts with '
                  + ', '.join(f'"{w}"' for w in WONTFIX_WORDS)
-                 + ', or it is a task or doc closed for any reason. A fix PR closed without a merge is not opened again.')
+                 + f', or it is a task, a doc or a {DECISION_LABEL} item closed for any reason. A fix PR closed without a merge is not opened again.')
 DEDUP_LINE = re.compile(r'^dedup-key: (.+)$', re.M)
 
 
@@ -167,7 +169,7 @@ def place(item, tool, result, run_block):
     elif item['kind'] == 'question':
         item.update(tier=2, type='task', reason='question the run could not settle')
     elif open_props:
-        item.update(tier=2, type=work_type, reason='open proposal')
+        item.update(tier=2, type=work_type, reason='open proposal', decision=True)
     elif not props:
         item.update(tier=2, type=work_type, reason='finding without a proposal')
     else:
@@ -234,8 +236,9 @@ def pr_keys(prs):
 
 def decided(task):
     """A closed item whose close settles the matter for later runs: closed as won't-fix, or a
-    task or design doc, which closes on a decision rather than on a fix."""
-    return bool(WONTFIX.match(task.get('close_reason') or '')) or task.get('type') in ('task', 'doc')
+    task, a doc or an item filed from an open proposal, which closes on a decision rather than on a fix."""
+    return (bool(WONTFIX.match(task.get('close_reason') or '')) or task.get('type') in ('task', 'doc')
+            or DECISION_LABEL in (task.get('labels') or []))
 
 
 def is_design_task(task):
@@ -338,7 +341,8 @@ def main(argv=None):
             fixes += 1
             if fixes > PR_CAP:
                 item.update(tier=2, action='note' if item.get('existing') else 'file', reason=f'{item["reason"]}; not fixed: PR cap of {PR_CAP} reached')
-        item['labels'] = [SOURCE_LABEL, item['label'], scope_lbl] + ([DESIGN_LABEL] if item['tier'] == 3 else [])
+        item['labels'] = ([SOURCE_LABEL, item['label'], scope_lbl] + ([DESIGN_LABEL] if item['tier'] == 3 else [])
+                          + ([DECISION_LABEL] if item.get('decision') else []))
 
     os.makedirs(args.out, exist_ok=True)
     baseline = (result.get('raw') or {}).get('baseline') or {}

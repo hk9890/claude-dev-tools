@@ -101,6 +101,11 @@ class PlanTest(unittest.TestCase):
                              'proposals': [local]}}
         _, _, items = self.plan(result, tool='test-app')
         self.assertEqual((items['F1']['tier'], items['F1']['type']), (2, 'bug'))
+        self.assertIn('kind:decision', items['F1']['labels'])
+        tasks = [{'id': 't-bug', 'status': 'closed', 'type': 'bug', 'close_reason': 'Decided: keep the current export format',
+                  'labels': ['source:project-auto-work', items['F1']['label'], 'kind:decision']}]
+        _, _, again = self.plan(result, tasks, tool='test-app')
+        self.assertEqual((again['F1']['action'], again['F1']['existing']), ('skip', ['t-bug']))
 
     def test_closed_as_not_a_real_failure_is_decided(self):
         result = tt_result([finding('F1', axis='timing')], [settled('F1')])

@@ -91,7 +91,7 @@ const hooks = (agentImpl) => ({
     truthy('body prompt carries the failure', h.bodyPrompt(cfg, 3, 'mutant still survives').includes('mutant still survives'));
     const body = h.bodyPrompt(cfg, 3);
     truthy('body prompt asks for no dedup line', !body.includes('dedup-key'));
-    truthy('body prompt keeps tool metadata out of the body', /no tool metadata in the body: no dedup key, no repro flag/.test(body));
+    truthy('body prompt keeps tool metadata out of the body', /body holds only the four headings, in prose a reader outside the audit understands.*Tool metadata stays out of it: no dedup key, no repro flag/.test(body));
     truthy('body prompt has no doc headings', !body.includes('## Options') && !body.includes('## Recommendation'));
     truthy('body prompt has a design task say where the decision is recorded', /tier-3 item.*where the decision is recorded/.test(body));
     truthy('body prompt sets an injected-fault failure against the unchanged code',
