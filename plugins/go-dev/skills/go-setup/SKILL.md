@@ -59,7 +59,8 @@ For each failed rule, list the target to write or merge and the template it come
 
 - Keep a test tier task, its tag in `vet` and in `run.build-tags`, and its place in `quality` only where a test file has that tier tag.
 - Keep the `goreleaser` pin, the `release:check` task and its place in `quality` only where this run writes `.goreleaser.yaml` or `<module>` holds one.
-- List the docs delta of step 7: each target doc and what it gets.
+- List only the changes a failed rule requires. Offer any other change as a separate, optional item.
+- List the docs delta of step 7: each target doc, a new one included, what it gets, and each route. Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, before you list the delta, so that the plan names the files its rules give.
 - Where `<module>` is not `<repo>`, set `working_directory` of `jdx/mise-action` and `defaults.run.working-directory` of each workflow to the path of `<module>` under `<repo>`.
 
 Show the list and ask the user to agree (AskUserQuestion, or a plain question).
@@ -80,9 +81,9 @@ Done when each rule of the area passes, or each remaining failure is reported wi
 
 ## 7. Docs
 
-The docs delta: the project's testing doc names the test tiers and the gate `mise run quality`, and the file Claude Code loads routes an edit to the Go tooling to a Skill tool call with `go-dev:go-standard`: `AGENTS.md`, or, where `CLAUDE.md` exists and does not import `@AGENTS.md`, `CLAUDE.md` or the import added to it. Name that file in the delta.
+The docs delta: the project's testing doc (where the project has none, the new file the docs rules give) names the test tiers and the gate `mise run quality`, and the file Claude Code loads routes an edit to the Go tooling to a Skill tool call with `go-dev:go-standard`: `AGENTS.md`, or, where `CLAUDE.md` exists and does not import `@AGENTS.md`, `CLAUDE.md` or the import added to it. Name that file in the delta.
 
-Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, and write the agreed delta by its rules. Where the delta needs existing doc content moved or cut, keep that content and name the move as left for the user. Else list the delta for the user and write no doc.
+Write the agreed delta: the same files, routes and content as the plan of step 4, by the docs rules that loaded there. A file, route or section the plan did not list, and a move or cut of existing doc content, is left for the user. Where the docs rules did not load at step 4, list the delta for the user and write no doc.
 
 Done when the agreed delta is in the docs, or listed for the user.
 

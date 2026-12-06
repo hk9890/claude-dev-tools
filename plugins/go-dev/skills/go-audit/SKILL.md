@@ -25,7 +25,7 @@ Done when you hold every rule id of the standard.
 
 ## 3. Judge each rule
 
-For each rule, read the files that its "How to check" names, and decide `pass`, `fail` or `n-a`. A rule that breaks any part of its "How to check" is `fail`. Apply the departure line at the top of the standard. Evidence is `path:line` with the checked keys quoted, or the name of the file or key that is missing.
+For each rule, read the files that its "How to check" names, and decide `pass`, `fail` or `n-a`. A rule that breaks any part of its "How to check" is `fail`. Apply the departure line at the top of the standard. Evidence is `path:line` with the checked keys quoted, or the name of the file or key that is missing; for `go-arch`, quote each rule's name with its `desc` citation or allow-list comment, at its line.
 
 Done when every rule id has a status and evidence.
 

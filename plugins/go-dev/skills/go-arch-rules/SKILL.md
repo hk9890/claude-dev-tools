@@ -38,14 +38,14 @@ Done when each statement has its heading, and each first-party package has a lay
 
 For each statement that bans an import, write one depguard rule that avoids each pitfall of the standard:
 
-- `files` entries may also be `$all`, `$test` or `!$test`. Add `"!$test"` where the doc lets tests cross the layer. Where the doc is silent on tests, follow the scope of an existing guard test, else ask the user.
+- `files` entries may also be `$all`, `$test` or `!$test`. Add `"!$test"` where the doc lets tests cross the layer. Where the doc is silent on tests, follow the scope of an existing guard test. Where no guard test sets the scope either, stop before step 4 and ask the user whether tests are exempt, and write that rule only after the answer.
 - `deny` is a list of entries `{pkg, desc}`, one per banned package. Where files are exempt from some banned packages and not others, write one rule per banned package, each with its own exemption list.
 - Write an allow-only statement as rule `go-arch` of the standard says.
 - Each `desc` says the ban in a few words and cites the layer doc and heading: `<layer doc>#<anchor>`.
 
 For each statement that depguard cannot express, name its mechanism from the pitfalls.
 
-Done when each statement is a rule or is named with its mechanism.
+Done when each statement is a rule or is named with its mechanism, and the test scope of each rule comes from the doc, a guard test, or the user's answer.
 
 ## 4. Write the rules
 
