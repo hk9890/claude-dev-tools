@@ -8,21 +8,23 @@ argument-hint: "[layer-doc-path]"
 
 **Write the import rules of the documented layers.** Layer doc: $ARGUMENTS
 
-With no argument, find the layer doc from the project's `AGENTS.md` routing: the doc that its coding route names (usually `docs/CODING.md`), or an architecture doc that route links. Where `AGENTS.md` names none, ask the user which doc states the layers.
+Write only after the user agrees to the plan. Commit by the project's change workflow where its docs give one, and push or merge nothing; where they give none, commit nothing.
+
+With no argument, the layer docs are each doc that the project's `AGENTS.md` routes to, and each doc those docs link, that states an import rule (usually `docs/CODING.md`, or an architecture doc). Where none does, ask the user which doc states the layers.
 
 Read `<base directory for this skill>/../../references/standard.md`, the row `ts-arch` and the section "Pitfalls of dependency-cruiser", before you write a rule. The `../..` is the plugin-root layout: `ts-standard`, `ts-audit` and `ts-setup` read the same file. Where the file is missing, stop and tell the user.
 
 ## 1. Check the tools
 
-`<project>` is the output of `git rev-parse --show-toplevel` (the git top level), or the working directory outside a git repository. Run every command of this skill from `<project>`.
+`<project>` is the output of `git rev-parse --show-toplevel` (the git top level), or the working directory outside a git repository. Run every command of this skill from `<project>`. Run `git status --porcelain` and keep its output as `<before>`.
 
 Run each `bun` and `bunx` command of this skill as `mise exec -- …`, so that it runs the pinned Bun. Run `mise exec -- bun --version`; where it fails, stop and tell the user to install mise and run `mise install` where the mise config pins `bun`. Where `package.json` lists `dependency-cruiser` and `node_modules/.bin/depcruise` is missing, run `mise exec -- bun install`. Then run `node_modules/.bin/depcruise --version` and `test -f .dependency-cruiser.cjs`. Where either fails, stop and tell the user to run `/ts-dev:ts-setup tools`, which adds both where `src/` has layers. The local binary is the check: `bunx` downloads depcruise where it is not installed.
 
-Done when `bun` runs, the local depcruise prints a version and `.dependency-cruiser.cjs` exists.
+Done when `bun` runs, the local depcruise prints a version, `.dependency-cruiser.cjs` exists, and `<before>` is kept.
 
 ## 2. Read the layers
 
-Read the layer doc. Keep each statement about what a part of the code may or may not depend on, with its section anchor (`docs/CODING.md#layers`). Then read the tree: list the directories under `src/` that hold source, and the current edges:
+Read each layer doc. Keep each statement about what a part of the code may or may not depend on, with its section anchor (`docs/CODING.md#layers`). A section that only points to `.dependency-cruiser.cjs` states no rule: keep it as a question for the report. Then read the tree: list the directories under `src/` that hold source, and the current edges:
 
 ```bash
 mise exec -- bunx depcruise --config .dependency-cruiser.cjs --output-type text src
@@ -30,11 +32,11 @@ mise exec -- bunx depcruise --config .dependency-cruiser.cjs --output-type text 
 
 Where the doc names a layer that has no directory, or a directory under `src/` is in no layer, keep it as a question for the report.
 
-Done when each statement of the doc is in your list with its anchor, and each `src/` directory is mapped to a layer or kept as a question.
+Done when each statement of each layer doc is in your list with its anchor, and each `src/` directory is mapped to a layer or kept as a question.
 
-## 3. Write the rules
+## 3. Plan and ask
 
-For each statement, write one rule in the `forbidden` list of `.dependency-cruiser.cjs`:
+For each statement, derive one rule for the `forbidden` list of `.dependency-cruiser.cjs`:
 
 - A direct ban ("core does not import ui") — `from.path` and `to.path`, anchored at `^src/`.
 - A ban through other modules ("core never reaches the database driver") — `to.reachable: true`.
@@ -44,9 +46,17 @@ Give each rule a `name` in kebab-case, `severity: "error"`, and a `comment` that
 
 Where a statement is not an import rule, keep it for the report with the mechanism that the pitfalls of `standard.md` name for it.
 
-Done when every derived rule is written, or its clash is kept for the report, and each other statement is kept with its mechanism.
+Show the user each rule to add, each `comment` to change with the old and the new text, each clash, and each question of step 2, and ask the user to agree (AskUserQuestion, or a plain question).
 
-## 4. Check the current imports
+Done when the user agreed to the plan, or to a part of it, and each other statement is kept with its mechanism.
+
+## 4. Write the rules
+
+Where the change workflow names a branch or worktree, create it before the first write; in a new worktree, take `<project>` and `<before>` again inside it, and run each later command there. Write the agreed rules into `.dependency-cruiser.cjs`.
+
+Done when every agreed rule is written, and every rule the file held before is still in it.
+
+## 5. Check the current imports
 
 ```bash
 mise exec -- bunx depcruise --config .dependency-cruiser.cjs src
@@ -56,17 +66,16 @@ Where the output says `0 modules` cruised, stop and tell the user, with the pitf
 
 Done when depcruise ran and each violation is in your list.
 
-## 5. Report
+## 6. Report
 
-Report:
+Commit `.dependency-cruiser.cjs` where the intro says to commit. Commit only where the project's gate is green, and only the files this run wrote; with a red gate, or where a file this run wrote held uncommitted changes in `<before>`, hold the commit and give the reason in the report. Then report:
 
 - Each rule written or changed: name, from → to, doc anchor.
 - Each clash from step 3: the derived rule and the existing rule of the same name.
-- Each violation from step 4.
+- Each violation from step 5.
 - Each statement that is not an import rule, with its mechanism.
 - Each question from step 2.
 - Where `docs/CODING.md` (or the layer doc) does not name dependency-cruiser and each rule, the lines to add.
+- The commits.
 
-Commit nothing.
-
-Done when every statement of the layer doc appears in the report once.
+Done when every statement of each layer doc appears in the report once.
