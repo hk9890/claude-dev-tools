@@ -14,13 +14,13 @@ CGO_ENABLED = "0"
 
 [tasks.fmt]
 description = "Format Go source (goimports)"
-run = "goimports -local __MODULE__ -w ."
+run = "git ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' | xargs -r goimports -local __MODULE__ -w"
 
 [tasks."fmt:check"]
 description = "Fail if any file is not formatted"
 run = """
 # 2>&1 folds goimports' own diagnostics into $OUT so a broken run cannot pass.
-OUT=$(goimports -local __MODULE__ -l . 2>&1) || { echo "goimports failed:"; echo "$OUT"; exit 1; }
+OUT=$(git ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' | xargs -r goimports -local __MODULE__ -l 2>&1) || { echo "goimports failed:"; echo "$OUT"; exit 1; }
 if [ -n "$OUT" ]; then echo "unformatted:"; echo "$OUT"; exit 1; fi
 """
 

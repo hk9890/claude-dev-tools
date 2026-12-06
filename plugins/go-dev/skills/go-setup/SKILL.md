@@ -15,7 +15,7 @@ argument-hint: "[tools|lint|tests|ci|release|all]"
 | tools | `go-mise`, `go-gate`, `go-fmt` | `mise.toml` | the mise config |
 | lint | `go-lint` | `golangci.yml` | `<module>/.golangci.yml` |
 | tests | `go-tests` | the test tasks of `mise.toml`, `run.build-tags` of `golangci.yml` | the mise config, `<module>/.golangci.yml`, a rename of each tagged test file whose name does not end in `<tier>_test.go` |
-| ci | `go-ci`, `go-vuln` | `workflows/ci.yml`, `workflows/vuln.yml` | `<repo>/.github/workflows/` |
+| ci | `go-ci`, `go-vuln` | `workflows/ci.yml`, `workflows/vuln.yml`, the `vuln` and `quality` tasks of `mise.toml` | `<repo>/.github/workflows/`, the mise config |
 | release | `go-release` | `goreleaser.yaml`, the `goreleaser` pin and `release:check` task of `mise.toml` | `<module>/.goreleaser.yaml`, the mise config |
 
 The mise config is the one the standard names in `<module>`, else a new `<module>/.mise.toml`.
@@ -46,7 +46,7 @@ Fill only the placeholders that the templates of the failed rules hold.
 |---|---|
 | `__MODULE__` | the `module` line of `go.mod` |
 | `__BINARY__` | the directory under `cmd/`; where there are several or none, ask |
-| `__GO_VERSION__` | `mise latest go@1.N`, at the minor `1.N` of the `go` line of `go.mod` |
+| `__GO_VERSION__` | `mise latest go@1.N`, at the higher of the minor `1.N` of the `go` line of `go.mod` and `1.23` (the gate runs `go mod tidy -diff`, Go 1.23+). Where this raises the `go` line, tell the user at step 4 |
 | `__DEFAULT_BRANCH__` | `git symbolic-ref --short refs/remotes/origin/HEAD` without `origin/`, else ask |
 
 Resolve the current version of each other pin: `mise latest <tool>` for a tool in `[tools]` (for example `mise latest go:gotest.tools/gotestsum`), and for an action `gh api repos/<owner>/<action>/releases/latest --jq .tag_name`, then `gh api repos/<owner>/<action>/commits/<tag> --jq .sha`. Where a command fails, keep the pin of the template and name it in the report.
@@ -67,7 +67,7 @@ Done when the user agreed to the list, or to a part of it.
 
 ## 5. Write and merge
 
-Write a missing file from its template. Merge into a file that exists: add or change only the keys a failed rule names, and keep the rest of the project's content, such as extra tools, extra tasks and their order, depguard rules, extra workflow jobs and steps, and comments.
+Write a missing file from its template. Where `.golangci.yml` exists without `version: "2"`, run `mise exec -- golangci-lint migrate` in `<module>` before the merge. Merge into a file that exists: add or change only the keys a failed rule names, and keep the rest of the project's content, such as extra tools, extra tasks and their order, depguard rules, extra workflow jobs and steps, and comments.
 
 Done when each agreed file is written or merged and holds no `__` placeholder.
 

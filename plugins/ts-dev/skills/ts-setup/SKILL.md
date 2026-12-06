@@ -23,7 +23,7 @@ The rules are in `<base directory for this skill>/../../references/standard.md`.
 
 ## 1. Check the tools
 
-Run `command -v mise` and `command -v bun`. Where `mise` is missing, stop and tell the user to install it. Where `bun` is missing, go on: step 4 installs it with `mise install`.
+Run `command -v mise` and `command -v bun`. Where `mise` is missing, stop and tell the user to install it. Where `bun` is missing, go on: step 4 installs it with `mise install`. Run each `bun` command of this skill as `mise exec -- bun …`, so that it runs the pinned Bun.
 
 `<project>` is the output of `git rev-parse --show-toplevel`, or the working directory outside a git repository. Run every command of this skill from `<project>`. Where `<project>` has no `package.json`, stop and tell the user that this is not a JavaScript or TypeScript project.
 
@@ -39,13 +39,15 @@ Done when each rule of the area has a status and evidence.
 
 For each failed rule, name the template that fixes it and the project file it writes or merges. Where the area is `tools` or `all`, `src/` has layers and `.dependency-cruiser.cjs` is missing, plan it: `ts-gate` fails without it. Fill the placeholders from the project:
 
-- `__ENTRY__` — the entry file: `bin`, `module` or `main` in `package.json`, else `src/index.ts` where it exists. Where the project has no entry file, leave out the `build` script and the build step of `ci`, unless the user asks for a build.
+- `__ENTRY__` — the source entry: the `src/` file that `bin`, `module` or `main` in `package.json` maps to (`dist/cli.js` → `src/cli.ts`), else `src/index.ts` where it exists. Where the field points into an output directory, ask the user which `src/` file it is built from. Where the project has no entry file, leave out the `build` script and the build step of `ci`, unless the user asks for a build.
 - `__DEFAULT_BRANCH__` — `git symbolic-ref --short refs/remotes/origin/HEAD` without `origin/`, else `main`.
-- `__BUN_VERSION__` — the output of `mise latest bun`; where it fails, the `bun` version of the project's `.mise.toml`, else ask the user.
+- `__BUN_VERSION__` — the output of `mise latest bun`; where it fails, the `bun` version of the project's mise config, else ask the user.
 
 Resolve each action pin in the workflow templates to its current release: `gh api repos/<owner>/<repo>/releases/latest --jq .tag_name`, then `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`, and write the SHA with the tag as a comment. Where `gh` fails, keep the template pin and name it in the report.
 
-Show the user the plan: each file, write or merge, the rules it fixes, and the dev dependencies that step 4 adds. Ask the user to agree before you write.
+Where the `build` script runs `tsc`, name it in the plan with `ts-build` and propose the `build` script of `package-scripts.json`.
+
+Show the user the plan: each file, write or merge, the rules it fixes, the dev dependencies that step 4 adds, and each listed dev dependency older than the templates need (`eslint` 9.22, `typescript-eslint` 8, `typescript` 5), which step 4 upgrades. Ask the user to agree before you write.
 
 Done when the user agreed to the plan, or changed it.
 
@@ -54,24 +56,24 @@ Done when the user agreed to the plan, or changed it.
 Write each agreed file. Where the project file does not exist, copy the template and fill its placeholders. Where it exists, merge, and keep every part of the project's own:
 
 - `package.json` — add each missing script of `package-scripts.json`. Where a script of the same name exists, keep its commands and add only the missing step (`check` that does not run `lint` gets `&& bun run lint`). Keep `check:boundaries` only where `.dependency-cruiser.cjs` exists or this run writes it; where you drop it, also remove `&& bun run check:boundaries` from `check`.
-- `.mise.toml` — add or change only the `bun` line in `[tools]`.
-- `tsconfig.json` — set each option that `ts-tsconfig` names; keep the other options, `paths` and `include` entries.
-- `eslint.config.js` — add the typed blocks; keep the project's blocks after them. Where the config is `.mjs` or `.ts`, merge into that file. Where the project has no ESLint config and `package.json` `type` is not `module`, write the template as `eslint.config.mjs`. Keep the project's `type` as it is.
+- The mise config — add or change only the `bun` line in `[tools]`. Where the project has none, write the template as `.mise.toml`.
+- `tsconfig.json` — set each option that `ts-tsconfig` names, and set `module` to `esnext` where it is not `esnext` or `preserve`: `moduleResolution: bundler` needs it. Where the `build` script still runs `tsc`, leave `noEmit` unset and report the conflict. Keep the other options, `paths` and `include` entries.
+- The ESLint config — add the typed blocks to the one that exists; keep the project's blocks after them. Where the project has none and `package.json` `type` is not `module`, write the template as `eslint.config.mjs`. Keep the project's `type` as it is.
 - `.dependency-cruiser.cjs` — only where `src/` has layers. Add `no-circular`, `no-unresolvable` and the missing `options`; keep each existing rule.
 - A workflow — where the project has one with the same job, add the missing steps to it; else write the template.
 
-Then run `mise install`, so that `bun` is present. Then add each dev dependency that a written script or file uses and `package.json` does not list: `typescript` and `@types/bun` for `check:types` and `tsconfig.json`, `eslint` and `typescript-eslint` for `lint` and the ESLint config, `dependency-cruiser` for `check:boundaries`. Use `bun add -d`.
+Where mise reports that the config is not trusted, run `mise trust`: the user agreed to the file at step 3. Then run `mise install`, so that `bun` is present. Then add each dev dependency that a written script or file uses and `package.json` does not list: `typescript` and `@types/bun` for `check:types` and `tsconfig.json`, `eslint` and `typescript-eslint` for `lint` and the ESLint config, `dependency-cruiser` for `check:boundaries`. Use `mise exec -- bun add -d <pkg>`. Upgrade each dev dependency that the user agreed to at step 3 with `mise exec -- bun add -d <pkg>@latest`.
 
 Done when each agreed file is written or merged, no part of the project's own is lost, and `package.json` lists each dev dependency that the written files use.
 
 ## 5. Install and run the gate
 
 ```bash
-bun install
-bun run ci
+mise exec -- bun install
+mise exec -- bun run ci
 ```
 
-Report each failure of `bun run ci` with the first lines of its output. Where a failure comes from a config of the lint area that the project does not have (`tsconfig.json`, the ESLint config), tell the user to run `/ts-dev:ts-setup lint`. Where `check:boundaries` reports `0 modules` cruised, report it with the pitfall of `standard.md` that names it. Keep the project's code as it is: a new lint or type rule that fails on existing code is a finding for the user. Then check the area again, as in step 2.
+Report each failure of `bun run ci` with the first lines of its output. Where a failure comes from a config of the lint area that the project does not have (`tsconfig.json`, the ESLint config), tell the user to run `/ts-dev:ts-setup lint`. Where `check:boundaries` reports `0 modules` cruised, report it with the pitfall of `standard.md` that names it. Fix a failure that the written files cause (a config that does not load, options that conflict), then run the gate again. Keep the project's code as it is: a new lint or type rule that fails on existing code is a finding for the user. Then check the area again, as in step 2.
 
 Done when the gate ran and each rule of the area has its new status.
 

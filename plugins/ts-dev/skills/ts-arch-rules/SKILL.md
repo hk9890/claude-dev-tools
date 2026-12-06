@@ -16,16 +16,16 @@ Read `<base directory for this skill>/../../references/standard.md`, the row `ts
 
 `<project>` is the output of `git rev-parse --show-toplevel` (the git top level), or the working directory outside a git repository. Run every command of this skill from `<project>`.
 
-Run `command -v bun`, `node_modules/.bin/depcruise --version` and `test -f .dependency-cruiser.cjs`. Where `bun` is missing, stop and tell the user to install it (`mise install` where `.mise.toml` pins it). Where the local depcruise or `.dependency-cruiser.cjs` is missing, stop and tell the user to run `/ts-dev:ts-setup tools`, which adds both where `src/` has layers. The local binary is the check: `bunx` downloads depcruise where it is not installed.
+Run each `bun` and `bunx` command of this skill as `mise exec -- …`, so that it runs the pinned Bun. Run `mise exec -- bun --version`; where it fails, stop and tell the user to install mise and run `mise install` where the mise config pins `bun`. Where `package.json` lists `dependency-cruiser` and `node_modules/.bin/depcruise` is missing, run `mise exec -- bun install`. Then run `node_modules/.bin/depcruise --version` and `test -f .dependency-cruiser.cjs`. Where either fails, stop and tell the user to run `/ts-dev:ts-setup tools`, which adds both where `src/` has layers. The local binary is the check: `bunx` downloads depcruise where it is not installed.
 
-Done when the local depcruise prints a version and `.dependency-cruiser.cjs` exists.
+Done when `bun` runs, the local depcruise prints a version and `.dependency-cruiser.cjs` exists.
 
 ## 2. Read the layers
 
 Read the layer doc. Keep each statement about what a part of the code may or may not depend on, with its section anchor (`docs/CODING.md#layers`). Then read the tree: list the directories under `src/` that hold source, and the current edges:
 
 ```bash
-bunx depcruise --config .dependency-cruiser.cjs --output-type text src
+mise exec -- bunx depcruise --config .dependency-cruiser.cjs --output-type text src
 ```
 
 Where the doc names a layer that has no directory, or a directory under `src/` is in no layer, keep it as a question for the report.
@@ -49,7 +49,7 @@ Done when every derived rule is written, or its clash is kept for the report, an
 ## 4. Check the current imports
 
 ```bash
-bunx depcruise --config .dependency-cruiser.cjs src
+mise exec -- bunx depcruise --config .dependency-cruiser.cjs src
 ```
 
 Where the output says `0 modules` cruised, stop and tell the user, with the pitfall of `standard.md` that names it. For each violation, keep the rule, the importing file and the imported file. Leave the code and the rule as they are: a violation is a finding for the user, who decides whether the code or the doc is wrong.

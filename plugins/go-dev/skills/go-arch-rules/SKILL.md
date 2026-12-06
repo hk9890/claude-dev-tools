@@ -16,17 +16,18 @@ Read the standard at `<base directory for this skill>/../../references/standard.
 
 - `<repo>` is the output of `git rev-parse --show-toplevel`. The layer doc path is relative to it.
 - `<module>` is the directory of `go.mod`: `<repo>` where it holds a `go.mod`, else ask the user. `.golangci.yml` is in `<module>`, and each command of this skill runs in it.
-- `command -v go` exits 0. Else stop and tell the user to install Go, for example through mise.
+- Go: `mise exec -- go version`, else `go version`, runs. Else stop and tell the user to install Go, for example through mise. `<go>` is the form that worked.
 - golangci-lint v2: `mise exec -- golangci-lint version`, else `golangci-lint version`, prints 2.x. Else stop and offer `/go-dev:go-setup tools`. `<lint>` is the form that worked.
+- `.golangci.yml` has `version: "2"`. Else stop and offer `/go-dev:go-setup lint`.
 
-Done when `<module>` holds a `go.mod`, and go and `<lint>` both run.
+Done when `<module>` holds a `go.mod`, `<go>` and `<lint>` both run, and `.golangci.yml` has `version: "2"`.
 
 ## 2. Read the layers
 
 Read the layer doc. Note each statement about which layer may import which, with the heading it sits under. List the imports the code has now. `<tags>` is the `run.build-tags` list of `.golangci.yml`, joined by commas, else `integration,live`.
 
 ```bash
-go list -tags=<tags> -f '{{.ImportPath}}: {{join .Imports " "}} | {{join .TestImports " "}} {{join .XTestImports " "}}' ./...
+<go> list -tags=<tags> -f '{{.ImportPath}}: {{join .Imports " "}} | {{join .TestImports " "}} {{join .XTestImports " "}}' ./...
 ```
 
 Assign each first-party package to a layer of the doc.

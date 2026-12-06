@@ -20,6 +20,6 @@
     "noUnusedParameters": true,
     "types": ["bun"]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"],
+  "include": ["src", "test"],
   "exclude": ["node_modules", "dist"]
 }

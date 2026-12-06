@@ -22,7 +22,7 @@ export default defineConfig(
   // `any`, written or leaked in from an untyped dependency.
   {
     ...typed,
-    files: ["src/**/*.ts", "test/**/*.ts"],
+    files: ["{src,test}/**/*.{ts,tsx,mts,cts}"],
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-unsafe-assignment": "error",
@@ -37,7 +37,7 @@ export default defineConfig(
   // nobody awaits loses its error.
   {
     ...typed,
-    files: ["src/**/*.ts", "test/**/*.ts"],
+    files: ["{src,test}/**/*.{ts,tsx,mts,cts}"],
     rules: {
       "@typescript-eslint/no-misused-promises": [
         "error",
