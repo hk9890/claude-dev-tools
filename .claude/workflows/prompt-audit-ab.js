@@ -1,7 +1,7 @@
 export const meta = {
   name: 'prompt-audit-ab',
   description: "Run Claude Code's prompt audit on the given paths, A/B-test each finding that holds, and sort the findings into applied, dropped and needs-you",
-  whenToUse: "To act on a prompt audit of this marketplace's plugins with run evidence instead of judgement. args: {paths, reports, runs, jobs, model, out}; paths are repo paths such as plugins/x/skills/y; reports is a directory of earlier audit reports to read instead of a new audit; jobs is the test cases that run at once, each with all its 2 x runs sessions at once. Paid: 2 x runs sessions per finding that holds, plus the audit and about five agents per finding.",
+  whenToUse: "To act on a prompt audit of this marketplace's plugins with run evidence instead of judgement. args: {paths, reports, runs, jobs, model, out}; paths are repo paths such as plugins/x/skills/y; reports is a directory of earlier audit reports to read instead of a new audit; runs per arm is 3 by default and at least 2, since a check counts as better or worse only by a difference of 2 runs; jobs is the test cases that run at once, each with all its 2 x runs sessions at once. Paid: 2 x runs sessions per finding that holds, plus the audit and about five agents per finding.",
   phases: [
     { title: 'Prepare', detail: 'the output directory and a copy of HEAD as the old arm' },
     { title: 'Audit', detail: 'one audit per path, or one reader per earlier report' },
@@ -32,16 +32,19 @@ function normalizeArgs(raw) {
     if (a[key] !== undefined && a[key] !== null && !/^[A-Za-z0-9._/+@:-]+$/.test(a[key])) return { error: `${key} must be a path without spaces or shell characters: ${JSON.stringify(a[key])}` }
   }
   const out = { paths, reports: a.reports || null, out: a.out || null, model: a.model || DEFAULTS.model }
-  for (const key of ['runs', 'jobs']) {
+  for (const [key, least] of [['runs', MARGIN], ['jobs', 1]]) {
     const value = a[key] === undefined ? DEFAULTS[key] : Number(a[key])
-    if (!Number.isInteger(value) || value < 1 || value > 20) return { error: `${key} must be an integer from 1 to 20: ${a[key]}` }
+    if (!Number.isInteger(value) || value < least || value > 20) return { error: `${key} must be an integer from ${least} to 20: ${a[key]}` }
     out[key] = value
   }
   return out
 }
 
 // The decision rule. A check counts the runs of each arm whose answer is the good one.
-// worse: the new text gave the good answer in fewer runs; better: in more.
+// worse: the new text gave the good answer in at least MARGIN fewer runs; better: in at
+// least MARGIN more. A smaller difference is no change: one run can differ by chance.
+const MARGIN = 2
+
 function decide({ verify, tally, runs, checks }) {
   if (!tally) return { outcome: 'needs-you', reason: 'the test did not finish' }
   if (tally.error) return { outcome: 'needs-you', reason: `the grade failed: ${tally.error}` }
@@ -49,8 +52,8 @@ function decide({ verify, tally, runs, checks }) {
   if (!tally.checks || !tally.checks.length || tally.checks.length < checks) return { outcome: 'needs-you', reason: `the grade has ${tally.checks ? tally.checks.length : 0} of the ${checks} checks` }
   const short = tally.checks.find(c => c.oldAnswered < runs || c.newAnswered < runs)
   if (short) return { outcome: 'needs-you', reason: `the grader could not answer "${short.question}" for every run` }
-  const better = tally.checks.filter(c => c.newGood > c.oldGood)
-  const worse = tally.checks.filter(c => c.newGood < c.oldGood)
+  const better = tally.checks.filter(c => c.newGood - c.oldGood >= MARGIN)
+  const worse = tally.checks.filter(c => c.oldGood - c.newGood >= MARGIN)
   if (verify.owner === 'user') return { outcome: 'needs-you', reason: verify.ownerReason, better, worse }
   if (better.length && worse.length) return { outcome: 'needs-you', reason: 'better on one check, worse on another', better, worse }
   if (worse.length) return { outcome: 'dropped', reason: 'worse with the new text', better, worse }
@@ -207,7 +210,7 @@ if (typeof agent === 'function') {
   const prep = await agent(`Prepare an A/B run of prompt-audit findings, from the repository of the current directory.
 1. repoRoot is \`git rev-parse --show-toplevel\`; head is \`git rev-parse HEAD\`; isWorktree is whether <repoRoot>/.git is a file.
 2. Where \`git status --porcelain -- plugins scripts/claude-dev\` prints a line, return error: the old arm is HEAD, so plugin changes must be committed first.
-3. out is ${opts.out ? `\`${opts.out}\`` : 'the directory `mktemp -d "${TMPDIR:-/tmp}/prompt-audit-ab.XXXXXX"` makes'}; make it, and return its absolute path.
+3. out is ${opts.out ? `\`${opts.out}\`` : 'the directory `mktemp -d <your scratchpad directory>/prompt-audit-ab.XXXXXX` makes, or `mktemp -d "${TMPDIR:-/tmp}/prompt-audit-ab.XXXXXX"` where you have no scratchpad directory: later agents write files there with the file tools'}; make it, and return its absolute path.
 4. base is <out>/base: \`mkdir <out>/base && git archive HEAD .gitignore plugins scripts/claude-dev | tar -x -C <out>/base\` (the .gitignore keeps the files the sessions generate, such as plugins/*/tsconfig.json, out of every diff), then make it a git repository with one commit: \`git -C <out>/base init -q && git -C <out>/base add -A && git -C <out>/base -c user.name=ab -c user.email=ab@example.invalid commit -qm base\`.
 5. ${opts.reports ? `reportFiles: one entry per \`${opts.reports}/*.md\` file, with its absolute path and its target, the file name without .md and with each __ as /.` : 'reportFiles is an empty list.'}`, { label: 'prepare', phase: 'Prepare', schema: PREPARE, effort: 'low' })
   if (!prep || prep.error) return { error: prep ? prep.error : 'prepare failed' }

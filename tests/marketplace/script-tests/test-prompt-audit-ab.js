@@ -79,7 +79,10 @@ function stubRuntime(answers, runArgs) {
   const d = (verify, t) => h.decide({ verify, tally: t, runs: 3 }).outcome;
   eq('better on a check: applied', 'applied', d(auto, tally(check('a', 0, 3), check('b', 3, 3))));
   eq('no change: applied', 'applied', d(auto, tally(check('a', 2, 2))));
-  eq('worse on a check: dropped', 'dropped', d(auto, tally(check('a', 3, 2), check('b', 1, 1))));
+  eq('worse by two runs on a check: dropped', 'dropped', d(auto, tally(check('a', 3, 1), check('b', 1, 1))));
+  eq('a difference of one run is no change', ['applied', 'no change in behaviour seen'],
+    (({ outcome, reason }) => [outcome, reason])(h.decide({ verify: auto, tally: tally(check('a', 3, 2), check('b', 1, 2)), runs: 3 })));
+  eq('runs below the margin are refused', true, Boolean(h.normalizeArgs({ paths: ['p'], runs: 1 }).error));
   eq('better and worse: needs you', 'needs-you', d(auto, tally(check('a', 0, 3), check('b', 3, 1))));
   eq('owner user: needs you even when better', 'needs-you', d({ owner: 'user', ownerReason: 'decision 0003' }, tally(check('a', 0, 3))));
   eq('a failed run: needs you', 'needs-you', d(auto, { failed: ['new-2'], checks: [check('a', 0, 3)] }));
