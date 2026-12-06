@@ -391,7 +391,7 @@ async function main() {
   truthy('renderFallbackMarkdown: its own output clears the usability floor',
     isUsableMarkdown(fb, { findings: [{}] }));
   truthy('renderFallbackMarkdown: with no mutations it says none were reported',
-    /## Mutating actions the drivers performed\n\nnone reported/.test(fb));
+    /## Mutating actions this run performed\n\nnone reported/.test(fb));
   const fbMut = renderFallbackMarkdown({ verdict: 'rough', findings: [] }, {
     repoRoot: '/repo', level: 'medium', focus: '',
     mutations: [{ iteration: 2, action: 'deleted record 7' }, { iteration: 3, action: 'reset the cache' }],
@@ -439,7 +439,9 @@ async function main() {
         const a = analystFor(iteration);
         return a === null ? null : { iteration, ...a };
       }
-      if (o.label && o.label.startsWith('confirm-')) return opts.confirmDies ? null : { reproduced: true, evidence: 'seen again' };
+      if (o.label && o.label.startsWith('confirm-')) {
+        return opts.confirmDies && opts.confirmDies(Number(o.label.split('-')[1])) ? null : { reproduced: true, evidence: 'seen again' };
+      }
       if (o.label && o.label.startsWith('janitor-')) return { summary: 'stopped a stray process' };
       if (o.label === 'synthesis' && opts.synthesisDies) return null;
       if (o.label === 'document') {
@@ -501,35 +503,43 @@ async function main() {
   truthy('orchestration: at low the driver is not sent break-it.md',
     !low.prompts.some((p, i) => low.labels[i] === 'driver-1' && p.includes('break-it.md')));
 
-  const deep = await runTest({ level: 'ultra' }, { analyst: (i) => (i === 1 ? finding() : { findings: [], questions: [], leads: [] }) });
+  const oneFinding = (i) => (i === 1 ? finding() : { findings: [], questions: [], leads: [] });
+  const launchedDriver = (i, prompt) => ({
+    iteration: i, launched: true, teardown_ok: true,
+    flows: [...prompt.matchAll(BATCH_IDS)].map((m) => ({ id: m[1], steps_taken: 's', observed: 'o', completed: true })),
+  });
+  const deep = await runTest({ level: 'ultra' }, { analyst: oneFinding });
   eq('orchestration: ultra re-runs each finding in isolation',
     1, deep.labels.filter((l) => l.startsWith('confirm-')).length);
   eq('orchestration: a reproduced finding is marked confirmed',
     'yes', deep.ret && deep.ret.raw && deep.ret.raw.findings[0].repro_confirmed);
 
-  // The confirm pass replays each finding's repro against the real data: the report must say
-  // those changes ran twice, and a confirm agent that died left its changes unknown.
-  const oneFinding = (i) => (i === 1 ? finding() : { findings: [], questions: [], leads: [] });
+  // The confirm pass replays each finding's repro against the real data: the report names
+  // each confirm run with its finding, as re-run or, where its agent died, as unknown.
+  const twoFindings = (i) => (i === 1 ? {
+    findings: ['alpha', 'beta'].map((title) => ({
+      title, what_was_done: 'd', expected: 'e', expected_source: 'README.md', actual: 'a', severity: 'minor', repro: 'r',
+    })),
+    questions: [], leads: [],
+  } : { findings: [], questions: [], leads: [] });
   const docOf = (run) => (run.ret && run.ret.report && run.ret.report.report_markdown) || '';
-  const ultraDoc = await runTest({ level: 'ultra' }, { analyst: oneFinding, document: () => null });
-  truthy('orchestration: at ultra the fallback says the confirm pass ran each repro a second time',
-    /re-ran each finding's repro in isolation/.test(docOf(ultraDoc)));
-  const mediumDoc = await runTest({ level: 'medium' }, { analyst: oneFinding, document: () => null });
-  truthy('orchestration: below ultra the fallback has no re-run line',
-    !/re-ran each finding's repro/.test(docOf(mediumDoc)));
-  const deadConfirm = await runTest({ level: 'ultra' }, {
-    analyst: oneFinding, confirmDies: true, document: () => null,
-    driver: (i, prompt) => ({
-      iteration: i, launched: true, teardown_ok: true,
-      flows: [...prompt.matchAll(BATCH_IDS)].map((m) => ({ id: m[1], steps_taken: 's', observed: 'o', completed: true })),
-    }),
+  const mixedConfirm = await runTest({ level: 'ultra' }, {
+    analyst: twoFindings, confirmDies: (n) => n === 2, document: () => null, driver: launchedDriver,
   });
-  truthy('orchestration: the fallback names a confirm run whose agent died as mutations unknown',
-    /- confirm run 1: mutations unknown \(confirmation agent died\)/.test(docOf(deadConfirm)) && !/none reported/.test(docOf(deadConfirm)));
-  truthy('orchestration: with every confirm agent dead the fallback has no re-run line',
-    !/re-ran each finding's repro/.test(docOf(deadConfirm)));
-  eq('orchestration: the result names the confirm run whose mutations are unknown',
-    '[1]', JSON.stringify(deadConfirm.ret && deadConfirm.ret.raw && deadConfirm.ret.raw.mutations_unknown_confirm_runs));
+  truthy('orchestration: the fallback names a confirm run that returned as re-run, with its finding',
+    /- confirm run 1 \("alpha"\): re-ran this repro/.test(docOf(mixedConfirm)));
+  truthy('orchestration: the fallback names a confirm run whose agent died as mutations unknown, with its finding',
+    /- confirm run 2 \("beta"\): mutations unknown \(confirmation agent died\)/.test(docOf(mixedConfirm))
+      && !/confirm run 2 \("beta"\): re-ran/.test(docOf(mixedConfirm)) && !/none reported/.test(docOf(mixedConfirm)));
+  eq('orchestration: the result lists each confirm run with its finding and whether it died',
+    '[{"run":1,"title":"alpha","died":false},{"run":2,"title":"beta","died":true}]',
+    JSON.stringify(mixedConfirm.ret && mixedConfirm.ret.raw && mixedConfirm.ret.raw.confirm_runs));
+  const ultraAgentDoc = await runTest({ level: 'ultra' }, { analyst: oneFinding });
+  truthy('orchestration: the document agent is given each confirm run to disclose',
+    ultraAgentDoc.prompts.some((p, i) => ultraAgentDoc.labels[i] === 'document' && /CONFIRM RUNS/.test(p) && /confirm run 1/.test(p)));
+  const mediumDoc = await runTest({ level: 'medium' }, { analyst: oneFinding, document: () => null });
+  truthy('orchestration: below ultra the fallback has no confirm-run line',
+    !/confirm run/.test(docOf(mediumDoc)));
 
   // A run that keeps finding things stops on the findings cap, not the ceiling. The danger
   // it guards is a report too long to act on in one pass; the danger IT introduces is a
@@ -627,10 +637,6 @@ async function main() {
 
   // A driver that dies may already have changed the user's data: the document must not
   // read as if nothing was touched.
-  const launchedDriver = (i, prompt) => ({
-    iteration: i, launched: true, teardown_ok: true,
-    flows: [...prompt.matchAll(BATCH_IDS)].map((m) => ({ id: m[1], steps_taken: 's', observed: 'o', completed: true })),
-  });
   const deadDriver = await runTest({ level: 'medium' }, {
     analyst: finding,
     driver: (i, prompt) => (i === 2 ? null : launchedDriver(i, prompt)),
