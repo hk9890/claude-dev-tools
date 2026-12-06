@@ -244,6 +244,10 @@ function renderFallbackMarkdown(report, meta) {
   const r = report || {}
   const m = meta || {}
   const sec = (title, lines) => (lines.length ? [`## ${title}`, '', ...lines, ''] : [])
+  const mutationLines = [
+    ...(m.mutations || []).map(x => `- iteration ${x.iteration}: ${x.action}`),
+    ...(m.deadDriverIterations || []).map(n => `- iteration ${n}: mutations unknown (driver died)`),
+  ]
   const findings = (r.findings || []).map((f, i) => [
     `### ${i + 1}. ${f.title} — ${f.severity}`,
     '',
@@ -274,9 +278,7 @@ function renderFallbackMarkdown(report, meta) {
     ...sec('What was NOT checked', (r.not_checked || []).map(c => `- ${c}`)),
     '## Mutating actions the drivers performed',
     '',
-    ...((m.mutations || []).length
-      ? m.mutations.map(x => `- iteration ${x.iteration}: ${x.action}`)
-      : ['none reported']),
+    ...(mutationLines.length ? mutationLines : ['none reported']),
     '',
   ].join('\n')
 }
@@ -608,7 +610,7 @@ if (typeof agent === 'function') {
   // Nothing downstream may receive a placeholder: SKILL.md writes this string to a file and
   // states its path, so an unusable one is a silently empty deliverable.
 
-  const writeDocument = async (report, context, mutations = []) => {
+  const writeDocument = async (report, context, mutations = [], deadDriverIterations = []) => {
     const doc = await agent(
       `Write the standalone report document for an exploratory application test of ${repoRoot}.\n` +
       `Writing this document is your ONLY job — the analysis is finished and is given to you below. Do not re-judge it, ` +
@@ -626,7 +628,7 @@ if (typeof agent === 'function') {
     const md = doc && doc.report_markdown
     if (isUsableMarkdown(md, report)) return md
     log(`Document agent returned ${md ? `${md.trim().length} chars` : 'nothing'} for ${((report && report.findings) || []).length} finding(s) — assembling the document from the structured report instead.`)
-    return renderFallbackMarkdown(report, { repoRoot, level, focus, mutations })
+    return renderFallbackMarkdown(report, { repoRoot, level, focus, mutations, deadDriverIterations })
   }
 
   // ── Abort helper — every abort IS a report, carrying the remediation.
@@ -757,6 +759,7 @@ if (typeof agent === 'function') {
     mutations: [],       // what the drivers actually did to the user's data
   }
   const failedIterations = []
+  const deadDriverIterations = []   // a driver that died never reported what it did to the data
   let stopReason = 'ceiling'
   let dryStreak = 0
 
@@ -822,6 +825,8 @@ if (typeof agent === 'function') {
 
     if (!observations || !observations.launched) {
       const why = observations ? 'could not launch the application' : 'died mid-run'
+      if (observations) (observations.mutating_actions || []).forEach(a => ledger.mutations.push({ iteration: i, action: a }))
+      else deadDriverIterations.push(i)
       const j = await janitor(i, why)
       if (j) log(`Janitor ${i}: ${j.summary}`)
       failedIterations.push(i)
@@ -1065,8 +1070,9 @@ if (typeof agent === 'function') {
     `THE APPLICATION: ${recon.app_summary}\n` +
     `MUTATING ACTIONS THE DRIVERS PERFORMED — include these, so the reader knows what happened to their data:\n` +
     `${JSON.stringify(ledger.mutations, null, 2)}\n` +
+    (deadDriverIterations.length ? `MUTATIONS UNKNOWN — the driver died in iteration(s) ${deadDriverIterations.join(', ')}, so what it did to the data was never reported; say so.\n` : '') +
     (drift ? `BUILD DRIFT the reader must be told about: ${drift}` : ''),
-    ledger.mutations)
+    ledger.mutations, deadDriverIterations)
 
   return {
     repoRoot,
