@@ -60,8 +60,8 @@ script deciding what counts as a claim, which is guessing.
      is the user's own, and synthesis raises the move of a legacy `.claude.local.md`.
 
    Every file is asked *belongs here?* of each unit of content against its ownership
-   contract, and accurate-but-misplaced content is a finding under *Ownership*. In a file
-   written for agents, each unit is also held against the hygiene *Cache* rule. Judged from
+   contract, and accurate-but-misplaced content is a belonging finding. In a file written
+   for agents, each unit is also asked whether it only copies what the code already declares. Judged from
    the text alone, this catches a doc that describes the code, not one that repeats a recipe
    the tests show. Accuracy is judged from the text: docs that contradict each other or
    themselves, and the unresolved links the manifest lists. Each agent returns the files it
@@ -108,7 +108,7 @@ Change them at the authoritative site. This table is the index, not the source.
 
 | Bar | Authoritative site |
 |---|---|
-| The authoring rules, the doc-set failure modes, the rules for any agent-read document, and each file's ownership contract | `instruction-writing:writing-project-docs`, whose files each read-review agent reads from `standardFiles`; which files get the per-unit cache question, and where its fix sends the unit, in `batchPrompt` in `review-docs.js`; `contractLines` there asks for the contract of the file's path and, for a topic doc under `docs/`, what every topic doc leaves out |
+| The authoring rules, the doc-set failure modes, the rules for any agent-read document, and each file's ownership contract | `instruction-writing:writing-project-docs`, whose files each read-review agent reads from `standardFiles` — the records agent too, which needs only the contract and the rules for any agent-read document, because the review names none of the files; which files get the per-unit cache question, and where its fix sends the unit, in `batchPrompt` in `review-docs.js`; `contractLines` there asks for the contract of the file's path and, for a topic doc under `docs/`, what every topic doc leaves out |
 | What a decision record is asked, the set, the route, and their severity | `recordsPrompt` in `review-docs.js`; the shape checks in `record_facts` and `tree_facts` in `manifest.py` |
 | Severity (`blocker` / `major` / `minor`) and the escalation rule | `batchPrompt` in `review-docs.js` |
 | What a batch agent reads, and how docs are packed | `batchPrompt`, `orderTargets`, `packBatches`, and `BATCH_BYTES` in `review-docs.js` |
@@ -150,7 +150,7 @@ the coverage record says how many were left unexamined rather than truncating si
 Two rules keep it honest:
 
 - **Attribution is by route wording.** A doc that gets skipped when its route is advisory is
-  a doc finding — the *Advisory route* failure mode, measured instead of guessed. A doc that
+  a doc finding — an advisory route, measured instead of guessed. A doc that
   gets skipped when its route is a hard obligation naming the triggering action is an
   observation about the agent, not a defect in the file. `AGENTS.md` is always in context and
   never Read, so its absence from a transcript means nothing; the destination doc is the

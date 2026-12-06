@@ -33,15 +33,16 @@ workflow returns a structured report; relay it, then apply what the user approve
    contracts and the authoring rules belong to `instruction-writing:writing-project-docs`.
    Call the Skill tool with `instruction-writing:writing-project-docs` now, even where it
    loaded earlier in this session; where the call answers that the skill is already loaded,
-   use that earlier load. `STANDARD_FILES` is each file its text tells a writer to read,
-   apart from its worked examples, made absolute against the "Base directory for this skill"
-   line of that load. Take every path from the load; never construct one and never search
-   the filesystem for the plugin: a sibling plugin's install directory is not derivable
-   from this one's, and a guess selects a stale cached version. If the skill is not installed,
+   use that earlier load. `STANDARD_FILES` is each file that load names as the standard,
+   each relative path joined as given to the "Base directory for this skill" line of that
+   load. Take every path from the load; never guess a directory and never search the
+   filesystem for the plugin: a sibling plugin's install directory is not derivable from
+   this one's, and a guess selects a stale cached version. If the skill is not installed,
    stop and say so — `project-review` declares it as a dependency, so a missing one means
    a broken install, not an optional extra.
 
-   Done when you hold `SKILL_DIR` and `STANDARD_FILES`, each an absolute path.
+   Done when you hold `SKILL_DIR`, and `STANDARD_FILES` holds every file the load names as
+   the standard, each an absolute path.
 
 3. Prepare the run — check the prerequisite, then mint a per-run scratch dir. The workflow
    writes its history extracts and session labels to that dir under deterministic names, so
@@ -156,10 +157,11 @@ workflow returns a structured report; relay it, then apply what the user approve
    states why the content stays, never what the audit said. Ask a yes or no for each line.
    Where the file is missing, or `AGENTS.md` does not route to it, say in the same question
    that a yes also creates the file, or the route. Write each "yes" line among the file's
-   decisions. Where the file is missing, create it in the form the standard's worked example
-   of `docs/DOCUMENTING.md` gives, with the lines among its decisions. Where `AGENTS.md` does
-   not route to it, add the route in the form the standard gives a route, in place of a route
-   for the same use case to `instruction-writing:writing-project-docs`. Each other open item that step 6
+   decisions. Where the file is missing, create it in the form of the worked example of
+   `docs/DOCUMENTING.md` that the step-6 load links to, with the lines among its decisions.
+   Where `AGENTS.md` does not route to it, add the route in the form the standard's worked
+   example of `AGENTS.md` gives its `docs/DOCUMENTING.md` route, in place of a route for the
+   same use case to `instruction-writing:writing-project-docs`. Each other open item that step 6
    did not apply gets no line, because no decision settles it: say that it comes back in the
    next audit.
 

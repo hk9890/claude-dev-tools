@@ -29,6 +29,8 @@ under discussion.
    `<base directory for this skill>/../../references/` (the `../../` is the layout, not a
    mistake) — single source of truth, cache, relevance, sediment, no-ops, negation.
 
+The files of steps 1, 3 and 4 are the standard: a skill that applies it reads all three.
+
 ## Done means
 
 Every section you added or changed has been held against its file's *Inside* / *Not inside*

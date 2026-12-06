@@ -17,7 +17,7 @@ export const meta = {
 // multi-agent run. Unit-tested via tests/project-review/script-tests/test-review-docs.js.
 // ---------------------------------------------------------------------------
 
-// The depth vocabulary is shared with project-review-codebase and test-tests: one
+// The depth vocabulary is shared with project-review-codebase: one
 // argument name, one token set, so a token learned at one skill means the same thing
 // at the next.
 const LEVELS = ['low', 'medium', 'high', 'ultra']
