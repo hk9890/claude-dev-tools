@@ -484,6 +484,29 @@ test_layout_unlisted_folder() {
   rm -rf "$tmp_dir"
 }
 
+# 24. Claude Code config path: a plugin file that names ~/.claude fails, with its
+#     file and line; the ${CLAUDE_CONFIG_DIR:-$HOME/.claude} form passes.
+test_config_path() {
+  local tmp_dir
+  tmp_dir=$(mktemp -d) || { printf 'FAIL: mktemp -d unavailable — fixture not built\n'; exit 1; }
+  mkdir -p "$tmp_dir/plugins/p/skills/s"
+  # shellcheck disable=SC2016
+  printf 'Run find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects".\n' > "$tmp_dir/plugins/p/skills/s/SKILL.md"
+  git -C "$tmp_dir" init -q
+  git -C "$tmp_dir" add -A
+
+  assert_exit "config-path: the CLAUDE_CONFIG_DIR form passes" 0 \
+    python3 "$SCRIPT" --repo-root "$tmp_dir" \
+      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-layout
+
+  printf 'Read ~/.claude/settings.json.\n' >> "$tmp_dir/plugins/p/skills/s/SKILL.md"
+  assert_output_contains "config-path: names the file and line of a bare ~/.claude" "plugins/p/skills/s/SKILL.md:2: names ~/.claude" \
+    python3 "$SCRIPT" --repo-root "$tmp_dir" \
+      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-layout
+
+  rm -rf "$tmp_dir"
+}
+
 # ── run all tests ─────────────────────────────────────────────────────────────
 
 test_live_repo_passes
@@ -509,6 +532,7 @@ test_section_ref_under_notes_parent
 test_section_ref_skips_deleted_tracked
 test_section_ref_walks_untracked_nested_root
 test_layout_unlisted_folder
+test_config_path
 
 printf '\n'
 printf 'Results: %d passed, %d failed\n' "$PASS" "$FAIL"
