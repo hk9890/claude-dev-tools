@@ -775,14 +775,14 @@ if (typeof agent === 'function') {
   // An agent that dies while it runs the application leaves it running against the user's
   // environment — ports held, connections open, possibly writing. Nothing else in the run
   // will clean that up, and the next run would launch a second instance on top of it.
-  const janitor = (who, why, label, phase) => agent(
+  const janitor = (who, why, label, phaseName) => agent(
     `You are the cleanup agent of an exploratory application test of ${repoRoot}. ` +
     `${who} ${why}, so the application may still be running.\n` +
     `Documented teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
     `Check whether the application is still running and stop it using the documented teardown. ` +
     `If nothing is running, do nothing. Do not kill unrelated processes, and do not touch the project's files.\n` +
     `Report in one short paragraph what you found and what you stopped.`,
-    { label, phase, schema: {
+    { label, phase: phaseName, schema: {
         type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'] } }
   )
 
@@ -1026,14 +1026,15 @@ if (typeof agent === 'function') {
   // synthesis cannot present one as checked in isolation.
   const notRerun = confirmRuns.filter(c => c.died).map(c => JSON.stringify(c.title))
   const confirmStatus = !dial.confirm ? 'not run'
+    : confirmRuns.length === 0 ? 'not run — no findings to confirm'
     : notRerun.length && notRerun.length === confirmRuns.length ? 'attempted, but every confirmation agent died'
     : notRerun.length ? `ran, but ${notRerun.length} of ${confirmRuns.length} confirmation agent(s) died`
     : 'ran'
-  const findingsNote = !dial.confirm ? ''
+  const findingsNote = !dial.confirm || confirmRuns.length === 0 ? ''
     : notRerun.length && notRerun.length === confirmRuns.length
       ? ` (none was re-run in isolation: the confirmation agent died for each of ${notRerun.join(', ')})`
     : notRerun.length
-      ? ` (each re-run in isolation except ${notRerun.join(', ')}, whose confirmation agent died, so it was not re-run)`
+      ? ` (each re-run in isolation except these, whose confirmation agents died, so they were not re-run: ${notRerun.join(', ')})`
     : ' (each already re-run in isolation)'
 
   const raw = await agent(
@@ -1058,7 +1059,7 @@ if (typeof agent === 'function') {
     `No flow ids, counts or run-specific words in subject: the triage step dedups across runs on it. Dedupe: the same problem seen twice is ONE finding with the strongest evidence. ` +
     `${dial.confirm
       ? 'repro_confirmed comes from the confirmation pass — never change it. A finding with repro_confirmed="no" stays in the report, presented as observed once and not reproduced, and cannot be a blocker. ' +
-        'Present a finding with repro_confirmed="not-run" as observed once and not re-checked, never as verified.'
+        'Present a finding with repro_confirmed="not-run" as observed once and not re-checked, never as verified; a proposal resting on it is open, not settled.'
       : 'repro_confirmed is "not-run" for every finding — no confirmation pass runs below level=ultra. Say so where findings are presented rather than implying each was verified.'}\n` +
     `2. questions: genuine ambiguity for a human to decide. Give each an id (Q1, Q2, …) and a subject, named by the same rule as a finding's subject. Keep them separate from findings; do not promote or demote between the two lists.\n` +
     `3. proposals: concrete actions — what to fix, what to document. Each tied to its finding or question: related_finding_id is that finding's or question's id. No code. ` +

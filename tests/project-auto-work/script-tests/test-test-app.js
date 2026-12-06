@@ -559,7 +559,11 @@ async function main() {
   truthy('orchestration: where every confirm agent died, synthesis is told which findings were not re-run',
     /none was re-run in isolation: the confirmation agent died for each of "alpha", "beta"/.test(deadSynth));
   truthy('orchestration: where some confirm agents died, synthesis names those as not re-run',
-    /except "alpha", whose confirmation agent died, so it was not re-run/.test(synthesisPrompt(firstConfirmDies)));
+    /except these, whose confirmation agents died, so they were not re-run: "alpha"/.test(synthesisPrompt(firstConfirmDies)));
+  const ultraNoFindings = await runTest({ level: 'ultra' });
+  truthy('orchestration: at ultra with no findings, synthesis is not told the confirm pass ran',
+    /repro-confirm=not run — no findings to confirm/.test(synthesisPrompt(ultraNoFindings))
+      && !/each already re-run/.test(synthesisPrompt(ultraNoFindings)));
   truthy('orchestration: where every confirm agent returned, synthesis is told each finding was re-run',
     /each already re-run in isolation/.test(synthesisPrompt(deep)) && /repro-confirm=ran\./.test(synthesisPrompt(deep)));
 
