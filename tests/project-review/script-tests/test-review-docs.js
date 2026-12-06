@@ -95,43 +95,35 @@ async function main() {
   ok('review-docs.js exposes its pure helpers');
 
   // ── normalizeArgs ────────────────────────────────────────────────────────────
-  const good = normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardDir: '/std' });
+  const STD = ['/std/rules.md', '/std/contracts.md', '/shared/hygiene.md'];
+  const good = normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: STD });
   eq('normalizeArgs: a valid config carries no error', null, good.error);
   eq('normalizeArgs: level defaults to medium', 'medium', good.level);
-  // The standard lives in another plugin, so all three artifacts hang off standardDir — never
-  // off scriptsDir, whose sibling directories belong to the reviewer, not the standard.
-  eq('normalizeArgs: the authoring rules resolve under the standard directory',
-    '/std/references/project-doc-guidelines.md', good.guidelinesFile);
-  eq('normalizeArgs: the ownership contracts resolve under the standard directory',
-    '/std/references/project-setup.md', good.setupFile);
-  // The hygiene rules are shared by both instruction-writing skills, so they sit at that
-  // plugin's root and the path climbs out of the skill. A review agent is spawned with paths
-  // and never loads the skill, so dropping this leaves the guidelines' redirects dead-ended.
-  eq('normalizeArgs: the shared hygiene rules climb to the standard plugin root',
-    '/std/../../references/writing-hygiene.md', good.hygieneFile);
-  eq('normalizeArgs: a trailing slash on standardDir does not double the separator',
-    '/std/references/project-doc-guidelines.md',
-    normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardDir: '/std/' }).guidelinesFile);
+  // The standard lives in another plugin, which names its own files: the workflow takes the
+  // list as given and builds no path into that plugin.
+  eq('normalizeArgs: the standard files pass through as given', STD, good.standardFiles);
   // The batch agents are handed `${repoRoot}/${path}` to Read.
   eq('normalizeArgs: a trailing slash on repoRoot is dropped', '/r',
-    normalizeArgs({ repoRoot: '/r/', scriptsDir: '/s/scripts', standardDir: '/std' }).repoRoot);
+    normalizeArgs({ repoRoot: '/r/', scriptsDir: '/s/scripts', standardFiles: STD }).repoRoot);
 
   // The regression the seam exists for: args arriving as a JSON STRING must be parsed,
   // or every field is undefined and the run dies at "undefined/manifest.py".
   eq('normalizeArgs: JSON-string payload is parsed (undefined-manifest regression guard)',
     '/parsed/root',
-    normalizeArgs('{"repoRoot":"/parsed/root","scriptsDir":"/s/scripts","standardDir":"/std"}').repoRoot);
+    normalizeArgs('{"repoRoot":"/parsed/root","scriptsDir":"/s/scripts","standardFiles":["/std/rules.md"]}').repoRoot);
 
   truthy('normalizeArgs: a missing repoRoot is rejected and named',
-    /repoRoot/.test(normalizeArgs({ scriptsDir: '/s/scripts', standardDir: '/std' }).error || ''));
+    /repoRoot/.test(normalizeArgs({ scriptsDir: '/s/scripts', standardFiles: STD }).error || ''));
   truthy('normalizeArgs: a missing scriptsDir is rejected and named',
-    /scriptsDir/.test(normalizeArgs({ repoRoot: '/r', standardDir: '/std' }).error || ''));
+    /scriptsDir/.test(normalizeArgs({ repoRoot: '/r', standardFiles: STD }).error || ''));
   // Without it the read-review agents lose the authoring rules and every file loses its
   // ownership contract — the audit would still run and quietly grade against nothing.
-  truthy('normalizeArgs: a missing standardDir is rejected and named',
-    /standardDir/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts' }).error || ''));
-  truthy('normalizeArgs: a relative standardDir is rejected',
-    /absolute path/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardDir: 'rel/std' }).error || ''));
+  truthy('normalizeArgs: a missing standardFiles is rejected and named',
+    /standardFiles/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts' }).error || ''));
+  truthy('normalizeArgs: an empty standardFiles is rejected and named',
+    /standardFiles/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: [] }).error || ''));
+  truthy('normalizeArgs: a relative path in standardFiles is rejected',
+    /absolute paths/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: ['/std/rules.md', 'rel/std.md'] }).error || ''));
   truthy('normalizeArgs: non-JSON string is rejected', normalizeArgs('not json').error);
   truthy('normalizeArgs: undefined is rejected', normalizeArgs(undefined).error);
 
@@ -145,16 +137,16 @@ async function main() {
   // `cost` was renamed to `level`. Silently ignoring it hands a caller who asked for an
   // ultra audit a medium one and reports raw.level 'medium'.
   truthy('normalizeArgs: the renamed `cost` argument is rejected, not silently dropped',
-    /level/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardDir: '/std', cost: 'ultra' }).error || ''));
+    /level/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: STD, cost: 'ultra' }).error || ''));
   eq('normalizeArgs: the received keys are echoed for diagnosis',
     ['repoRoot', 'scriptDir'], normalizeArgs({ repoRoot: '/r', scriptDir: '/s' }).receivedKeys);
 
   // An unsubstituted "<SCRATCH>" placeholder is truthy and would slip past a bare falsy
   // check, then be created inside the repo the audit promised not to touch.
   truthy('normalizeArgs: a relative scratchDir is rejected',
-    /absolute path/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardDir: '/std', scratchDir: '<SCRATCH>' }).error || ''));
+    /absolute path/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: STD, scratchDir: '<SCRATCH>' }).error || ''));
   eq('normalizeArgs: an absolute scratchDir is accepted', null,
-    normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardDir: '/std', scratchDir: '/tmp/x' }).error);
+    normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: STD, scratchDir: '/tmp/x' }).error);
 
   // ── the shared level vocabulary ──────────────────────────────────────────────
   for (const lvl of ['low', 'medium', 'high', 'ultra']) {
@@ -305,7 +297,7 @@ async function main() {
 
   // ── recordsPrompt ────────────────────────────────────────────────────────────
   const recordsAsk = recordsPrompt({
-    repoRoot: '/repo', setupFile: '/std/references/project-setup.md', hygieneFile: '/std/../../references/writing-hygiene.md',
+    repoRoot: '/repo', standardFiles: ['/std/rules.md', '/shared/hygiene.md'],
     records: recordTargets(recordFiles), hasAgents: true, privateLayout: false,
     tree: {
       flagged: [{ path: 'docs/decisions/0001-a.md', flags: ['11 lines under the heading, the contract allows 8'] }],
@@ -314,15 +306,16 @@ async function main() {
       not_records: [],
     },
   });
-  eq('recordsPrompt: the read list is the contract, the hygiene rules, AGENTS.md and every record — no other doc',
-    ['/std/references/project-setup.md', '/std/../../references/writing-hygiene.md', '/repo/AGENTS.md',
+  eq('recordsPrompt: the read list is the standard, AGENTS.md and every record — no other doc',
+    ['/std/rules.md', '/shared/hygiene.md', '/repo/AGENTS.md',
       '/repo/docs/decisions/0001-a.md', '/repo/docs/decisions/0002-b.md'],
     [...recordsAsk.matchAll(/^ {2}(\/\S+)$/gm)].map((m) => m[1]));
   truthy('recordsPrompt: the agent reads once and does not open the code',
     recordsAsk.includes('ONE parallel batch of Read calls') && recordsAsk.includes('no Bash, no Grep, no Glob, no other Read') &&
     recordsAsk.includes('You do not open the code'));
-  truthy('recordsPrompt: the contract is read from its block, not from memory',
-    recordsAsk.includes('headed `docs/decisions/`') && recordsAsk.includes('from the file rather than memory'));
+  truthy('recordsPrompt: the contract is read from the standard, not from memory',
+    recordsAsk.includes('the first 2 file(s) are the doc standard') &&
+    recordsAsk.includes('Its contract for `docs/decisions/`') && recordsAsk.includes('from the files rather than memory'));
   truthy('recordsPrompt: every manifest fact reaches the agent as a finding to report',
     recordsAsk.includes('docs/decisions/0001-a.md: 11 lines under the heading') &&
     recordsAsk.includes('number 0002 is on docs/decisions/0002-b.md and docs/decisions/0002-c.md') &&
@@ -336,11 +329,11 @@ async function main() {
   // The manifest flags a MADR file in the tree on each status line and on its length; read
   // as a record, those flags ask for every ADR to be cut down to 8 lines.
   truthy('recordsPrompt: a record in another format is sent out of the tree, not cut down',
-    recordsAsk.includes('Lifecycle, Route and Precedence lines') &&
+    recordsAsk.includes('where a record in another format goes') &&
     recordsAsk.includes('is misplaced, not a record to cut down') && recordsAsk.includes('skip questions 1 to 7 for it'));
   truthy('recordsPrompt: a record that misleads an agent that obeys it is major',
     /major: the record misleads[^\n]*two records in conflict[^\n]*a route that misses a path/.test(recordsAsk));
-  const bare = recordsPrompt({ repoRoot: '/repo', setupFile: '/s', hygieneFile: '/h', records: recordTargets(recordFiles), hasAgents: false, privateLayout: false,
+  const bare = recordsPrompt({ repoRoot: '/repo', standardFiles: ['/s'], records: recordTargets(recordFiles), hasAgents: false, privateLayout: false,
     tree: { flagged: [], duplicate_numbers: [], replaced_still_present: [], not_records: [] } });
   truthy('recordsPrompt: without manifest facts the block says none',
     bare.includes('count no lines yourself:\n  none\n'));
@@ -514,7 +507,7 @@ async function main() {
     };
     const { ret } = await load({
       agent,
-      args: { repoRoot: '/repo', scriptsDir: '/s/scripts', standardDir: '/std', scratchDir: '/tmp/sc', ...argOver },
+      args: { repoRoot: '/repo', scriptsDir: '/s/scripts', standardFiles: STD, scratchDir: '/tmp/sc', ...argOver },
       log: () => {},
       phase: () => {},
       parallel: async (thunks) => Promise.all(thunks.map((t) => t())),
@@ -581,21 +574,19 @@ async function main() {
     reviewPrompts[0].includes('Repo root: /repo'));
   truthy('read-review: every doc in the batch is on the read list by absolute path',
     ['/repo/docs/CODING.md', '/repo/AGENTS.md', '/repo/docs/A.md'].every((p) => reviewPrompts[0].includes(`  ${p}\n`)));
-  truthy('read-review: the authoring rules and hygiene rules are on the read list',
-    reviewPrompts[0].includes('/std/references/project-doc-guidelines.md') &&
-    reviewPrompts[0].includes('/std/../../references/writing-hygiene.md'));
   // The contract text is no longer in the manifest, so the agent must read it itself.
-  truthy('read-review: the ownership contracts are on the read list',
-    reviewPrompts.every((p) => p.includes('  /std/references/project-setup.md\n')));
-  truthy('read-review: a canonical file is sent to the contract block headed by its path',
-    reviewPrompts[0].includes('headed `docs/CODING.md` in project-setup.md') &&
-    reviewPrompts[0].includes('headed `AGENTS.md` in project-setup.md') &&
-    reviewPrompts[0].includes('headed `README.md` in project-setup.md'));
-  truthy('read-review: a contract line also names the topic-doc exclusions above the blocks',
-    reviewPrompts[0].includes('headed `docs/CODING.md` in project-setup.md, together with the topic-doc exclusions stated above the blocks'));
+  truthy('read-review: the standard files open every read list, and the prompt counts them',
+    reviewPrompts.every((p) => p.includes('\n  /std/rules.md\n  /std/contracts.md\n  /shared/hygiene.md\n')) &&
+    reviewPrompts[0].includes('the first 3 file(s) are the doc standard'));
+  truthy('read-review: a canonical file is sent to the contract the standard gives its path',
+    reviewPrompts[0].includes('what the standard says `docs/CODING.md` is for') &&
+    reviewPrompts[0].includes('what the standard says `AGENTS.md` is for') &&
+    reviewPrompts[0].includes('what the standard says `README.md` is for'));
+  truthy('read-review: a contract line for a topic doc also asks what every topic doc leaves out',
+    reviewPrompts[0].includes('what the standard says `docs/CODING.md` is for, holds and leaves out, together with what it says every topic doc under docs/ leaves out'));
   truthy('read-review: the root steering docs get no topic-doc exclusions',
-    reviewPrompts[0].includes('headed `AGENTS.md` in project-setup.md.\n') &&
-    reviewPrompts[0].includes('headed `README.md` in project-setup.md.\n'));
+    reviewPrompts[0].includes('what the standard says `AGENTS.md` is for, holds and leaves out.\n') &&
+    reviewPrompts[0].includes('what the standard says `README.md` is for, holds and leaves out.\n'));
   truthy('read-review: the standard says a non-standard doc has no contract block',
     reviewPrompts[0].includes('a NON-STANDARD doc has none'));
   truthy('read-review: a non-standard file is judged for placement, not against a contract',
@@ -885,7 +876,7 @@ async function main() {
   // An unparseable manifest must abort with its own error, not proceed on garbage.
   const { ret: badManifest } = await load({
     agent: async (_p, o) => (o.label.startsWith('manifest') ? 'no json here' : null),
-    args: { repoRoot: '/repo', scriptsDir: '/s/scripts', standardDir: '/std', scratchDir: '/tmp/sc' },
+    args: { repoRoot: '/repo', scriptsDir: '/s/scripts', standardFiles: STD, scratchDir: '/tmp/sc' },
     log: () => {},
     phase: () => {},
     parallel: async (thunks) => Promise.all(thunks.map((t) => t())),

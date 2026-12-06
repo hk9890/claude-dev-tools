@@ -42,8 +42,8 @@ import re
 import sys
 
 # ---------------------------------------------------------------------------
-# Canonical doc taxonomy — mirrors the authoring standard's project-setup.md
-# (instruction-writing:writing-project-docs). A new canonical doc has to be
+# Canonical doc taxonomy — mirrors the canonical doc set of the authoring standard,
+# instruction-writing:writing-project-docs. A new canonical doc has to be
 # registered in three plugins; see "Adding a canonical doc" in the
 # claude-dev-tools repo's docs/CODING.md.
 # ---------------------------------------------------------------------------

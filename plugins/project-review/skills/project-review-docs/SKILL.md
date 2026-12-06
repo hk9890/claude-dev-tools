@@ -32,15 +32,16 @@ workflow returns a structured report; relay it, then apply what the user approve
    The standard this review measures against is **not** in this plugin: the ownership
    contracts and the authoring rules belong to `instruction-writing:writing-project-docs`.
    Call the Skill tool with `instruction-writing:writing-project-docs` now, even where it
-   loaded earlier in this session. The "Base directory for this skill" line of its load is
-   `STANDARD_DIR`; where the call answers that the skill is already loaded, take the line
-   from that earlier load in this session. Take it from a load; never construct it and never search
+   loaded earlier in this session; where the call answers that the skill is already loaded,
+   use that earlier load. `STANDARD_FILES` is each file its text tells a writer to read,
+   apart from its worked examples, made absolute against the "Base directory for this skill"
+   line of that load. Take every path from the load; never construct one and never search
    the filesystem for the plugin: a sibling plugin's install directory is not derivable
    from this one's, and a guess selects a stale cached version. If the skill is not installed,
    stop and say so — `project-review` declares it as a dependency, so a missing one means
    a broken install, not an optional extra.
 
-   Done when you hold two absolute paths: `SKILL_DIR` and `STANDARD_DIR`.
+   Done when you hold `SKILL_DIR` and `STANDARD_FILES`, each an absolute path.
 
 3. Prepare the run — check the prerequisite, then mint a per-run scratch dir. The workflow
    writes its history extracts and session labels to that dir under deterministic names, so
@@ -55,7 +56,7 @@ workflow returns a structured report; relay it, then apply what the user approve
    command -v python3
    ```
    ```bash
-   ls "<STANDARD_DIR>/references/project-doc-guidelines.md" "<STANDARD_DIR>/references/project-setup.md" "<STANDARD_DIR>/../../references/writing-hygiene.md"
+   ls <each STANDARD_FILES path, quoted>
    ```
    ```bash
    mktemp -d "<session-tmp>/docreview-XXXXXX"
@@ -65,12 +66,11 @@ workflow returns a structured report; relay it, then apply what the user approve
    `permissions.blockWritesOutsideWorkingDirectories` the history agent's Write calls cannot
    reach `/tmp`.
 
-   Substitute the step-2 `STANDARD_DIR` value literally — the workflow derives the same three
-   paths from it and hands them to agents that never load the skill, so a path that does not
-   resolve here dead-ends there.
+   Substitute the step-2 `STANDARD_FILES` paths literally — the workflow hands them to agents
+   that never load the skill, so a path that does not resolve here dead-ends there.
 
    Where `command -v` prints nothing, `python3` is missing: stop and fall back to a manual
-   read. Where `ls` fails, the standard is incomplete under `STANDARD_DIR`: stop, because the
+   read. Where `ls` fails, a file of the standard is missing: stop, because the
    instruction-writing install is broken and the agents would review against fewer rules.
    Where `mktemp` fails, do not launch the workflow: without a scratch dir it falls back to
    the shared `/tmp/docreview-scratch`, where concurrent runs read each other's labels; fall
@@ -80,7 +80,7 @@ workflow returns a structured report; relay it, then apply what the user approve
 
 4. Invoke the **Workflow** tool:
    - `scriptPath`: `<SKILL_DIR>/workflows/review-docs.js`
-   - `args`: `{ "repoRoot": "<the step-1 path, made absolute>", "scriptsDir": "<SKILL_DIR>/scripts", "standardDir": "<STANDARD_DIR>", "level": "<the step-1 level>", "scratchDir": "<the absolute path printed above>" }`
+   - `args`: `{ "repoRoot": "<the step-1 path, made absolute>", "scriptsDir": "<SKILL_DIR>/scripts", "standardFiles": [<each STANDARD_FILES path, as a JSON string>], "level": "<the step-1 level>", "scratchDir": "<the absolute path printed above>" }`
    - `level` rungs. Every rung runs the same stages: the docs are packed into a few
      batches, and each batch agent reads its docs and the standard once, then judges them
      (`docs/CODING.md` judged as by an agent that arrives wanting to code). The decision
@@ -156,11 +156,10 @@ workflow returns a structured report; relay it, then apply what the user approve
    states why the content stays, never what the audit said. Ask a yes or no for each line.
    Where the file is missing, or `AGENTS.md` does not route to it, say in the same question
    that a yes also creates the file, or the route. Write each "yes" line among the file's
-   decisions. Where the file is missing, create it in the form of
-   `<STANDARD_DIR>/examples/docs/DOCUMENTING.md`: its opener names the standard's skill, and
-   its Decisions section holds the lines. Where `AGENTS.md` does not route to it, add the
-   route in the form of `<STANDARD_DIR>/examples/AGENTS.md`, in place of a route for the same
-   use case to `instruction-writing:writing-project-docs`. Each other open item that step 6
+   decisions. Where the file is missing, create it in the form the standard's worked example
+   of `docs/DOCUMENTING.md` gives, with the lines among its decisions. Where `AGENTS.md` does
+   not route to it, add the route in the form the standard gives a route, in place of a route
+   for the same use case to `instruction-writing:writing-project-docs`. Each other open item that step 6
    did not apply gets no line, because no decision settles it: say that it comes back in the
    next audit.
 
@@ -168,24 +167,16 @@ workflow returns a structured report; relay it, then apply what the user approve
    file wherever a line was written. With no yes, the step is done with nothing written.
 
 If `python3` is missing, `mktemp` fails, or the workflow cannot launch, read every doc in full by
-hand against all three parts of the standard — `<STANDARD_DIR>/references/project-setup.md`
-for what belongs in the file, `<STANDARD_DIR>/references/project-doc-guidelines.md`
-for how a doc set must be written, and
-`<STANDARD_DIR>/../../references/writing-hygiene.md` for the rules binding any document
-an agent reads, which the guidelines redirect to rather than restate. That last path
-climbs out of the skill because the two `instruction-writing` skills share it at their
-plugin root. State that the workflow did not run, and never report "docs look good" from
-mechanical checks alone.
+hand against every file in `STANDARD_FILES`: what belongs in each file, how a doc set must be
+written, and the rules binding any document an agent reads. State that the workflow did not
+run, and never report "docs look good" from mechanical checks alone.
 
 ## Rubric
 
-The standard is authored elsewhere and only applied here. `instruction-writing:writing-project-docs`
-owns `references/project-setup.md` (the canonical doc set and each file's audience /
-Inside / Not-inside ownership), `references/project-doc-guidelines.md` (the six named
-rules, the doc-set failure modes, and the bar each suggested fix must clear), and the
-worked `examples/`. Its plugin root owns `references/writing-hygiene.md` — single source
-of truth, cache, relevance, sediment, no-ops, negation — shared with
-`instruction-writing:writing-skills`.
+The standard is authored in `instruction-writing:writing-project-docs` and only applied
+here: the canonical doc set and each file's ownership contract, the authoring rules, the
+ways a doc set fails, the bar each suggested fix must clear, the rules binding any document
+an agent reads, and a worked example of each file.
 
 `references/project-doc-review-guidelines.md` describes what this review does — its
 stages, its severity bar, and the read-only contract each stage runs under. It is

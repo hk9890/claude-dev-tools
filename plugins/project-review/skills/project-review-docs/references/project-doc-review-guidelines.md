@@ -4,13 +4,11 @@ What `project-review-docs` does, stage by stage, and where each bar the agents a
 inlined. **Nothing loads this file.** The workflow carries its own prompts, so every bar
 described here has an authoritative home in code — change the code, and keep this in step.
 
-The standard the review measures against belongs to `instruction-writing`:
-`writing-project-docs/references/project-setup.md` (the canonical doc set and each file's
-Inside / Not-inside ownership), `writing-project-docs/references/project-doc-guidelines.md`
-(the six named authoring rules and the doc-set failure modes), the worked `examples/`, and
-`references/writing-hygiene.md` at that plugin's root (single source of truth, cache,
-relevance, sediment, no-ops, negation — shared with `writing-skills`, which is why the
-workflow reaches it with `../..`).
+The standard the review measures against belongs to `instruction-writing:writing-project-docs`:
+the canonical doc set and each file's ownership contract, the authoring rules and the ways a
+doc set fails, and the rules that bind any document an agent reads. The skill names the files
+that hold it; `SKILL.md` passes them to the workflow as `standardFiles`, and the review names
+none of them itself.
 
 ## Why it is built this way
 
@@ -110,16 +108,14 @@ Change them at the authoritative site. This table is the index, not the source.
 
 | Bar | Authoritative site |
 |---|---|
-| The six authoring rules, the doc-set failure modes | `instruction-writing:writing-project-docs`, loaded by each doc-batch agent; the records agent does not read them |
-| Single source of truth, cache, relevance, sediment, no-ops, negation | `references/writing-hygiene.md` at the `instruction-writing` plugin root, loaded by each read-review agent; which files get the per-unit *Cache* question, and where its fix sends the unit, in `batchPrompt` in `review-docs.js` |
-| Per-file ownership contract | `project-setup.md`, read by each read-review agent; `contractLines` in `review-docs.js` names the block headed by the file's path and, for a topic doc under `docs/`, the topic-doc exclusions above the blocks |
+| The authoring rules, the doc-set failure modes, the rules for any agent-read document, and each file's ownership contract | `instruction-writing:writing-project-docs`, whose files each read-review agent reads from `standardFiles`; which files get the per-unit cache question, and where its fix sends the unit, in `batchPrompt` in `review-docs.js`; `contractLines` there asks for the contract of the file's path and, for a topic doc under `docs/`, what every topic doc leaves out |
 | What a decision record is asked, the set, the route, and their severity | `recordsPrompt` in `review-docs.js`; the shape checks in `record_facts` and `tree_facts` in `manifest.py` |
 | Severity (`blocker` / `major` / `minor`) and the escalation rule | `batchPrompt` in `review-docs.js` |
 | What a batch agent reads, and how docs are packed | `batchPrompt`, `orderTargets`, `packBatches`, and `BATCH_BYTES` in `review-docs.js` |
 | Use case → doc, and the classifier's label vocabulary | `USE_CASES` in `review-docs.js` and `USE_CASE_DOCS` in `history.py` — two copies, because workflow scripts cannot import; pinned by `test-history.sh` |
 | What each level buys | `LEVEL_CONFIG` in `review-docs.js` |
 | History finding floor | `MIN_SEGMENTS_FOR_FINDING` in `review-docs.js` |
-| What a repo's recorded doc decisions may suppress | the decisions blocks in `batchPrompt` and in the synthesis prompt, `review-docs.js`; the *Recorded decisions* and *Declined findings* bullets of `docs/DOCUMENTING.md` in `project-setup.md` state the contract |
+| What a repo's recorded doc decisions may suppress | the decisions blocks in `batchPrompt` and in the synthesis prompt, `review-docs.js`; the standard's contract for `docs/DOCUMENTING.md` states what they may settle |
 | Overall verdict (`accurate` / `minor gaps` / `significant gaps` / `misleading`) | `REPORT_SCHEMA` and the synthesis prompt |
 
 ## The history stage
