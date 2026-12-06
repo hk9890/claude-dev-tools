@@ -240,6 +240,8 @@ function isUsableMarkdown(md, report) {
 // A deterministic document assembled from the structured report. The fallback when the
 // document agent fails or punts: less readable than agent-authored prose, but it always
 // contains the findings, which a placeholder does not.
+const CONFIRM_RERAN = "the confirm pass re-ran each finding's repro in isolation, so each change a repro makes to the data ran a second time"
+
 function renderFallbackMarkdown(report, meta) {
   const r = report || {}
   const m = meta || {}
@@ -248,6 +250,9 @@ function renderFallbackMarkdown(report, meta) {
     ...(m.mutations || []).map(x => ({ iteration: x.iteration, line: `- iteration ${x.iteration}: ${x.action}` })),
     ...(m.deadDriverIterations || []).map(n => ({ iteration: n, line: `- iteration ${n}: mutations unknown (driver died)` })),
   ].sort((a, b) => a.iteration - b.iteration).map(x => x.line)
+  const confirm = m.confirm || { ran: false, deadRuns: [] }
+  if (confirm.ran) mutationLines.push(`- ${CONFIRM_RERAN}`)
+  confirm.deadRuns.forEach(n => mutationLines.push(`- confirm run ${n}: mutations unknown (confirmation agent died)`))
   const findings = (r.findings || []).map((f, i) => [
     `### ${i + 1}. ${f.title} — ${f.severity}`,
     '',
@@ -610,7 +615,7 @@ if (typeof agent === 'function') {
   // Nothing downstream may receive a placeholder: SKILL.md writes this string to a file and
   // states its path, so an unusable one is a silently empty deliverable.
 
-  const writeDocument = async (report, context, mutations = [], deadDriverIterations = []) => {
+  const writeDocument = async (report, context, mutations = [], deadDriverIterations = [], confirm = { ran: false, deadRuns: [] }) => {
     const doc = await agent(
       `Write the standalone report document for an exploratory application test of ${repoRoot}.\n` +
       `Writing this document is your ONLY job — the analysis is finished and is given to you below. Do not re-judge it, ` +
@@ -628,7 +633,7 @@ if (typeof agent === 'function') {
     const md = doc && doc.report_markdown
     if (isUsableMarkdown(md, report)) return md
     log(`Document agent returned ${md ? `${md.trim().length} chars` : 'nothing'} for ${((report && report.findings) || []).length} finding(s) — assembling the document from the structured report instead.`)
-    return renderFallbackMarkdown(report, { repoRoot, level, focus, mutations, deadDriverIterations })
+    return renderFallbackMarkdown(report, { repoRoot, level, focus, mutations, deadDriverIterations, confirm })
   }
 
   // ── Abort helper — every abort IS a report, carrying the remediation.
@@ -958,6 +963,7 @@ if (typeof agent === 'function') {
   // ── Phase 3 — Repro-confirm (ultra only): re-run each finding alone
 
   let confirmed = ledger.findings.map(f => ({ ...f, repro_confirmed: 'not-run' }))
+  const confirm = { ran: false, deadRuns: [] }   // a confirm agent that died never said what it did to the data
 
   if (dial.confirm && ledger.findings.length > 0) {
     phase('Confirm')
@@ -978,6 +984,8 @@ if (typeof agent === 'function') {
         `Put what you actually observed in evidence, verbatim.`,
         { label: `confirm-${n + 1}`, phase: 'Confirm', schema: CONFIRM_SCHEMA }
       )
+      if (verdict) confirm.ran = true
+      else confirm.deadRuns.push(n + 1)
       confirmed.push({
         ...f,
         // A dead confirmation agent is not a failed reproduction. Saying "no" here would
@@ -1059,7 +1067,7 @@ if (typeof agent === 'function') {
     return {
       error: 'synthesis agent failed — findings were collected but no report was assembled',
       repoRoot, level, focus, scratchDir,
-      raw: { findings: confirmed, questions: ledger.questions, iterations: ledger.iterations, mutations: ledger.mutations, mutations_unknown_iterations: deadDriverIterations, not_checked: notChecked },
+      raw: { findings: confirmed, questions: ledger.questions, iterations: ledger.iterations, mutations: ledger.mutations, mutations_unknown_iterations: deadDriverIterations, mutations_unknown_confirm_runs: confirm.deadRuns, not_checked: notChecked },
     }
   }
 
@@ -1071,8 +1079,10 @@ if (typeof agent === 'function') {
     `MUTATING ACTIONS THE DRIVERS PERFORMED — include these, so the reader knows what happened to their data:\n` +
     `${JSON.stringify(ledger.mutations, null, 2)}\n` +
     (deadDriverIterations.length ? `MUTATIONS UNKNOWN — the driver died in iteration(s) ${deadDriverIterations.join(', ')}, so what it did to the data was never reported; say so.\n` : '') +
+    (confirm.ran ? `REPROS RUN TWICE — ${CONFIRM_RERAN}; say so.\n` : '') +
+    (confirm.deadRuns.length ? `MUTATIONS UNKNOWN — the confirmation agent died in confirm run(s) ${confirm.deadRuns.join(', ')}, so what it did to the data was never reported; say so.\n` : '') +
     (drift ? `BUILD DRIFT the reader must be told about: ${drift}` : ''),
-    ledger.mutations, deadDriverIterations)
+    ledger.mutations, deadDriverIterations, confirm)
 
   return {
     repoRoot,
@@ -1095,6 +1105,7 @@ if (typeof agent === 'function') {
       builds: ledger.builds,
       mutations: ledger.mutations,
       mutations_unknown_iterations: deadDriverIterations,
+      mutations_unknown_confirm_runs: confirm.deadRuns,
       findings: confirmed,
       questions: ledger.questions,
       not_checked: notChecked,
