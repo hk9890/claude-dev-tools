@@ -24,4 +24,4 @@ Where the Scripts line of the skill shows no python3, run `revier events` after 
 
 To act on the projects, for example to list the pull requests the user opened in them, take each checkout from `revier list --json <name>..` and run `git` or `gh` there under the rules of "Another project's source" in the skill. A line with `.host` and no `.host_project` is a project of that host with no link here, so it has no checkout here: report it by name and host.
 
-A conversation of a Claude agent on this machine is the transcript that `find ~/.claude/projects -maxdepth 2 -name '<session>.jsonl'` prints; no output means it is not on this machine. The format of a transcript is internal to Claude Code and can change. A conversation on a line with `.host` is on that host, out of reach from here.
+A conversation of a Claude agent on this machine is the transcript that `find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" -maxdepth 2 -name '<session>.jsonl'` prints; no output means it is not on this machine. The format of a transcript is internal to Claude Code and can change. A conversation on a line with `.host` is on that host, out of reach from here.

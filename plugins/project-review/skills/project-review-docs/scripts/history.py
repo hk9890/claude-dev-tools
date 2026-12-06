@@ -554,7 +554,8 @@ def cmd_evidence(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    default_projects = os.path.expanduser("~/.claude/projects")
+    config_dir = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    default_projects = os.path.join(config_dir, "projects")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("prompts", help="extract user messages for classification")

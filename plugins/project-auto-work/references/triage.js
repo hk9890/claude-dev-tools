@@ -32,7 +32,7 @@ function normalizeArgs(rawArgs) {
   const filed = numbers(parsed.filed)
   const match = numbers(parsed.match)
   const design = numbers(parsed.design)
-  // id -> whether the earlier item is a design doc
+  // id -> whether the earlier item is a design item
   const earlier = parsed.earlier && typeof parsed.earlier === 'object' && !Array.isArray(parsed.earlier) ? parsed.earlier : {}
   // Each fix runs the whole suite twice. Run fixes side by side only where the audit proved
   // two suite runs do not interfere.
@@ -154,12 +154,16 @@ function bodyPrompt(cfg, n, failedFix) {
     `its type, tier, reason, key and context. Read the code it names where that makes the body concrete.\n` +
     (failedFix ? `An unattended fix was attempted and failed: ${failedFix}. Say so in the body, so the next person does not repeat it.\n` : '') +
     `\nWrite the body to ${body}. Write for a reader with no access to the audit: name paths, symbols and commands, and paste the evidence verbatim.\n` +
-    `- type "doc" (a design question): headings ## Context, ## Options (each option with its cost), ## Recommendation ` +
-    `(the report's recommendation, or "No recommendation in the report.").\n` +
-    `- any other type: exactly the headings ## Context, ## Problem, ## Recommended action, ## Acceptance criteria. ` +
+    `- Exactly the headings ## Context, ## Problem, ## Recommended action, ## Acceptance criteria. ` +
     `Acceptance criteria are a "- [ ]" list, each item runnable by someone who was not there — for a surviving mutant: ` +
-    `"with this diff applied, <test_cmd> fails". For an open proposal, the Recommended action is the decision to make and its options.\n` +
-    `End ## Context with the exact line\n  dedup-key: <the item's key>\n` +
+    `"with this diff applied, <test_cmd> fails". For an open proposal, the Recommended action is the decision to make and its options. ` +
+    `For a tier-3 item (a design question), the criteria also say where the decision is recorded.\n` +
+    `- For a finding from a fault-injection probe (a timing or delay-injection finding), the Problem says the failure was seen only under ` +
+    `the injected fault at the named site, and what the unchanged code does, with the command for each; and the criteria name the check that ` +
+    `settles it, for example the test run N times on unchanged code under CPU load, and say that where the check shows no failure the issue ` +
+    `closes with a reason that starts "Not a real failure", so later runs do not file it again.\n` +
+    `- The body holds only the four headings, in prose a reader outside the audit understands; where the repro is not confirmed, say so in that prose. ` +
+    `Tool metadata stays out of it: no dedup key, no repro flag (repro_confirmed), no audit provenance line.\n` +
     `\nReturn the issue title: under 80 characters, naming the place and the weakness.`
   )
 }

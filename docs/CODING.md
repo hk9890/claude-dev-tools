@@ -48,6 +48,8 @@ Depend on a specific technology only where the dependency is declared:
 - A whole platform that is the point of the plugin → name the plugin for it, so the constraint is visible before install. `keep-awake-linux` is the worked example: logind is the point of the plugin, and where `systemd-inhibit` is absent its mod holds nothing and says so once in a toast.
 - A whole platform that is not the point of the plugin → name the platform in the description and the README row, and stop on any other platform at the first step that runs. `tui-dev` is the worked example: terminal UIs are its point, its sandbox is Linux-only, and its guide stops on any other OS.
 
+A path to Claude Code's own files (transcripts, settings) starts at `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, where Claude Code keeps them when the variable is set; `revier`'s `prompting.md` is the worked example. `mise run check-consistency` fails on a bare `~/.claude` under `plugins/`.
+
 A call of another plugin's skill says in plain words what the caller wants, and acts only on what that skill reports. It never names that skill's steps, sections or exact result words: their plugin changes them without notice. `tasks-start` is the worked example: it asks `revier:revier` to resume a session, and the resume steps stay in `revier`.
 
 ## Declaring plugin dependencies
