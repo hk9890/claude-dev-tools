@@ -50,7 +50,8 @@ any document without a pruning discipline.
 An instruction the model already obeys by default pays load to say nothing. The test — does this
 line change behaviour versus the default? — is model-relative, not reader-relative: two people
 disagreeing about a no-op disagree about the default, and settle it by running the document rather
-than by debate. A line can be perfectly relevant and still be a no-op.
+than by debate: `/instruction-writing:prove-change` runs the old and the new text on the
+repository's past tasks. A line can be perfectly relevant and still be a no-op.
 
 Hunt them sentence by sentence, and when one fails, delete the whole sentence rather than trim
 words from it.
