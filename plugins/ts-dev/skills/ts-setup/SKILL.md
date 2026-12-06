@@ -77,7 +77,7 @@ Done when the gate ran and each rule of the area has its new status.
 
 ## 6. Docs
 
-This skill ships no doc template. The project docs need this delta: `docs/CODING.md` names dependency-cruiser and its rules, `docs/TESTING.md` names the test layers and the gate `bun run ci`, and `AGENTS.md` routes a tooling edit to `ts-dev:ts-standard`. Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, and add that delta with it. Where it is not, give the user the delta as a list.
+This skill ships no doc template. The project docs need this delta: the project's coding doc names dependency-cruiser and its rules, its testing doc names the test layers and the gate `bun run ci`, and `AGENTS.md` routes a tooling edit to `ts-dev:ts-standard`. Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, and add that delta with it. Where it is not, give the user the delta as a list.
 
 Done when the delta is written, or the user has the list.
 

@@ -34,7 +34,7 @@ Done when mise runs and `<module>` holds a `go.mod`.
 
 ## 2. Find the failed rules
 
-Read the standard. For each rule of the chosen area, read the files that its "How to check" names, and decide `pass`, `fail` or `n-a`, as `/go-dev:go-audit` does. A departure with its reason written in the project's docs is a `pass`.
+Read the standard. For each rule of the chosen area, read the files that its "How to check" names, and decide `pass`, `fail` or `n-a`. A departure with its reason written in the project's docs is a `pass`.
 
 Done when each rule of the area has a status and evidence: `path:line`, or the missing file or key.
 
@@ -79,7 +79,7 @@ Done when each rule of the area passes, or each remaining failure is reported wi
 
 ## 7. Docs
 
-The docs delta: `docs/TESTING.md` names the test tiers and the gate `mise run quality`, and `AGENTS.md` routes an edit to the Go tooling to a Skill tool call with `go-dev:go-standard`.
+The docs delta: the project's testing doc names the test tiers and the gate `mise run quality`, and `AGENTS.md` routes an edit to the Go tooling to a Skill tool call with `go-dev:go-standard`.
 
 Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, and add the delta by its rules. Else list the delta for the user and write no doc.
 

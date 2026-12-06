@@ -1,6 +1,6 @@
 ---
 name: go-standard
-description: "The Go standard: the tools and techniques every Go project uses, for an edit to its tooling."
+description: "The Go standard: the tools and techniques every Go project uses."
 when_to_use: "Use before an edit to the tooling of a Go project: the .mise.toml tools or tasks, the golangci-lint config, the depguard rules, the test tiers, the CI, vulnerability-scan or GoReleaser config. Triggers on 'Go lint config', 'add a mise task to the Go project', 'Go CI workflow', 'goreleaser config'. Also loaded by name when a project's AGENTS.md routes an edit to it. Not for a check of the whole project (`/go-dev:go-audit`), a setup to the standard (`/go-dev:go-setup`), or import rules from the layer docs (`/go-dev:go-arch-rules`)."
 ---
 
