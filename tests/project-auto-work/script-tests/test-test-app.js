@@ -29,8 +29,9 @@
 //   - a dead synthesis agent returns an error whose raw keeps the mutating actions
 //   - a driver that dies or does not launch: the fallback document names its iteration
 //     as mutations unknown, or lists the mutations it reported
-//   - a confirm agent that dies: a janitor runs before the next confirm run, and synthesis
-//     names its finding as not re-run
+//   - a confirm agent that dies or leaves the application running: a janitor runs before
+//     the next confirm run, and a dead one's finding is named as not re-run
+//   - a janitor that dies: not_checked says the application may still be running
 //   - a broken runtime (no agent hook) fails loudly instead of no-op
 
 const fs = require('fs');
@@ -442,9 +443,11 @@ async function main() {
         return a === null ? null : { iteration, ...a };
       }
       if (o.label && o.label.startsWith('confirm-')) {
-        return opts.confirmDies && opts.confirmDies(Number(o.label.split('-')[1])) ? null : { reproduced: true, evidence: 'seen again' };
+        const run = Number(o.label.split('-')[1]);
+        if (opts.confirmDies && opts.confirmDies(run)) return null;
+        return { reproduced: true, evidence: 'seen again', teardown_ok: !(opts.confirmLeavesRunning && opts.confirmLeavesRunning(run)) };
       }
-      if (o.label && o.label.startsWith('janitor-')) return { summary: 'stopped a stray process' };
+      if (o.label && o.label.startsWith('janitor-')) return opts.janitorDies ? null : { summary: 'stopped a stray process' };
       if (o.label === 'synthesis' && opts.synthesisDies) return null;
       if (o.label === 'document') {
         return opts.document ? opts.document(prompt) : { report_markdown: '# report\n\n' + 'x'.repeat(4000) };
@@ -548,6 +551,23 @@ async function main() {
   eq('orchestration: no janitor runs after a confirm agent that returned',
     ['janitor-confirm-1'], firstConfirmDies.labels.filter((l) => l && l.startsWith('janitor-')));
 
+  const confirmLeftRunning = await runTest({ level: 'ultra' }, {
+    analyst: twoFindings, confirmLeavesRunning: (n) => n === 1, driver: launchedDriver,
+  });
+  truthy('orchestration: a janitor runs after a confirm agent that reports an incomplete teardown, before the next confirm run',
+    confirmLeftRunning.labels.indexOf('janitor-confirm-1') > confirmLeftRunning.labels.indexOf('confirm-1')
+      && confirmLeftRunning.labels.indexOf('janitor-confirm-1') < confirmLeftRunning.labels.indexOf('confirm-2'),
+    `labels: ${confirmLeftRunning.labels.join(', ')}`);
+
+  // A janitor that dies never stopped the application: the report says so, in code.
+  const janitorDies = await runTest({ level: 'ultra' }, {
+    analyst: twoFindings, confirmDies: (n) => n === 1, janitorDies: true, driver: launchedDriver,
+  });
+  truthy('orchestration: a dead janitor is named in not_checked as a cleanup that may have left the application running',
+    ((janitorDies.ret && janitorDies.ret.raw && janitorDies.ret.raw.not_checked) || [])
+      .some((s) => /after the confirmation agent of run 1 died mid-run — the cleanup agent died, so it may still be running/.test(s)),
+    JSON.stringify(janitorDies.ret && janitorDies.ret.raw && janitorDies.ret.raw.not_checked));
+
   // Synthesis is told only what the confirm runs that returned support.
   const synthesisPrompt = (run) => run.prompts[run.labels.indexOf('synthesis')] || '';
   const allConfirmDie = await runTest({ level: 'ultra' }, {
@@ -558,6 +578,9 @@ async function main() {
     !/each already re-run/.test(deadSynth) && !/repro-confirm=ran/.test(deadSynth), deadSynth.slice(0, 600));
   truthy('orchestration: where every confirm agent died, synthesis is told which findings were not re-run',
     /none was re-run in isolation: the confirmation agent died for each of "alpha", "beta"/.test(deadSynth));
+  truthy('orchestration: not_checked names each finding whose confirm agent died',
+    ['alpha', 'beta'].every((t) => ((allConfirmDie.ret && allConfirmDie.ret.raw && allConfirmDie.ret.raw.not_checked) || [])
+      .includes(`repro-confirmation of "${t}" — its confirmation agent died, so it was not re-run`)));
   truthy('orchestration: where some confirm agents died, synthesis names those as not re-run',
     /except these, whose confirmation agents died, so they were not re-run: "alpha"/.test(synthesisPrompt(firstConfirmDies)));
   const ultraNoFindings = await runTest({ level: 'ultra' });

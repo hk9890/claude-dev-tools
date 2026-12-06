@@ -310,7 +310,7 @@ function unreachedReason(stopReason, dial, level) {
 // `attemptedIds` and `exercisedIds` are deliberately different sets: a flow the driver tried
 // and could not complete was NOT never-reached, and reporting it that way would send the
 // reader looking for time that was never the problem.
-function notCheckedList({ level, dial, focus, monitoring, inventory, exercisedIds, attemptedIds, blocked, stopReason, failedIterations }) {
+function notCheckedList({ level, dial, focus, monitoring, inventory, exercisedIds, attemptedIds, blocked, stopReason, failedIterations, confirmRuns = [], failedCleanups = [] }) {
   const tried = new Set(attemptedIds || exercisedIds)
   const unreached = inventory.filter(f => f && f.id && !tried.has(f.id))
   return [
@@ -323,6 +323,8 @@ function notCheckedList({ level, dial, focus, monitoring, inventory, exercisedId
     ...(dial.aggression === 'happy-path' ? ['edge cases, malformed input, volume and interruption — level=low exercises documented happy paths only'] : []),
     ...(focus ? [`everything outside the requested focus (${focus})`] : []),
     ...failedIterations.map(n => `iteration ${n} — the agent did not complete, so its assigned flows produced no evidence`),
+    ...confirmRuns.filter(c => c.died).map(c => `repro-confirmation of "${c.title}" — its confirmation agent died, so it was not re-run`),
+    ...failedCleanups,
   ]
 }
 
@@ -497,8 +499,9 @@ const CONFIRM_SCHEMA = {
     reproduced: { type: 'boolean' },
     evidence: { type: 'string' },
     notes: { type: 'string' },
+    teardown_ok: { type: 'boolean' },
   },
-  required: ['reproduced', 'evidence'],
+  required: ['reproduced', 'evidence', 'teardown_ok'],
 }
 
 const REPORT_SCHEMA = {
@@ -775,16 +778,24 @@ if (typeof agent === 'function') {
   // An agent that dies while it runs the application leaves it running against the user's
   // environment — ports held, connections open, possibly writing. Nothing else in the run
   // will clean that up, and the next run would launch a second instance on top of it.
-  const janitor = (who, why, label, phaseName) => agent(
-    `You are the cleanup agent of an exploratory application test of ${repoRoot}. ` +
-    `${who} ${why}, so the application may still be running.\n` +
-    `Documented teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
-    `Check whether the application is still running and stop it using the documented teardown. ` +
-    `If nothing is running, do nothing. Do not kill unrelated processes, and do not touch the project's files.\n` +
-    `Report in one short paragraph what you found and what you stopped.`,
-    { label, phase: phaseName, schema: {
-        type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'] } }
-  )
+  const failedCleanups = []   // a janitor that died never stopped what it was sent to stop
+  const janitor = async (who, why, label, phaseName) => {
+    const j = await agent(
+      `You are the cleanup agent of an exploratory application test of ${repoRoot}. ` +
+      `${who} ${why}, so the application may still be running.\n` +
+      `Documented teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
+      `Check whether the application is still running and stop it using the documented teardown. ` +
+      `If nothing is running, do nothing. Do not kill unrelated processes, and do not touch the project's files.\n` +
+      `Report in one short paragraph what you found and what you stopped.`,
+      { label, phase: phaseName, schema: {
+          type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'] } }
+    )
+    if (j) log(`${label}: ${j.summary}`)
+    else {
+      log(`${label}: the cleanup agent died — the application may still be running.`)
+      failedCleanups.push(`that the application was stopped after ${who.toLowerCase()} ${why} — the cleanup agent died, so it may still be running`)
+    }
+  }
 
   for (let i = 1; i <= dial.ceiling; i++) {
     const batch = composeBatch(inventory, ledger.attempted, dial.flows)
@@ -836,8 +847,7 @@ if (typeof agent === 'function') {
       const why = observations ? 'could not launch the application' : 'died mid-run'
       if (observations) (observations.mutating_actions || []).forEach(a => ledger.mutations.push({ iteration: i, action: a }))
       else deadDriverIterations.push(i)
-      const j = await janitor(`The driver of iteration ${i}`, why, `janitor-${i}`, 'Loop')
-      if (j) log(`Janitor ${i}: ${j.summary}`)
+      await janitor(`The driver of iteration ${i}`, why, `janitor-${i}`, 'Loop')
       failedIterations.push(i)
       ledger.iterations.push(`iteration ${i}: ${why}${observations && observations.launch_notes ? ` — ${observations.launch_notes}` : ''}`)
       log(`Iteration ${i}: driver ${why}.`)
@@ -862,8 +872,7 @@ if (typeof agent === 'function') {
     ;(observations.mutating_actions || []).forEach(a => ledger.mutations.push({ iteration: i, action: a }))
 
     if (!observations.teardown_ok) {
-      const j = await janitor(`The driver of iteration ${i}`, 'reported an incomplete teardown', `janitor-${i}`, 'Loop')
-      if (j) log(`Janitor ${i}: ${j.summary}`)
+      await janitor(`The driver of iteration ${i}`, 'reported an incomplete teardown', `janitor-${i}`, 'Loop')
     }
 
     const analysis = await agent(
@@ -985,13 +994,12 @@ if (typeof agent === 'function') {
         `This runs the application for real and may mutate data, exactly as the original run did.\n` +
         `reproduced=true only if you observed the reported \`actual\` behaviour yourself. If the repro steps are too vague to follow, ` +
         `set reproduced=false and say so in notes — that is a fact about the finding's quality, and the report will show it.\n` +
-        `Put what you actually observed in evidence, verbatim.`,
+        `Put what you actually observed in evidence, verbatim. Set teardown_ok=false if the application, or anything it started, is still running after your teardown.`,
         { label: `confirm-${n + 1}`, phase: 'Confirm', schema: CONFIRM_SCHEMA }
       )
       confirmRuns.push({ run: n + 1, title: f.title, died: !verdict })
-      if (!verdict) {
-        const j = await janitor(`The confirmation agent of run ${n + 1}`, 'died mid-run', `janitor-confirm-${n + 1}`, 'Confirm')
-        if (j) log(`Janitor confirm-${n + 1}: ${j.summary}`)
+      if (!verdict || !verdict.teardown_ok) {
+        await janitor(`The confirmation agent of run ${n + 1}`, verdict ? 'reported an incomplete teardown' : 'died mid-run', `janitor-confirm-${n + 1}`, 'Confirm')
       }
       confirmed.push({
         ...f,
@@ -1013,7 +1021,7 @@ if (typeof agent === 'function') {
   const notChecked = notCheckedList({
     level, dial, focus, monitoring, inventory,
     exercisedIds: ledger.exercised, attemptedIds: ledger.attempted,
-    blocked: ledger.blocked, stopReason, failedIterations,
+    blocked: ledger.blocked, stopReason, failedIterations, confirmRuns, failedCleanups,
   })
 
   const drift = buildDrift(ledger.builds)
