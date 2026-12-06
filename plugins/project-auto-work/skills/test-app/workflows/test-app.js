@@ -1031,10 +1031,10 @@ if (typeof agent === 'function') {
     : 'ran'
   const findingsNote = !dial.confirm ? ''
     : notRerun.length && notRerun.length === confirmRuns.length
-      ? ` (none was re-run in isolation: the confirmation agent died for each of ${notRerun.join(', ')} — carry repro_confirmed through verbatim)`
+      ? ` (none was re-run in isolation: the confirmation agent died for each of ${notRerun.join(', ')})`
     : notRerun.length
-      ? ` (each re-run in isolation except ${notRerun.join(', ')}, whose confirmation agent died, so it was not re-run — carry repro_confirmed through verbatim)`
-    : ' (each already re-run in isolation — carry repro_confirmed through verbatim)'
+      ? ` (each re-run in isolation except ${notRerun.join(', ')}, whose confirmation agent died, so it was not re-run)`
+    : ' (each already re-run in isolation)'
 
   const raw = await agent(
     `Assemble the final report for the exploratory application test of ${repoRoot}. ` +
@@ -1058,7 +1058,7 @@ if (typeof agent === 'function') {
     `No flow ids, counts or run-specific words in subject: the triage step dedups across runs on it. Dedupe: the same problem seen twice is ONE finding with the strongest evidence. ` +
     `${dial.confirm
       ? 'repro_confirmed comes from the confirmation pass — never change it. A finding with repro_confirmed="no" stays in the report, presented as observed once and not reproduced, and cannot be a blocker. ' +
-        'A finding with repro_confirmed="not-run" was not re-run: present it as observed once and not re-checked, never as verified.'
+        'Present a finding with repro_confirmed="not-run" as observed once and not re-checked, never as verified.'
       : 'repro_confirmed is "not-run" for every finding — no confirmation pass runs below level=ultra. Say so where findings are presented rather than implying each was verified.'}\n` +
     `2. questions: genuine ambiguity for a human to decide. Give each an id (Q1, Q2, …) and a subject, named by the same rule as a finding's subject. Keep them separate from findings; do not promote or demote between the two lists.\n` +
     `3. proposals: concrete actions — what to fix, what to document. Each tied to its finding or question: related_finding_id is that finding's or question's id. No code. ` +
