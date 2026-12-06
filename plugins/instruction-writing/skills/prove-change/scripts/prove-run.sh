@@ -27,7 +27,7 @@
 # told that it is a test run in a copy. Its log is session.jsonl; `end` holds how it ended:
 # done, budget (it reached --budget), time (it reached --timeout) or failed. A rerun into
 # the same <out> removes the runs of the last one. <out>/DONE holds the exit status once
-# the script ends, on every path: 0 where each run ended done, budget or time, 1 where one
+# the script ends, on every path once --out is known: 0 where each run ended done, budget or time, 1 where one
 # failed, 2 for bad input.
 set -euo pipefail
 

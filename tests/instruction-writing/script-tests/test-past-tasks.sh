@@ -55,6 +55,8 @@ session "$P/$slug--claude-worktrees-wt/b.jsonl" s-old \
 # s-none: never meets it; s-sdk: a headless session; s-clear: /clear only before its task.
 session "$P/$slug/c.jsonl" s-none "$(user 'something else' 2026-03-03T10:00:00Z)" "$(tool Read '{"file_path":"/x/README.md"}')"
 session "$P/$slug/d.jsonl" s-sdk "$(user 'headless' 2026-03-03T10:00:00Z sdk-cli)" "$(tool Read "{\"file_path\":\"$T/repo/docs/TESTING.md\"}")"
+mkdir -p "$P/$slug-old"
+session "$P/$slug-old/g.jsonl" s-sibling "$(user 'a sibling repo' 2026-03-03T10:00:00Z)" "$(tool Read "{\"file_path\":\"$T/repo-old/docs/TESTING.md\"}")"
 session "$P/-elsewhere/e.jsonl" s-else "$(user 'other repo' 2026-03-03T10:00:00Z)" "$(tool Read "{\"file_path\":\"/o/docs/TESTING.md\"}")"
 session "$P/$slug/f.jsonl" s-skill \
   "$(user '/clear' 2026-03-04T10:00:00Z)" \
@@ -79,6 +81,8 @@ skill="$(CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo" plugins/demo/
 
 always="$(CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo" AGENTS.md --limit 2)"
 [[ "$(jq '.candidates | length' <<<"$always")" == 2 ]] && ok "AGENTS.md meets every session, up to --limit" || fail "always: $always"
+nested="$(CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo" sub/CLAUDE.md)"
+[[ "$(jq '.candidates | length' <<<"$nested")" == 0 ]] && ok "a nested CLAUDE.md meets only a session that reads it" || fail "nested: $nested"
 
 CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo" x --patch "$T/missing" >/dev/null 2>&1
 [[ $? == 2 ]] && ok "a missing patch exits 2" || fail "missing patch"

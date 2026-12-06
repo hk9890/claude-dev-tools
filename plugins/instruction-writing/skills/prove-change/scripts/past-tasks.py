@@ -8,8 +8,9 @@ ${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects, and keeps the interactive sessions
 "cli") only. A session met a changed path where a tool call read, edited or ran it: a Read,
 Edit or Write of the file, a Bash command that names it, a Skill call of the skill whose
 SKILL.md it is, or an Agent call of the agent it defines. A file Claude Code loads into
-every session (CLAUDE.md, AGENTS.md, CLAUDE.local.md, a file under .claude/rules/) meets
-every session at its first message.
+every session meets every session at its first message: the root CLAUDE.md, AGENTS.md and
+CLAUDE.local.md, and a file under .claude/rules/. The sessions are those of the checkout
+and of each worktree under its .claude/worktrees/.
 
 Prints JSON, newest session first, at most --limit (default 40):
   {"repo", "projects_dir", "sessions_read", "candidates": [{
@@ -33,7 +34,7 @@ import subprocess
 import sys
 import tempfile
 
-ALWAYS_LOADED = re.compile(r"(^|/)(CLAUDE\.md|AGENTS\.md|CLAUDE\.local\.md)$|^\.claude/rules/")
+ALWAYS_LOADED = re.compile(r"^(CLAUDE\.md|AGENTS\.md|CLAUDE\.local\.md)$|^\.claude/rules/")
 SKILL_FILE = re.compile(r"(?:^|/)skills/([^/]+)/SKILL\.md$")
 AGENT_FILE = re.compile(r"(?:^|/)agents/([^/]+)\.md$")
 STRIP = re.compile(r"<(system-reminder|local-command-stdout|local-command-stderr|local-command-caveat|"
@@ -73,7 +74,9 @@ def transcripts(root, projects_dir):
     files = []
     if os.path.isdir(projects_dir):
         for entry in os.listdir(projects_dir):
-            if entry == prefix or entry.startswith(prefix + "-"):
+            # A worktree Claude Code made sits under .claude/worktrees/; a bare "-" would
+            # also take a sibling repository whose name starts the same way.
+            if entry == prefix or entry.startswith(prefix + "--claude-worktrees-"):
                 files.extend(glob.glob(os.path.join(projects_dir, entry, "*.jsonl")))
     return sorted(files, key=os.path.getmtime, reverse=True)
 

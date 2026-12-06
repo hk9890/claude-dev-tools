@@ -285,7 +285,7 @@ Return each task with its directory, source, session, commit, a one-line summary
 1. With the Write tool, write ${task.dir}/run.sh with this one line, and \` --stubs ${task.dir}/stubs\` at its end only where that directory exists:
 ${command}
 2. Start it in the background with exactly this command: \`nohup bash ${task.dir}/run.sh > ${task.dir}/run.log 2>&1 &\`
-3. Wait until ${runs}/DONE exists, which the runner writes on every exit: \`timeout 540 bash -c 'until [ -f ${runs}/DONE ]; do sleep 15; done'\`, again and again.
+3. Wait until ${runs}/DONE exists, which the runner writes on every exit: \`timeout 540 bash -c 'until [ -f ${runs}/DONE ]; do sleep 15; done'\`, again and again, for at most ${Math.ceil(opts.timeout * opts.runs * 2 / 60) + 30} minutes in all. Where DONE is still missing then, the runner died: done is false.
 4. Return done (whether ${runs}/DONE exists), status (the number in DONE) and the last 20 lines of ${task.dir}/run.log.`, { label: `run:${change.id}/${task.id}`, phase: 'Run', schema: RUN, effort: 'low' }))
       if (!run || !run.done) return { task: task.id, tally: { error: `the runs did not finish${run ? `: ${run.logTail}` : ''}` } }
       if (run.status === 2) return { task: task.id, tally: { error: `the runner refused its input: ${run.logTail}` } }

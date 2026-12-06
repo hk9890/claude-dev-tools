@@ -7,7 +7,7 @@ argument-hint: "[audit] [path ...]"
 ---
 
 Prove a change to the text an agent reads by running it, not by judging it. The test runs
-in copies of the repository and changes nothing in it.
+in copies of the repository and leaves the repository itself as it is.
 
 ## Run the test
 
@@ -55,8 +55,12 @@ in copies of the repository and changes nothing in it.
 
 4. **Say what it costs, then start it.** Each change runs 3 tasks, each 3 times in the old
    copy and 3 times in the new: 18 headless sessions of at most 3 USD and 15 minutes each,
-   up to 12 at the same time, so at most 54 USD per change, and each finding of an audit
-   that holds is one change. Say this in one sentence, then call the **Workflow** tool:
+   up to 12 at the same time, so at most 54 USD of test sessions per change, plus the
+   agents that choose the tasks and grade the runs; each finding of an audit that holds is
+   one change. The sessions run with all permissions and the user's own settings: stubs
+   fake a push and the `gh` and `taskmgr` commands that write, and each session is told
+   to change nothing outside its copy. Say this in two sentences, then call the
+   **Workflow** tool:
    - `scriptPath`: `<SKILL_DIR>/workflows/prove-change.js`
    - `args`: `{ "repo": "<repo>", "scriptsDir": "<SKILL_DIR>/scripts", "out": "<out>", "paths": [<the paths>], "audit": [<the paths, in audit mode only>] }`
 
