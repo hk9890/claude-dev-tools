@@ -1,0 +1,29 @@
+name: security
+
+# Checks bun.lock against the advisory database. Kept out of the ci workflow and
+# out of the required checks: a new advisory makes this run fail without
+# blocking unrelated pull requests, and the weekly run finds advisories while
+# nothing merges. On a pull request it runs only where the dependencies change.
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - package.json
+      - bun.lock
+      - .github/workflows/security.yml
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      # bun audit reads bun.lock alone: no install step.
+      - run: bun audit

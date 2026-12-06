@@ -1,0 +1,29 @@
+name: ci
+
+# The pull request gate. The gate list is the `ci` script in package.json, so a
+# local `bun run ci` and this job run the same checks.
+on:
+  pull_request:
+  push:
+    branches: [__DEFAULT_BRANCH__]
+
+# A new push to a pull request branch cancels the run of its older commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The job runs code from the pull request, so it only reads.
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Bun at the version .mise.toml pins.
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - run: bun install --frozen-lockfile
+      - run: bun run ci
