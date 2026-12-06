@@ -1,56 +1,49 @@
 ---
 name: go-audit
-description: "Audit a Go module against the go-dev tooling standard and report each rule as pass, fail or n-a, with the evidence; --file files the failures as issues."
+description: "Audit a Go project against the go-dev standard and report each rule as pass, fail or n-a, with its evidence; --file files the failures as issues."
 user-invocable: true
 disable-model-invocation: true
 argument-hint: "[--file]"
 ---
 
-**Audit the Go module in the current project against the go-dev standard.** This is an audit: change no file.
+**Audit the Go project in the current repository against the go-dev standard.** This is an audit: change no file.
 
 **Argument:** $ARGUMENTS. `--file` files each failed rule as an issue (step 5). With no argument, report only.
 
-The standard is `<base directory for this skill>/../../references/standard.md`, and the script is `<base directory for this skill>/../../libexec/go-audit.py`. The `../..` is the plugin-root layout: `go-standard`, `go-setup` and `go-arch-rules` share these files.
+## 1. Find the project
 
-## 1. Check the tools
+- `<repo>` is the output of `git rev-parse --show-toplevel`. It holds `.github/workflows/`.
+- `<module>` is the directory of `go.mod`: `<repo>` where it holds a `go.mod`, else ask the user. It holds every other file of the standard.
 
-- `python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'` must exit 0. Else stop: the script needs Python 3.11 or later.
-- `command -v yq`: where it is missing, tell the user that the rules that read YAML report `skip`, and to install yq, for example with `mise use -g yq`.
-- `<project dir>` is the directory with the `go.mod` of the module: the repository root, else ask the user.
+Done when `<module>` is known and holds a `go.mod`.
 
-Done when Python 3.11+ is present and `<project dir>` is known.
+## 2. Read the standard
 
-## 2. Run the script
+Read `<base directory for this skill>/../../references/standard.md`. The `../..` is the plugin-root layout: `go-standard`, `go-setup` and `go-arch-rules` read the same file. Where the file is missing, stop and tell the user that the go-dev install is broken.
 
-```bash
-python3 "<base directory for this skill>/../../libexec/go-audit.py" --json <project dir>
-```
+Done when you hold every rule id of the standard.
 
-Exit 2 means bad usage or no `go.mod`: stop and give the user its message.
+## 3. Judge each rule
 
-Done when you hold one result per rule the script checks.
+For each rule, read the files that its "How to check" names, `.github/workflows/` in `<repo>` and every other file in `<module>`, and decide `pass`, `fail` or `n-a`. Evidence is `path:line`, or the name of the file or key that is missing. A departure with its reason written in the project's docs is a `pass`, and its evidence is the doc line.
 
-## 3. Judge the judgment rules
-
-Read the standard. For each rule marked **judgment**, and the judgment part of a rule the script checked, read the project files the rule names and decide pass or fail. Evidence is `path:line`. A rule the script checked keeps `pass` or `fail`: a failed judgment part turns its `pass` into `fail`, with the judged evidence added, and changes no `fail` or `n-a`. A judgment-only rule gets `judgment-pass` or `judgment-fail`.
-
-Done when every rule id in the standard has a status and evidence.
+Done when every rule id has a status and evidence.
 
 ## 4. Report
 
-Report one table. The `fail` and `judgment-fail` rows come first, ordered by severity `must`, `should`, `may`; then `skip`, then `n-a`, then the passes:
+Report one table, the `fail` rows first, then `n-a`, then `pass`:
 
-| Rule | Severity | Status | Evidence | Fix |
-|---|---|---|---|---|
+| Rule | Status | Evidence |
+|---|---|---|
 
-Status is `pass`, `fail`, `judgment-pass`, `judgment-fail`, `skip` or `n-a`. Fix is the area of the rule in the standard: `/go-dev:go-setup <area>`, or `/go-dev:go-arch-rules` for the area `arch-rules`. Under the table, give the reason of each `skip`.
+Under the table, name the fix: `/go-dev:go-arch-rules` for `go-arch`, and `/go-dev:go-setup` for each other failed rule.
 
 Done when every rule id of the standard has one row.
 
 ## 5. File the failures
 
-Only with `--file`. Where `tasks:tasks-core` is in your available skills, call the Skill tool with `tasks:tasks-core`, even where it loaded earlier in this session, and file one issue per failed `must` or `should` rule: one issue per rule, with every evidence site of it in that issue. The body names the rule id, its text and reason from the standard, the evidence, and the fix command from the table.
+Only with `--file`. Where `tasks:tasks-core` is in your available skills, call the Skill tool with `tasks:tasks-core`, even where it loaded earlier in this session, and file one issue per failed rule, with every evidence site of that rule. The body names the rule id, its rule and why from the standard, the evidence, and the fix command.
 
 Where `tasks:tasks-core` is not in your available skills, tell the user that filing is skipped because the `tasks` plugin is not installed, and that the table holds the same findings.
 
-Done when each failed `must` and `should` rule has one issue, or the user knows why filing was skipped.
+Done when each failed rule has one issue, or the user knows why filing was skipped.

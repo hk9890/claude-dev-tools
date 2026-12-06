@@ -1,11 +1,7 @@
 {
-  "type": "module",
-  "engines": {
-    "bun": ">=__BUN_VERSION__"
-  },
   "scripts": {
     "check:types": "tsc --noEmit",
-    "lint": "eslint src test",
+    "lint": "eslint .",
     "check:boundaries": "depcruise --config .dependency-cruiser.cjs src",
     "check": "bun run check:types && bun run lint && bun run check:boundaries",
     "build": "bun build __ENTRY__ --target bun --outdir dist",

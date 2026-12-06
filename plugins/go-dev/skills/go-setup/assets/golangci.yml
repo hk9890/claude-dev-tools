@@ -24,13 +24,15 @@ linters:
   #     # The import direction of the layers docs/CODING.md names. Each glob
   #     # starts at ${base-path}: depguard matches it against the absolute
   #     # path, and a checkout under a directory of the same name would match
-  #     # every file. A deny path is a prefix: end it with $ to deny one exact
-  #     # package.
+  #     # every file. A deny path is a prefix: `<path>$` denies one exact
+  #     # package, and `<path>$` with `<path>/` denies a package and its subtree.
   #     rules:
   #       core:
   #         files:
   #           - "${base-path}/internal/core/**"
   #           - "!$test"
   #         deny:
-  #           - pkg: __MODULE__/internal/adapter
+  #           - pkg: __MODULE__/internal/adapter$
+  #             desc: the core reaches a tool only through a port (docs/CODING.md#layers)
+  #           - pkg: __MODULE__/internal/adapter/
   #             desc: the core reaches a tool only through a port (docs/CODING.md#layers)

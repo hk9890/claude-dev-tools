@@ -4,35 +4,13 @@ go = "__GO_VERSION__"
 "go:golang.org/x/tools/cmd/goimports" = "0.52.0"
 "go:github.com/golangci/golangci-lint/v2/cmd/golangci-lint" = "2.14.0"
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.9.0"
-# Only where .goreleaser.yaml exists.
+# Only where the project ships binaries.
 goreleaser = "2.19.0"
 
 [env]
 CGO_ENABLED = "0"
 
-# ---- build -----------------------------------------------------------------
-
-[tasks.build]
-description = "Build the __BINARY__ binary into ./bin"
-# The -X targets are the ones .goreleaser.yaml sets; git describe gives the
-# same v-prefixed Version form as goreleaser's v{{ .Version }}.
-run = """
-VERSION=$(git describe --tags --always --dirty 2>/dev/null || echo dev)
-COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
-DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-PKG=__MODULE__/internal/build
-go build -trimpath -ldflags "-s -w -X $PKG.Version=$VERSION -X $PKG.Commit=$COMMIT -X $PKG.Date=$DATE" -o bin/__BINARY__ ./cmd/__BINARY__
-"""
-
-[tasks."release:check"]
-description = "Validate .goreleaser.yaml"
-run = "goreleaser check"
-
-[tasks."release:snapshot"]
-description = "Build the release archives into ./dist without publishing, signing or SBOMs"
-run = "goreleaser release --snapshot --clean --skip=sign,sbom"
-
-# ---- format / vet / lint / tidy / vuln -------------------------------------
+# ---- format / vet / lint / tidy / build ------------------------------------
 
 [tasks.fmt]
 description = "Format Go source (goimports)"
@@ -54,20 +32,25 @@ run = "go vet ./... && go vet -tags=integration ./... && go vet -tags=live ./...
 description = "golangci-lint at the pinned version"
 run = "golangci-lint run ./..."
 
-[tasks.tidy]
-description = "go mod tidy"
-run = "go mod tidy"
-
 [tasks."tidy:check"]
 description = "Fail if go.mod or go.sum is not tidy"
 run = "go mod tidy -diff"
+
+[tasks.build]
+description = "Build every package"
+run = "go build -trimpath ./..."
+
+# Only where the project ships binaries.
+[tasks."release:check"]
+description = "Validate .goreleaser.yaml"
+run = "goreleaser check"
 
 [tasks.vuln]
 description = "govulncheck (reaches the network; runs in its own workflow, not in quality)"
 run = "govulncheck ./..."
 
 # ---- tests -----------------------------------------------------------------
-# The race detector needs cgo, so each test task turns it on; the binary
+# The race detector needs cgo, so each test task turns it on; the build
 # itself stays cgo-free.
 
 [tasks.test]
@@ -90,24 +73,8 @@ run = "gotestsum --format testname -- -race -count=1 -tags=live ./..."
 [tasks."test:live".env]
 CGO_ENABLED = "1"
 
-[tasks."test:coverage:summary"]
-description = "Per-package coverage, least-covered first. Reports; gates nothing."
-run = """
-go test -coverprofile=coverage.out -covermode=atomic ./... >/dev/null 2>&1 || true
-go tool cover -func=coverage.out | awk '$1 != "total:" {print}' | sort -k3 -n | head -25
-go tool cover -func=coverage.out | grep total:
-rm -f coverage.out
-"""
-
-# ---- gates -----------------------------------------------------------------
+# ---- gate ------------------------------------------------------------------
 
 [tasks.quality]
-description = "Pre-commit gate: fmt + vet + lint + tidy + build + release check + unit and integration tests. CI runs it."
+description = "The one gate: fmt + vet + lint + tidy + build + release check + unit and integration tests. CI runs it."
 depends = ["fmt:check", "vet", "lint", "tidy:check", "build", "release:check", "test", "test:integration"]
-
-[tasks."quality:full"]
-description = "Pre-handoff gate: quality, then the live tests"
-# test:live runs after quality, not as a parallel dependency: mise stops the
-# other dependencies when one fails.
-depends = ["quality"]
-run = "mise run test:live"

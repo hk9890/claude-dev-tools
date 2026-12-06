@@ -208,26 +208,26 @@
     {
       "name": "go-dev",
       "source": "./plugins/go-dev",
-      "description": "Go projects to one tooling standard: a skill the model loads before it edits the lint config, mise tools and tasks, test tiers, CI or release workflow of a Go module, plus user-invoked skills that audit a module against the standard, set it up from templates (mise, golangci-lint, CI, a separate vulnerability scan, goreleaser), and write depguard import rules from the layers its docs name.",
+      "description": "One standard set of tools and techniques for Go projects: a skill the model loads before a tooling edit, and user-invoked skills that audit a project against it, set it up from templates, and write depguard import rules from the layers its docs name.",
       "version": "1.59.0",
       "author": {
         "name": "Hans Kohlreiter",
         "email": "hans.kohlreiter@gmail.com"
       },
       "category": "code-quality",
-      "keywords": ["go", "golang", "golangci-lint", "depguard", "mise", "goreleaser", "govulncheck", "standard", "audit"]
+      "keywords": ["go", "golang", "golangci-lint", "depguard", "mise", "standard"]
     },
     {
       "name": "ts-dev",
       "source": "./plugins/ts-dev",
-      "description": "Bun and TypeScript projects to one tooling standard: a skill the model loads before it edits the tsconfig, ESLint config, package scripts, test layout, CI or release workflow of a project, plus user-invoked skills that audit a project against the standard, set it up from templates (mise, tsconfig, ESLint, bun test, CI, a separate dependency audit), and write dependency-cruiser import rules from the layers its docs name.",
+      "description": "One standard set of tools and techniques for Bun and TypeScript projects: a skill the model loads before a tooling edit, and user-invoked skills that audit a project against it, set it up from templates, and write dependency-cruiser import rules from the layers its docs name.",
       "version": "1.59.0",
       "author": {
         "name": "Hans Kohlreiter",
         "email": "hans.kohlreiter@gmail.com"
       },
       "category": "code-quality",
-      "keywords": ["typescript", "bun", "eslint", "typescript-eslint", "dependency-cruiser", "tsconfig", "mise", "standard", "audit"]
+      "keywords": ["typescript", "bun", "eslint", "dependency-cruiser", "mise", "standard"]
     }
   ]
 }

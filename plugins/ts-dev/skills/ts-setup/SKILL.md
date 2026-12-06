@@ -1,60 +1,51 @@
 ---
 name: ts-setup
-description: "Bring a Bun + TypeScript project to the ts-dev tooling standard: write or merge the missing config from templates, install the tools, and run the gate."
+description: "Bring a Bun + TypeScript project to the ts-dev standard: merge the missing config from templates, install the tools, and run the gate."
 user-invocable: true
 disable-model-invocation: true
-argument-hint: "[tools|lint|tests|ci|release|all]"
+argument-hint: "[tools|lint|tests|ci|all]"
 ---
 
 **Bring the project to the standard.** Area: $ARGUMENTS
 
-With no argument, the area is `all`; with any other word, ask the user which area. Each area owns the rules that `standard.md` gives it, and the templates below.
+With no argument, the area is `all`. With a word that is not `tools`, `lint`, `tests`, `ci` or `all`, ask the user which area.
 
-The plugin-root files are `<base directory for this skill>/../../references/standard.md` (the rules) and `<base directory for this skill>/../../libexec/ts-audit.py` (the check). The `../..` is the plugin-root layout: `ts-standard`, `ts-audit` and `ts-arch-rules` use the same files. The templates are in `<base directory for this skill>/assets/`, at the path they take in the project:
+The rules are in `<base directory for this skill>/../../references/standard.md`. The `../..` is the plugin-root layout: `ts-standard`, `ts-audit` and `ts-arch-rules` read the same file. Where the file is missing, stop and tell the user. The templates are in `<base directory for this skill>/assets/`, each at the path it takes in the project. Each area owns these rules and templates:
 
-| area | templates |
-|---|---|
-| tools | `.mise.toml`, `package-scripts.json` (merges into `package.json`; it is not a file of the project), and the `.gitignore` lines `node_modules/` and `dist/` |
-| lint | `tsconfig.json`, `eslint.config.js`, `.dependency-cruiser.cjs` |
-| tests | `bunfig.toml`, `test/preload.ts` |
-| ci | `.github/workflows/ci.yml`, `.github/workflows/security.yml`, `.github/dependabot.yml` |
-| release | `.github/workflows/release.yml` |
+| area | rules | templates |
+|---|---|---|
+| tools | `ts-mise`, `ts-gate`, `ts-build` | `.mise.toml`, `package-scripts.json` (merges into `package.json`; it is not a file of the project), `.dependency-cruiser.cjs` (the base that `check:boundaries` runs, where `src/` has layers) |
+| lint | `ts-tsconfig`, `ts-eslint` | `tsconfig.json`, `eslint.config.js` |
+| tests | `ts-tests` | none: a gap is a finding for the user |
+| ci | `ts-ci`, `ts-audit-deps` | `.github/workflows/ci.yml`, `.github/workflows/security.yml` |
+
+`/ts-dev:ts-arch-rules` writes the layer rules of `ts-arch`.
 
 ## 1. Check the tools
 
-Run `python3 --version`, `command -v mise`, `command -v bun` and `yq --version`. Stop with install guidance where `python3` is missing or older than 3.11, or where `mise` is missing. Where `bun` is missing, go on: step 4 installs it with `mise install`. Where `yq` is missing or its output does not name mikefarah, tell the user that the audit reports the workflow and Dependabot rules `skip`, so step 2 judges them by reading the files.
+Run `command -v mise` and `command -v bun`. Where `mise` is missing, stop and tell the user to install it. Where `bun` is missing, go on: step 4 installs it with `mise install`.
 
-`<project>` is the output of `git rev-parse --show-toplevel`, or the working directory outside a git repository.
+`<project>` is the output of `git rev-parse --show-toplevel`, or the working directory outside a git repository. Run every command of this skill from `<project>`. Where `<project>` has no `package.json`, stop and tell the user that this is not a JavaScript or TypeScript project.
 
-Done when each tool is present or its gap is told to the user.
+Done when `mise` is present and `<project>` has a `package.json`.
 
-## 2. Audit
+## 2. Check the area
 
-```bash
-python3 "<base directory for this skill>/../../libexec/ts-audit.py" --json <project>
-```
+For each rule of the chosen area, read the files that its "how to check" in `standard.md` names, and decide pass, fail or n-a with `path:line` evidence. A rule that the project's docs depart from with a reason is n-a.
 
-Where it exits 2, stop and give the user its message. Where the Bun rules report `n-a` with the evidence "not a Bun project", stop and tell the user that this standard is for Bun projects. Read `standard.md`, and in the chosen area keep:
-
-- each `must` and `should` rule with status `fail`, and each judgment rule that fails when you read the project;
-- each rule with status `skip`: read the files it names and judge it; keep it where it fails;
-- each `may` rule with status `fail`, marked optional;
-- in the `release` area, `ts-release-workflow` with status `n-a` because the project has no release workflow, marked optional.
-
-Done when you have the list of failed and optional rules in the chosen area.
+Done when each rule of the area has a status and evidence.
 
 ## 3. Plan and ask
 
-For each failed rule, name the template that fixes it, and for each template the project file it writes or merges. Fill the placeholders from the project:
+For each failed rule, name the template that fixes it and the project file it writes or merges. Where the area is `tools` or `all`, `src/` has layers and `.dependency-cruiser.cjs` is missing, plan it: `ts-gate` fails without it. Fill the placeholders from the project:
 
-- `__PACKAGE__` — `name` in `package.json`.
-- `__ENTRY__` — the entry file: `bin`, `module` or `main` in `package.json`, else `src/index.ts` where it exists. Where the project has no entry file, leave out the `build` script, the `build` step of `ci`, and the `bun run build` step and the `dist/*` upload of `release.yml`, unless the user asks for a build.
+- `__ENTRY__` — the entry file: `bin`, `module` or `main` in `package.json`, else `src/index.ts` where it exists. Where the project has no entry file, leave out the `build` script and the build step of `ci`, unless the user asks for a build.
 - `__DEFAULT_BRANCH__` — `git symbolic-ref --short refs/remotes/origin/HEAD` without `origin/`, else `main`.
 - `__BUN_VERSION__` — the output of `mise latest bun`; where it fails, the `bun` version of the project's `.mise.toml`, else ask the user.
 
 Resolve each action pin in the workflow templates to its current release: `gh api repos/<owner>/<repo>/releases/latest --jq .tag_name`, then `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`, and write the SHA with the tag as a comment. Where `gh` fails, keep the template pin and name it in the report.
 
-Show the user the plan: each file, write or merge, the rules it fixes, and the dev dependencies that step 4 adds. List the optional rules apart; write one only where the user selects it. `ts-knip` has no template: where the user selects it, add `knip` as a dev dependency, a `knip.json` of `{}`, and `&& knip` in the `ci` script. Ask the user to agree before you write.
+Show the user the plan: each file, write or merge, the rules it fixes, and the dev dependencies that step 4 adds. Ask the user to agree before you write.
 
 Done when the user agreed to the plan, or changed it.
 
@@ -62,30 +53,27 @@ Done when the user agreed to the plan, or changed it.
 
 Write each agreed file. Where the project file does not exist, copy the template and fill its placeholders. Where it exists, merge, and keep every part of the project's own:
 
-- `package.json` — add each missing script of `package-scripts.json`, `type` and `engines.bun`. Where a script of the same name exists, keep its commands and add only the missing step (`check` that does not run `lint` gets `&& bun run lint`). Keep `check:boundaries` only where `.dependency-cruiser.cjs` exists or this run writes it; where you drop it, also remove `&& bun run check:boundaries` from `check`.
+- `package.json` — add each missing script of `package-scripts.json`. Where a script of the same name exists, keep its commands and add only the missing step (`check` that does not run `lint` gets `&& bun run lint`). Keep `check:boundaries` only where `.dependency-cruiser.cjs` exists or this run writes it; where you drop it, also remove `&& bun run check:boundaries` from `check`.
 - `.mise.toml` — add or change only the `bun` line in `[tools]`.
-- `tsconfig.json` — set each option the rule names; keep the other options, `paths` and `include` entries.
-- `eslint.config.js` — add the typed blocks; keep the project's blocks after them. Where the config is `.mjs` or `.ts`, merge into that file.
-- `.dependency-cruiser.cjs` — only where `ts-arch` is not `n-a`. Add `no-circular`, `no-unresolvable` and the missing `options`; keep each existing rule.
-- `bunfig.toml` — set `[test]` `root` and `preload`; keep the other keys. Write `test/preload.ts` only where no preload file exists.
+- `tsconfig.json` — set each option that `ts-tsconfig` names; keep the other options, `paths` and `include` entries.
+- `eslint.config.js` — add the typed blocks; keep the project's blocks after them. Where the config is `.mjs` or `.ts`, merge into that file. Where the project has no ESLint config and `package.json` `type` is not `module`, write the template as `eslint.config.mjs`. Keep the project's `type` as it is.
+- `.dependency-cruiser.cjs` — only where `src/` has layers. Add `no-circular`, `no-unresolvable` and the missing `options`; keep each existing rule.
 - A workflow — where the project has one with the same job, add the missing steps to it; else write the template.
-- `.gitignore` — append each missing line.
 
-Where the lint area runs, first run `mise install`, so that `bun` is present. Then add the dev dependencies that the files use: `bun add -d typescript@6 typescript-eslint eslint @types/bun`, and `dependency-cruiser` where `.dependency-cruiser.cjs` exists. Keep TypeScript at 6 until typescript-eslint supports 7 (`standard.md`, the TypeScript pitfall).
+Then run `mise install`, so that `bun` is present. Then add each dev dependency that a written script or file uses and `package.json` does not list: `typescript` and `@types/bun` for `check:types` and `tsconfig.json`, `eslint` and `typescript-eslint` for `lint` and the ESLint config, `dependency-cruiser` for `check:boundaries`. Use `bun add -d`.
 
-Done when each agreed file is written or merged, and no project-specific part is lost.
+Done when each agreed file is written or merged, no part of the project's own is lost, and `package.json` lists each dev dependency that the written files use.
 
 ## 5. Install and run the gate
 
 ```bash
-mise install
 bun install
 bun run ci
 ```
 
-Report each failure of `bun run ci` with the first lines of its output. Leave the project's code as it is: a new lint or type rule that fails on existing code is a finding for the user. Run the audit of step 2 again.
+Report each failure of `bun run ci` with the first lines of its output. Where a failure comes from a config of the lint area that the project does not have (`tsconfig.json`, the ESLint config), tell the user to run `/ts-dev:ts-setup lint`. Where `check:boundaries` reports `0 modules` cruised, report it with the pitfall of `standard.md` that names it. Keep the project's code as it is: a new lint or type rule that fails on existing code is a finding for the user. Then check the area again, as in step 2.
 
-Done when the gate ran and the audit ran again.
+Done when the gate ran and each rule of the area has its new status.
 
 ## 6. Docs
 
@@ -95,6 +83,6 @@ Done when the delta is written, or the user has the list.
 
 ## 7. Report
 
-Report the files written and merged, the rules each fixes, each pin with its version and source (resolved or template), the gate result, the rules that still fail after the second audit, and what the user must do next. Where the project has 2 or more layers under `src/`, tell the user to run `/ts-dev:ts-arch-rules` to write the layer rules. Commit nothing.
+Report the files written and merged, the rules each fixes, each pin with its version and source (resolved or template), each dev dependency that step 4 added with the version in `package.json`, the gate result, the rules that still fail, and what the user does next. Where `src/` has layers, tell the user to run `/ts-dev:ts-arch-rules` to write the layer rules. Commit nothing.
 
-Done when the report names each rule of the area as fixed, still failing, or `n-a`.
+Done when the report names each rule of the area as pass, fixed, still failing, or n-a.

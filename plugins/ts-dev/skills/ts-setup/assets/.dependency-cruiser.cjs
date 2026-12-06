@@ -21,7 +21,7 @@ module.exports = {
     // {
     //   name: "core-no-ui",
     //   severity: "error",
-    //   comment: "src/core must not import src/ui (docs/CODING.md#layers).",
+    //   comment: "src/core does not import src/ui (docs/CODING.md#layers).",
     //   from: { path: "^src/core/" },
     //   to: { path: "^src/ui/" },
     // },

@@ -1,6 +1,6 @@
 {
   "name": "ts-dev",
-  "description": "Bun and TypeScript projects to one tooling standard: a skill the model loads before it edits the tsconfig, ESLint config, package scripts, test layout, CI or release workflow of a project, plus user-invoked skills that audit a project against the standard, set it up from templates (mise, tsconfig, ESLint, bun test, CI, a separate dependency audit), and write dependency-cruiser import rules from the layers its docs name.",
+  "description": "One standard set of tools and techniques for Bun and TypeScript projects: a skill the model loads before a tooling edit, and user-invoked skills that audit a project against it, set it up from templates, and write dependency-cruiser import rules from the layers its docs name.",
   "version": "1.59.0",
   "author": {
     "name": "Hans Kohlreiter",
@@ -9,5 +9,5 @@
   "homepage": "https://github.com/hk9890/claude-dev-tools",
   "repository": "https://github.com/hk9890/claude-dev-tools",
   "license": "MIT",
-  "keywords": ["typescript", "bun", "eslint", "typescript-eslint", "dependency-cruiser", "tsconfig", "mise", "standard", "audit"]
+  "keywords": ["typescript", "bun", "eslint", "dependency-cruiser", "mise", "standard"]
 }

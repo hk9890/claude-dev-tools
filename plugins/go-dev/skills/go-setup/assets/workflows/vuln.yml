@@ -4,7 +4,6 @@ name: Vulnerability scan
 # the CI workflow and out of the required checks: a newly published advisory
 # turns this red without blocking unrelated merges, and the weekly run finds
 # advisories published while nothing merges.
-
 on:
   schedule:
     - cron: "17 6 * * 1"
@@ -13,6 +12,10 @@ on:
     paths:
       - "**/go.mod"
       - "**/go.sum"
+      # The Go pin: govulncheck also checks the standard library of that Go.
+      - "**/.mise.toml"
+      - "**/mise.toml"
+      - "**/.config/mise.toml"
 
 permissions:
   contents: read
