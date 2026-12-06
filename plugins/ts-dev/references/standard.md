@@ -2,7 +2,7 @@
 
 The tools and techniques that every Bun + TypeScript project uses.
 
-A project departs from a rule only with the reason written in its own docs.
+A project departs from a rule only with the reason written in its own docs. An audit reports such a rule `n-a`, with the doc line as evidence.
 
 The mise config is `.mise.toml`, `mise.toml` or `.config/mise.toml`. The ESLint config is the `eslint.config.*` flat config of the project.
 

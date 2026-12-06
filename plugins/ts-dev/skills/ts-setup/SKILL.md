@@ -31,7 +31,7 @@ Done when `mise` is present and `<project>` has a `package.json`.
 
 ## 2. Check the area
 
-For each rule of the chosen area, read the files that its "how to check" in `standard.md` names, and decide pass, fail or n-a with `path:line` evidence. A rule that the project's docs depart from with a reason is n-a.
+For each rule of the chosen area, read the files that its "how to check" in `standard.md` names, and decide pass, fail or n-a with `path:line` evidence.
 
 Done when each rule of the area has a status and evidence.
 

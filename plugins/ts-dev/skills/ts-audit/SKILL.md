@@ -28,7 +28,7 @@ For each rule, read the files that its "how to check" names, and decide:
 
 - **pass** — the project meets the rule. Cite the `path:line` that shows it.
 - **fail** — the project does not meet it. Cite the `path:line` that breaks it, or the path and what is missing.
-- **n-a** — the condition of the rule does not hold (no layers, no build), or the project's docs give a reason to depart from it. Cite the reason or the doc.
+- **n-a** — the condition of the rule does not hold (no layers, no build), or the project departs from it as `standard.md` allows. Cite the condition or the doc.
 
 Done when every rule of `standard.md` has a status and evidence.
 

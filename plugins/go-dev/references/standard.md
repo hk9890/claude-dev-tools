@@ -2,7 +2,7 @@
 
 The tools and techniques that every Go project uses, each with its reason.
 
-A project departs from a rule only with the reason written in its own docs.
+A project departs from a rule only with the reason written in its own docs. An audit reports such a rule `n-a`, with the doc line as evidence.
 
 `.github/workflows/` is at the top level of the git repository. Every other file named below is in the directory of `go.mod`. The mise config is `.mise.toml`, `mise.toml` or `.config/mise.toml`.
 

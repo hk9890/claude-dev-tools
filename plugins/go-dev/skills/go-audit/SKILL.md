@@ -25,7 +25,7 @@ Done when you hold every rule id of the standard.
 
 ## 3. Judge each rule
 
-For each rule, read the files that its "How to check" names, and decide `pass`, `fail` or `n-a`. Evidence is `path:line`, or the name of the file or key that is missing. A departure with its reason written in the project's docs is a `pass`, and its evidence is the doc line.
+For each rule, read the files that its "How to check" names, and decide `pass`, `fail` or `n-a`. Evidence is `path:line`, or the name of the file or key that is missing.
 
 Done when every rule id has a status and evidence.
 

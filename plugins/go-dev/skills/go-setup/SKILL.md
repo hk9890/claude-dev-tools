@@ -34,7 +34,7 @@ Done when mise runs and `<module>` holds a `go.mod`.
 
 ## 2. Find the failed rules
 
-Read the standard. For each rule of the chosen area, read the files that its "How to check" names, and decide `pass`, `fail` or `n-a`. A departure with its reason written in the project's docs is a `pass`.
+Read the standard. For each rule of the chosen area, read the files that its "How to check" names, and decide `pass`, `fail` or `n-a`.
 
 Done when each rule of the area has a status and evidence: `path:line`, or the missing file or key.
 
