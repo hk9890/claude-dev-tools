@@ -13,8 +13,8 @@ argument-hint: "[tools|lint|tests|ci|release|all]"
 | Area | Rules | Templates | Targets |
 |---|---|---|---|
 | tools | `go-mise`, `go-gate`, `go-fmt` | `mise.toml` | the mise config |
-| lint | `go-lint` | `golangci.yml` | `<module>/.golangci.yml` |
-| tests | `go-tests` | the test tasks of `mise.toml`, `run.build-tags` of `golangci.yml` | the mise config, `<module>/.golangci.yml`, a rename of each tagged test file whose name does not end in `<tier>_test.go` |
+| lint | `go-lint` | `golangci.yml` | the `.golangci.yml` the module reads (in `<module>` or a parent directory), else a new `<module>/.golangci.yml` |
+| tests | `go-tests` | the test tasks of `mise.toml`, `run.build-tags` of `golangci.yml` | the mise config, the `.golangci.yml` the module reads, a rename of each tagged test file whose name does not end in `<tier>_test.go` |
 | ci | `go-ci`, `go-vuln` | `workflows/ci.yml`, `workflows/vuln.yml`, the `vuln` and `quality` tasks of `mise.toml` | `<repo>/.github/workflows/`, the mise config |
 | release | `go-release` | `goreleaser.yaml`, the `goreleaser` pin and `release:check` task of `mise.toml` | `<module>/.goreleaser.yaml`, the mise config |
 
@@ -31,7 +31,7 @@ The standard is `<base directory for this skill>/../../references/standard.md`. 
 - `<module>` is the directory of the `go.mod` this run sets up:
   1. Where `<repo>` holds a `go.work`, ask the user which of its `use` directories.
   2. Else, where `<repo>` holds a `go.mod`, `<repo>`.
-  3. Else, the directory of the `go.mod` that `git ls-files '*go.mod'` lists outside `vendor/` and `testdata/`; where it lists several, ask the user which.
+  3. Else, the directory of the `go.mod` that `git ls-files '*go.mod'` lists outside `vendor/` and `testdata/`; where it lists several, ask the user which; where it lists none, stop and tell the user that this is not a Go project.
 
   A run sets up one module; tell the user that each other module needs its own run. Each file of the standard is where its location paragraph puts it, and each `go` and `mise` command of this skill runs in `<module>`.
 
@@ -54,9 +54,9 @@ Fill only the placeholders that the templates of the failed rules hold.
 | `__GO_VERSION__` | `mise latest go@1.N`, at the higher of the minor `1.N` of the `go` line of `go.mod` and `1.23` (the gate runs `go mod tidy -diff`, Go 1.23+). Where this raises the `go` line, tell the user at step 4 |
 | `__DEFAULT_BRANCH__` | `git symbolic-ref --short refs/remotes/origin/HEAD` without `origin/`, else ask |
 
-Where the project already pins a tool or an action at an exact version, in the mise config, `.tool-versions`, a `version:` input or a `uses:` SHA of a workflow, keep that version in that file, write no second pin, and change it only where a rule requires it. Resolve the current version only for a pin the project lacks: `mise latest <tool>` for a tool in `[tools]` (for example `mise latest go:gotest.tools/gotestsum`), and for an action `gh api repos/<owner>/<action>/releases/latest --jq .tag_name`, then `gh api repos/<owner>/<action>/commits/<tag> --jq .sha`. Where a command fails, keep the pin of the template and name it in the report.
+Where the project already pins a tool or an action at an exact version, in the mise config, `.tool-versions`, a `version:` input or a `uses:` SHA of a workflow, keep that version, and change it only where a rule requires it. A pin in the mise config, `.tool-versions` or a `uses:` SHA stays in its file, with no second pin. A tool version that a workflow input pins (`version:` of `golangci-lint-action` or `goreleaser-action`) moves to the mise config `[tools]`, and the plan removes that workflow step. Resolve the current version only for a pin the project lacks: `mise latest <tool>` for a tool in `[tools]` (for example `mise latest go:gotest.tools/gotestsum`), and for an action `gh api repos/<owner>/<action>/releases/latest --jq .tag_name`, then `gh api repos/<owner>/<action>/commits/<tag> --jq .sha`. Where a command fails, keep the pin of the template and name it in the report.
 
-A Go tool builds only with a Go at least as new as the `go` line of its own `go.mod`. For each Go tool pin, the kept and template ones included, read that line: `mise exec -- go mod download -json <tool-module>@v<version>` prints the path of that `go.mod` as `GoMod`, where `<tool-module>` is the module that holds the tool (`golang.org/x/tools` for `golang.org/x/tools/cmd/goimports`, `github.com/golangci/golangci-lint/v2` for golangci-lint). Where it is above the Go pin, take the newest version whose line is not, or plan a raise of the Go pin, and put the choice in the plan of step 4.
+A Go tool builds only with a Go at least as new as the `go` line of its own `go.mod`. For each Go tool pin, the kept and template ones included, read that line: `mise exec go@<Go pin> -- go mod download -json <tool-module>@v<version>` (mise installs that Go where it is missing) prints the path of that `go.mod` as `GoMod`, where `<tool-module>` is the module that holds the tool (`golang.org/x/tools` for `golang.org/x/tools/cmd/goimports`, `github.com/golangci/golangci-lint/v2` for golangci-lint). Where it is above the Go pin, take the newest version whose line is not, or plan a raise of the Go pin, and put the choice in the plan of step 4. The `go` line of `<module>/go.mod` is a floor too: with `GOTOOLCHAIN=local`, every `go` command fails where the Go pin is below it, so a kept Go pin below it needs a raise in the plan.
 
 Where `cmd/` holds a binary and no GoReleaser config that the standard names exists, ask the user whether the project ships binaries: the area `release` and the rule `go-release` apply only where it does.
 
@@ -68,7 +68,7 @@ For each failed rule, list the target to write or merge and the template it come
 
 - Keep a test tier task, its tag in `vet` and in `run.build-tags`, and its place in `quality` only where a test file has that tier tag. Where `test:integration` stays, `quality` runs it in place of `test`; else `quality` runs `test`.
 - Keep the `goreleaser` pin, the `release:check` task and its place in `quality` only where this run writes `.goreleaser.yaml` or a GoReleaser config that the standard names exists.
-- List only the changes a failed rule requires. Offer any other change as a separate, optional item, marked recommended or not, with the reason. A change to a pin that step 3 kept, or to the project's code, is never recommended.
+- List only the changes a failed rule requires. Offer any other change as a separate, optional item, marked recommended or not, with the reason. A change to a pin that step 3 kept is never recommended. The plan holds no change to the project's code: a finding in it is fixed only after the report of step 8, where the user asks for it.
 - Plan a `.gitignore` entry for each output that the written files make and the project does not ignore, such as `dist/` of GoReleaser.
 - Where a step after the plan needs a change the user did not agree to, stop and ask before you make it.
 - Name each check that the plan turns on for code it did not check before, such as a linter, linted tests or a build tag: it can fail on the project's existing code, and step 6 reports each such finding.

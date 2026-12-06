@@ -7,7 +7,7 @@ name: Vulnerability scan
 # govulncheck reports only the symbols the code calls, so a code change alone
 # can start to call a vulnerable one. The run fails only on those; the
 # modules it lists as required but not called are information.
-# GitHub turns off a schedule after 60 days without activity in the repository.
+# In a public repository, GitHub turns off a schedule after 60 days without activity.
 on:
   schedule:
     - cron: "17 6 * * 1"

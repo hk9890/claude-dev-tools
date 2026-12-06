@@ -17,9 +17,10 @@ GOTOOLCHAIN = "local"
 [tasks.fmt]
 description = "Format Go source (goimports)"
 # The file list: tracked and new .go files, without vendor/, testdata/ and
-# files deleted but not staged. fmt:check uses the same list.
+# files deleted but not staged; quotePath=false keeps non-ASCII names as
+# they are. fmt:check uses the same list.
 run = '''
-git ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' |
+git -c core.quotePath=false ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' |
   while IFS= read -r f; do [ ! -e "$f" ] || printf '%s\n' "$f"; done |
   xargs -r goimports -local __MODULE__ -w
 '''
@@ -28,7 +29,7 @@ git ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/te
 description = "Fail if any file is not formatted"
 run = '''
 # 2>&1 folds goimports' own diagnostics into $OUT so a broken run cannot pass.
-OUT=$(git ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' |
+OUT=$(git -c core.quotePath=false ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' |
   while IFS= read -r f; do [ ! -e "$f" ] || printf '%s\n' "$f"; done |
   xargs -r goimports -local __MODULE__ -l 2>&1) || { echo "goimports failed:"; echo "$OUT"; exit 1; }
 if [ -n "$OUT" ]; then echo "unformatted:"; echo "$OUT"; exit 1; fi

@@ -2,7 +2,7 @@
 
 The tools and techniques that every Bun + TypeScript project uses.
 
-A project departs from a rule, or from one part of it, only with the reason written in its own docs. An audit reports a rule the project departs from as a whole `n-a`, with the doc line as evidence. For a departure from one part, it judges the other parts and quotes the doc line in the evidence.
+A project departs from a rule, or from one part of it, only with the reason written in its own docs. An audit reports a rule the project departs from as a whole `n-a`, with the doc line as evidence. For a departure from one part, it judges the other parts: `pass` where each passes, `fail` where one breaks, with the doc line quoted in the evidence.
 
 A layer is a directory under `src/` that the project's coding or architecture doc names as a layer. `src/` has layers where that doc names two or more. The test directory is `test/` or `tests/`.
 

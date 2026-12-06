@@ -51,7 +51,7 @@ For each statement that bans an import, write one depguard rule that avoids each
 
 For each statement that depguard cannot express, name its mechanism from the pitfalls.
 
-Done when each statement is a rule or is named with its mechanism, and the test scope of each rule comes from the doc, a guard test, or the user's answer.
+Done when each statement is a rule or is named with its mechanism, and the test scope of each rule comes from the doc or a guard test, or is a question for step 4.
 
 ## 4. Plan and ask
 
