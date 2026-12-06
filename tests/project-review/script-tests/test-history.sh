@@ -100,6 +100,16 @@ assert_contains "prompts: the label vocabulary travels with the batch" '"coding"
 # the script has started guessing and the classifier is no longer the only labeller.
 assert_missing  "prompts: the extractor assigns no use case of its own" '"use_case"' "$BATCH"
 
+# Claude Code keeps its transcripts under $CLAUDE_CONFIG_DIR where that is set, so the
+# default projects dir follows it rather than a fixed ~/.claude. HOME points at an empty
+# dir, so a read of ~/.claude/projects finds nothing.
+CONFIG="$FIX/config"
+mkdir -p "$CONFIG/projects/$SLUG" "$FIX/home"
+cp "$PROJECTS/$SLUG/sess-1.jsonl" "$CONFIG/projects/$SLUG/"
+PC=$(HOME="$FIX/home" CLAUDE_CONFIG_DIR="$CONFIG" python3 "$SCRIPT" prompts "$REPO" --out "$FIX/out-config" 2>&1)
+assert_eq "prompts: with no --projects-dir, reads the sessions under \$CLAUDE_CONFIG_DIR/projects" \
+  "1" "$(json_val "d['transcripts_found']" <<< "$PC")"
+
 # ---------------------------------------------------------------------------
 # evidence
 # ---------------------------------------------------------------------------
