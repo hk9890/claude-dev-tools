@@ -9,20 +9,30 @@ goreleaser = "2.19.0"
 
 [env]
 CGO_ENABLED = "0"
+# A toolchain line in go.mod above the pin would make Go download another version.
+GOTOOLCHAIN = "local"
 
 # ---- format / vet / lint / tidy / build ------------------------------------
 
 [tasks.fmt]
 description = "Format Go source (goimports)"
-run = "git ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' | xargs -r goimports -local __MODULE__ -w"
+# The file list: tracked and new .go files, without vendor/, testdata/ and
+# files deleted but not staged. fmt:check uses the same list.
+run = '''
+git ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' |
+  while IFS= read -r f; do [ ! -e "$f" ] || printf '%s\n' "$f"; done |
+  xargs -r goimports -local __MODULE__ -w
+'''
 
 [tasks."fmt:check"]
 description = "Fail if any file is not formatted"
-run = """
+run = '''
 # 2>&1 folds goimports' own diagnostics into $OUT so a broken run cannot pass.
-OUT=$(git ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' | xargs -r goimports -local __MODULE__ -l 2>&1) || { echo "goimports failed:"; echo "$OUT"; exit 1; }
+OUT=$(git ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' |
+  while IFS= read -r f; do [ ! -e "$f" ] || printf '%s\n' "$f"; done |
+  xargs -r goimports -local __MODULE__ -l 2>&1) || { echo "goimports failed:"; echo "$OUT"; exit 1; }
 if [ -n "$OUT" ]; then echo "unformatted:"; echo "$OUT"; exit 1; fi
-"""
+'''
 
 [tasks.vet]
 description = "go vet, every build tag"
@@ -75,6 +85,8 @@ CGO_ENABLED = "1"
 
 # ---- gate ------------------------------------------------------------------
 
+# test:integration runs the unit tests too: the tag adds the tagged files.
+# Without an integration tier, depend on "test" instead.
 [tasks.quality]
 description = "The one gate: fmt + vet + lint + tidy + build + release check + unit and integration tests. CI runs it."
-depends = ["fmt:check", "vet", "lint", "tidy:check", "build", "release:check", "test", "test:integration"]
+depends = ["fmt:check", "vet", "lint", "tidy:check", "build", "release:check", "test:integration"]

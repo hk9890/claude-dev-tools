@@ -8,7 +8,9 @@ argument-hint: "[layer-doc-path]"
 
 **Write the import rules of the documented layers.** Layer doc: $ARGUMENTS
 
-With no argument, find the layer doc from the project's `AGENTS.md` routing: the doc that its coding route names (usually `docs/CODING.md`), or an architecture doc that route links. Where `AGENTS.md` names none, ask the user which doc states the layers.
+Write only after the user agrees to the plan. Commit by the project's change workflow where its docs give one, and push or merge nothing; where they give none, commit nothing.
+
+With no argument, the layer docs are each doc that the project's `AGENTS.md` routes to that states an import rule (usually `docs/CODING.md`, or an architecture doc). Where none does, ask the user which doc states the layers.
 
 Read `<base directory for this skill>/../../references/standard.md`, the row `ts-arch` and the section "Pitfalls of dependency-cruiser", before you write a rule. The `../..` is the plugin-root layout: `ts-standard`, `ts-audit` and `ts-setup` read the same file. Where the file is missing, stop and tell the user.
 
@@ -22,7 +24,7 @@ Done when `bun` runs, the local depcruise prints a version and `.dependency-crui
 
 ## 2. Read the layers
 
-Read the layer doc. Keep each statement about what a part of the code may or may not depend on, with its section anchor (`docs/CODING.md#layers`). Then read the tree: list the directories under `src/` that hold source, and the current edges:
+Read each layer doc. Keep each statement about what a part of the code may or may not depend on, with its section anchor (`docs/CODING.md#layers`). A section that only points to `.dependency-cruiser.cjs` states no rule: keep it as a question for the report. Then read the tree: list the directories under `src/` that hold source, and the current edges:
 
 ```bash
 mise exec -- bunx depcruise --config .dependency-cruiser.cjs --output-type text src
@@ -34,7 +36,7 @@ Done when each statement of the doc is in your list with its anchor, and each `s
 
 ## 3. Write the rules
 
-For each statement, write one rule in the `forbidden` list of `.dependency-cruiser.cjs`:
+For each statement, derive one rule for the `forbidden` list of `.dependency-cruiser.cjs`:
 
 - A direct ban ("core does not import ui") — `from.path` and `to.path`, anchored at `^src/`.
 - A ban through other modules ("core never reaches the database driver") — `to.reachable: true`.
@@ -44,7 +46,9 @@ Give each rule a `name` in kebab-case, `severity: "error"`, and a `comment` that
 
 Where a statement is not an import rule, keep it for the report with the mechanism that the pitfalls of `standard.md` name for it.
 
-Done when every derived rule is written, or its clash is kept for the report, and each other statement is kept with its mechanism.
+Show the user each rule to add, each `comment` to change with the old and the new text, and each clash, and ask the user to agree (AskUserQuestion, or a plain question). Then write the agreed rules.
+
+Done when every agreed rule is written, or its clash is kept for the report, and each other statement is kept with its mechanism.
 
 ## 4. Check the current imports
 
@@ -66,7 +70,8 @@ Report:
 - Each statement that is not an import rule, with its mechanism.
 - Each question from step 2.
 - Where `docs/CODING.md` (or the layer doc) does not name dependency-cruiser and each rule, the lines to add.
+- The commits.
 
-Commit nothing.
+Commit `.dependency-cruiser.cjs` where the intro says to commit.
 
 Done when every statement of the layer doc appears in the report once.
