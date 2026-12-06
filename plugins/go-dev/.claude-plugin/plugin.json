@@ -1,0 +1,13 @@
+{
+  "name": "go-dev",
+  "description": "One standard set of tools and techniques for Go projects: a skill the model loads before a tooling edit, and user-invoked skills that audit a project against it, set it up from templates, and write depguard import rules from the layers its docs name.",
+  "version": "1.59.0",
+  "author": {
+    "name": "Hans Kohlreiter",
+    "email": "hans.kohlreiter@gmail.com"
+  },
+  "homepage": "https://github.com/hk9890/claude-dev-tools",
+  "repository": "https://github.com/hk9890/claude-dev-tools",
+  "license": "MIT",
+  "keywords": ["go", "golang", "golangci-lint", "depguard", "mise", "standard"]
+}

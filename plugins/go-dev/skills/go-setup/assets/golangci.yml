@@ -1,0 +1,38 @@
+version: "2"
+
+run:
+  timeout: 5m
+  # The tiered tests sit behind these tags; without them the linter never
+  # sees them.
+  build-tags:
+    - integration
+    - live
+
+linters:
+  default: none
+  enable:
+    - staticcheck
+    - errcheck
+    - ineffassign
+    - unused
+    - govet
+    # depguard is enabled together with its rules: with no rules it allows
+    # only the standard library. /go-dev:go-arch-rules adds both.
+
+  # settings:
+  #   depguard:
+  #     # The import direction of the layers docs/CODING.md names. Each glob
+  #     # starts at ${base-path}: depguard matches it against the absolute
+  #     # path, and a checkout under a directory of the same name would match
+  #     # every file. A deny path is a prefix: `<path>$` denies one exact
+  #     # package, and `<path>$` with `<path>/` denies a package and its subtree.
+  #     rules:
+  #       core:
+  #         files:
+  #           - "${base-path}/internal/core/**"
+  #           - "!$test"
+  #         deny:
+  #           - pkg: __MODULE__/internal/adapter$
+  #             desc: the core reaches a tool only through a port (docs/CODING.md#layers)
+  #           - pkg: __MODULE__/internal/adapter/
+  #             desc: the core reaches a tool only through a port (docs/CODING.md#layers)

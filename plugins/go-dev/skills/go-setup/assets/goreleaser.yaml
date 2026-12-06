@@ -1,0 +1,29 @@
+version: 2
+
+project_name: __BINARY__
+
+builds:
+  - id: __BINARY__
+    main: ./cmd/__BINARY__
+    binary: __BINARY__
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - ids:
+      - __BINARY__
+    formats:
+      - tar.gz
+
+checksum:
+  name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"
