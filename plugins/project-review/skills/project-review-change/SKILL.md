@@ -105,8 +105,12 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    > requires a genuine attempt to find a broken rule, not the absence of one.
    >
    > Add two sections between `## Findings` and `## Recommended actions`, each omitted when
-   > it is empty. `## Checks run` lists every command you ran because a document says to
-   > run it, one per line with its result: passed, failed, or could not run.
+   > it is empty. `## Checks run` lists every command a document says to run, one per
+   > line with its result: passed, passed in the caller's run, failed, or could not run.
+   > The caller saw these checks pass on commit `<git rev-parse <head>>`, with no change
+   > to the tree since: `<each command this session saw pass on that commit, with no
+   > edit, commit or checkout in this tree after it, for a subject checked out here that
+   > is not a dirty tree | none>`.
    > `## Suggested rule additions` holds the additions the procedure admits, in its order
    > and form.
    >
@@ -156,8 +160,9 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    questions step 4 put to the user, and `## Suggested rule additions` stay proposals.
 
    Where an edit was made, run every command under `## Checks run` again on the edited
-   tree and report each result. A command that passed in the review and fails now goes
-   first in the report: the batch stays in the tree, for the caller to correct.
+   tree and report each result. A command that passed, in the review or in the caller's
+   run, and fails now goes first in the report: the batch stays in the tree, for the
+   caller to correct.
 
    Leave the result uncommitted: the commit belongs to whoever asked for the review.
 

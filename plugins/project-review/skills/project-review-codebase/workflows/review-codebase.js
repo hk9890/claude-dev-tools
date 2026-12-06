@@ -20,7 +20,7 @@ export const meta = {
 // multi-agent run. Unit-tested via tests/project-review/script-tests/test-review-codebase.js.
 // ---------------------------------------------------------------------------
 
-// The depth vocabulary is shared with project-review-docs and test-tests: one
+// The depth vocabulary is shared with project-review-docs: one
 // argument name, one token set, so a token learned at one skill means the same
 // thing at the next. That promise was only half-kept: `ultra` added the per-finding
 // refutation pass while low/medium/high ran identically, so `low` cost the same as
@@ -171,9 +171,8 @@ const DIMENSION_SCHEMA = dimensionSchema()
 const STRUCTURE_SCHEMA = dimensionSchema({ tree_mermaid: { type: 'string' } })
 const ARCHITECTURE_SCHEMA = dimensionSchema({ candidates: { type: 'array', items: CANDIDATE_ITEMS } })
 
-// Same shape as the verify schema in review-docs.js and test-tests.js — duplicated
-// by hand because workflow scripts are self-contained and cannot import shared
-// modules. The refutation prompt is per-workflow, not shared.
+// Written out here because workflow scripts are self-contained and cannot import
+// shared modules. The refutation prompt is per-workflow, not shared.
 const VERIFY_SCHEMA = {
   type: 'object',
   properties: {
@@ -318,12 +317,9 @@ const CONSISTENCY_PROCEDURE =
   `right design (architecture dimension); where files live (structure dimension); code that ignores a rule the ` +
   `project wrote down (rules dimension).`
 
-// CROSS-PLUGIN CONTRACT: the Mermaid class names below and in architectureProcedure()
-// (misplaced, dead, god, leak, deep) are coloured by html-visualization's
-// visualize-template.html, which carries a matching `.vis-mermaid-wrap .<name>` rule for
-// each. Renaming one here silently drops its colour when the artifact is rendered as HTML.
-// Nothing enforces this across plugin boundaries — the artifact just degrades to
-// structure-only marks, which is why the label must also name the problem in words.
+// The Mermaid class names below and in architectureProcedure() (misplaced, dead, god,
+// leak, deep) mark each node's problem. A renderer may colour them; the artifact must read
+// without colour too, which is why the label also names the problem in words.
 const STRUCTURE_PROCEDURE =
   `Dimension: STRUCTURE — is the physical layout sane?\n\n` +
   `Cover each of these checks:\n` +

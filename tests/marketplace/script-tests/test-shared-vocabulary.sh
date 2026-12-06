@@ -3,11 +3,11 @@
 # duplicates prose, so a one-sided edit fails instead of drifting quietly.
 #
 # 1. decision-split.md exists twice, in project-auto-work and project-review.
-#    That is required, not accidental: plugins install independently and neither
-#    may reach the other's files. Both copies say so, and both warn that changing
-#    what settled or open *means* is a two-file edit "or they drift". They had
-#    drifted — project-review's `open` gained "it changes a name people type" and
-#    project-auto-work's did not — which is what this pins.
+#    Plugins install independently, so each owns its copy and names no other
+#    plugin's. This repo test, not either plugin, keeps the settled and open rows
+#    the same, so both plugins sort a finding alike. They had drifted before:
+#    project-review's `open` gained "it changes a name people type" and
+#    project-auto-work's did not.
 #
 # 2. html-visualization's three modes share one /submit contract. It used to be
 #    written out in each <mode>-submit-schema.md, and the copies disagreed about
