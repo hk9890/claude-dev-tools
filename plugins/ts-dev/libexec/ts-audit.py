@@ -9,7 +9,8 @@ The rule ids and their reasons are in ../references/standard.md; the judgment ru
 are there only.
 
 Read only: writes no file, runs no build, reaches no network. YAML files are read
-with `yq -o json`; without yq the YAML rules report `skip`.
+with mikefarah's `yq -o json`; without it (or with another yq) the YAML rules
+report `skip`.
 
 Exit 0 when the checks ran, whatever their results; 2 on bad usage or a directory
 without package.json.
@@ -17,11 +18,16 @@ without package.json.
 
 from __future__ import annotations
 
+import sys
+
+if sys.version_info < (3, 11):
+    sys.stderr.write("ts-audit.py needs Python 3.11 or later (tomllib)\n")
+    sys.exit(2)
+
 import json
 import re
 import shutil
 import subprocess
-import sys
 import tomllib
 from pathlib import Path
 
@@ -44,6 +50,10 @@ RULES = {
     "ts-dependabot": "should",
     "ts-gitignore": "should",
 }
+
+CI_GATE = r"\bbun\s+run\s+ci(?![\w:.-])"
+REF_TYPE = r"(?:\$\{?GITHUB_REF_TYPE\}?|\$\{\{\s*github\.ref_type\s*\}\}|\bgithub\.ref_type)"
+TAG_GUARD = rf"""["']?{REF_TYPE}["']?\s*(?:!=|==|=)\s*["']?tag\b"""
 
 BUN_ONLY = {
     "ts-bun-pin", "ts-bun-engines", "ts-test-runner", "ts-build", "ts-ci",
@@ -116,6 +126,11 @@ class Project:
         }
         self.bun = (root / "bun.lock").is_file() or (root / "bun.lockb").is_file()
         self._yq = shutil.which("yq")
+        self._yq_problem = None if self._yq else "yq not on PATH"
+        if self._yq:
+            version = subprocess.run([self._yq, "--version"], capture_output=True, text=True)
+            if "mikefarah" not in version.stdout + version.stderr:
+                self._yq_problem = f"{self._yq} is not mikefarah's yq (github.com/mikefarah/yq)"
         self._yaml: dict[Path, object] = {}
         self.invalid_workflows: list[str] = []
 
@@ -145,8 +160,8 @@ class Project:
 
     def yaml(self, path: Path) -> object:
         if path not in self._yaml:
-            if self._yq is None:
-                raise YamlUnavailable("yq not on PATH")
+            if self._yq_problem:
+                raise YamlUnavailable(self._yq_problem)
             run = subprocess.run([self._yq, "-o", "json", str(path)], capture_output=True, text=True)
             if run.returncode != 0:
                 raise YamlInvalid(f"{self.rel(path)} is not valid YAML: {run.stderr.strip()[:120]}")
@@ -172,7 +187,7 @@ class Project:
 
     def script_calls(self, text: str) -> list[str]:
         """The package scripts that `text` starts: `bun run X`, `npm run X`, or `bun X`."""
-        names = [m.group(1) for m in re.finditer(r"\b(?:bun|npm|pnpm|yarn)\s+run\s+([\w:.-]+)", text)]
+        names = [m.group(1) for m in re.finditer(r"\b(?:bun|npm|pnpm|yarn)\s+run\s+(?:-\S+\s+)*([\w:.][\w:.-]*)", text)]
         names += [
             m.group(1) for m in re.finditer(r"\bbun\s+([\w:.-]+)", text)
             if m.group(1) in self.scripts and m.group(1) not in BUN_COMMANDS
@@ -238,15 +253,16 @@ def load_tsconfig(path: Path, depth: int = 0) -> tuple[dict, list[str]]:
     if not isinstance(data, dict):
         raise ValueError(f"{path.name} is not a JSON object")
     options: dict = {}
-    include = data.get("include")
+    include = None
     parents = data.get("extends") or []
     for parent in [parents] if isinstance(parents, str) else parents:
         if depth < 5:
             parent_options, parent_include = load_tsconfig(resolve_extends(path, parent), depth + 1)
             options.update(parent_options)
-            include = include if include is not None else parent_include
+            if parent_include is not None:
+                include = parent_include
     options.update(data.get("compilerOptions") or {})
-    return options, include
+    return options, data.get("include", include)
 
 
 def triggers(workflow: dict) -> dict:
@@ -455,7 +471,7 @@ def check_arch(p: Project) -> Result:
     ]
     if not re.search(r"tsPreCompilationDeps\s*:\s*true", text):
         problems.append("no `tsPreCompilationDeps: true`")
-    if "depcruise" not in p.scripts.get("check:boundaries", ""):
+    if "check:boundaries" not in p.scripts or "depcruise" not in p.expanded("check:boundaries"):
         problems.append("no `check:boundaries` script running depcruise")
     if problems:
         return bad(f"{p.rel(path)}: " + "; ".join(problems))
@@ -517,9 +533,9 @@ def check_ci(p: Project) -> Result:
             found["mise"] |= str(step.get("uses", "")).startswith("jdx/mise-action")
             run = str(step.get("run", ""))
             found["install"] |= "bun install --frozen-lockfile" in run
-            found["ci"] |= re.search(r"\bbun\s+run\s+ci\b", run) is not None
+            found["ci"] |= re.search(CI_GATE, run) is not None
         if all(found.values()):
-            return ok(p.at(path, r"bun\s+run\s+ci\b"))
+            return ok(p.at(path, CI_GATE))
         names = {"mise": "jdx/mise-action", "install": "`bun install --frozen-lockfile`", "ci": "`bun run ci`"}
         problems.append(f"{p.rel(path)} lacks " + ", ".join(names[k] for k, v in found.items() if not v))
     return bad("; ".join(problems))
@@ -540,7 +556,7 @@ def gate_problems(p: Project, path: Path, wf: dict) -> list[str]:
     on = triggers(wf)
     if "pull_request" in on and not dependency_paths_only(on["pull_request"]):
         problems.append(f"{p.rel(path)} runs `bun audit` on every pull request (limit `paths` to package.json and bun.lock)")
-    if any(re.search(r"\bbun\s+run\s+ci\b", str(s.get("run", ""))) for _, s in steps(wf)):
+    if any(re.search(CI_GATE, str(s.get("run", ""))) for _, s in steps(wf)):
         problems.append(f"{p.rel(path)} runs `bun audit` beside the `bun run ci` gate (move it to its own workflow)")
     return problems
 
@@ -586,12 +602,12 @@ def check_release_workflow(p: Project) -> Result:
         local = []
         if "workflow_dispatch" not in triggers(wf):
             local.append("no workflow_dispatch trigger")
-        if not re.search(r"GITHUB_REF_TYPE|github\.ref_type", text):
-            local.append("no tag guard on GITHUB_REF_TYPE / github.ref_type")
+        if not re.search(TAG_GUARD, text):
+            local.append("no tag guard comparing GITHUB_REF_TYPE / github.ref_type with tag")
         jobs = wf.get("jobs") or {}
         gates = [
             job_id for job_id, job in jobs.items()
-            if any(re.search(r"\bbun\s+run\s+ci\b", str(s.get("run", ""))) for s in (job or {}).get("steps") or [] if isinstance(s, dict))
+            if any(re.search(CI_GATE, str(s.get("run", ""))) for s in (job or {}).get("steps") or [] if isinstance(s, dict))
         ]
         if not gates:
             local.append("no job runs `bun run ci`")

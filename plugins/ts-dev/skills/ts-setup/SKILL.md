@@ -22,7 +22,7 @@ The plugin-root files are `<base directory for this skill>/../../references/stan
 
 ## 1. Check the tools
 
-Run `python3 --version`, `command -v mise`, `command -v bun` and `command -v yq`. Stop with install guidance where `python3` is missing or older than 3.11, or where `mise` is missing. Where `bun` is missing, go on: step 4 installs it with `mise install`. Where `yq` is missing, tell the user that the audit reports the workflow and Dependabot rules `skip`, so step 2 judges them by reading the files.
+Run `python3 --version`, `command -v mise`, `command -v bun` and `yq --version`. Stop with install guidance where `python3` is missing or older than 3.11, or where `mise` is missing. Where `bun` is missing, go on: step 4 installs it with `mise install`. Where `yq` is missing or its output does not name mikefarah, tell the user that the audit reports the workflow and Dependabot rules `skip`, so step 2 judges them by reading the files.
 
 `<project>` is the output of `git rev-parse --show-toplevel`, or the working directory outside a git repository.
 
@@ -31,7 +31,7 @@ Done when each tool is present or its gap is told to the user.
 ## 2. Audit
 
 ```bash
-python3 <base directory for this skill>/../../libexec/ts-audit.py --json <project>
+python3 "<base directory for this skill>/../../libexec/ts-audit.py" --json <project>
 ```
 
 Where it exits 2, stop and give the user its message. Where the Bun rules report `n-a` with the evidence "not a Bun project", stop and tell the user that this standard is for Bun projects. Read `standard.md`, and in the chosen area keep:

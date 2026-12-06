@@ -5,7 +5,7 @@
 # drifts from the standard fails here too. Each mutation breaks one rule and asserts
 # that rule flips to fail.
 #
-# Without yq on PATH the YAML rules are expected to report skip.
+# Without mikefarah's yq on PATH the YAML rules are expected to report skip.
 #
 # Exit codes: 0 — all assertions passed; 1 — one or more failed; 77 — python3 < 3.11.
 set -uo pipefail
@@ -81,8 +81,8 @@ assert_eq "templates: every placeholder is one the test fills" "" "$leftover"
 # The YAML rules need yq. Without it they report skip, and the cases that edit a
 # workflow or dependabot.yml are skipped.
 YAML_RULES=" ts-ci ts-audit-deps ts-release-workflow ts-dependabot "
-HAVE_YQ="$(command -v yq || true)"
-[[ -n "$HAVE_YQ" ]] || echo "NOTE: yq not on PATH: the YAML rules are expected to skip"
+HAVE_YQ="$(yq --version 2>&1 | grep -o mikefarah || true)"
+[[ -n "$HAVE_YQ" ]] || echo "NOTE: mikefarah's yq not on PATH: the YAML rules are expected to skip"
 expected() {  # expected <rule-id> <status> — the status, or skip for a YAML rule without yq
   if [[ -z "$HAVE_YQ" && "$YAML_RULES" == *" $1 "* ]]; then echo skip; else echo "$2"; fi
 }
@@ -139,6 +139,10 @@ mutate no-dependabot   ts-dependabot               edit .github/dependabot.yml '
 mutate no-gitignore    ts-gitignore                edit .gitignore 's.replace("dist/", "")'
 mutate audit-in-gate   ts-audit-deps               bash -c 'rm .github/workflows/security.yml && printf "  schedule:\n    - cron: \"0 6 * * 1\"\n" > on.txt && sed -i -e "/^  pull_request:/r on.txt" -e "s|      - run: bun run ci|      - run: bun audit\n      - run: bun run ci|" .github/workflows/ci.yml'
 mutate audit-every-pr  ts-audit-deps               edit .github/workflows/security.yml 's.replace("  pull_request:\n    paths:\n      - package.json\n      - bun.lock\n      - .github/workflows/security.yml\n", "  pull_request:\n")'
+mutate ci-fast-only    ts-ci                       edit .github/workflows/ci.yml 's.replace("bun run ci", "bun run ci:fast")'
+# shellcheck disable=SC2016  # the $ is shell text inside the fixture, not to expand
+mutate release-no-compare ts-release-workflow      edit .github/workflows/release.yml 's.replace("if [ \"$GITHUB_REF_TYPE\" != tag ]; then", "echo \"$GITHUB_REF_TYPE\"; if false; then")'
+mutate extends-last-include ts-tsconfig            bash -c 'printf "{\"include\": [\"src/**/*.ts\", \"test/**/*.ts\"]}\n" > a.json && printf "{\"include\": [\"src/**/*.ts\"]}\n" > b.json && sed -i -e "/\"include\"/d" -e "0,/{/s//{ \"extends\": [\".\/a.json\", \".\/b.json\"],/" tsconfig.json'
 
 # ---- false fails and crashes that must not happen ------------------------------------
 
@@ -147,6 +151,21 @@ edit "$dir/package.json" 's.replace("bun run check:types && bun run lint", "bun 
 assert_eq "shorthand: \`bun <script>\` counts as running the script" "pass" "$(status "$dir" ts-scripts)"
 edit "$dir/package.json" 's.replace("\"ci\": \"bun check", "\"ci\": \"bun ci")'
 assert_eq "shorthand: \`bun ci\` is the Bun command, not the script" "fail" "$(status "$dir" ts-scripts)"
+
+dir="$(case_dir run-flag)"
+edit "$dir/package.json" 's.replace("bun run check:types", "bun run --silent check:types")'
+assert_eq "run flag: \`bun run --silent <script>\` runs the script" "pass" "$(status "$dir" ts-scripts)"
+
+dir="$(case_dir boundaries-indirect)"
+edit "$dir/package.json" 's.replace("\"check:boundaries\": \"depcruise", "\"check:boundaries\": \"bun run cruise\", \"cruise\": \"depcruise")'
+assert_eq "boundaries: \`check:boundaries\` that runs depcruise through a script passes ts-arch" "pass" "$(status "$dir" ts-arch)"
+
+dir="$(case_dir extends-own-include)"
+printf '{"include": ["src/**/*.ts"]}\n' > "$dir/base.json"
+edit "$dir/tsconfig.json" 's.replace("{", "{ \"extends\": [\"./base.json\"],", 1)'
+assert_eq "extends: the file's own include overrides the base" "pass" "$(status "$dir" ts-tsconfig)"
+
+assert_eq "dependency-cruiser template: bun is a built-in module" "1" "$(grep -cE 'builtInModules: \{ add: \["bun", "bun:' "$ASSETS/.dependency-cruiser.cjs")"
 
 dir="$(case_dir package-extends)"
 mkdir -p "$dir/node_modules/@tsconfig/strictest"
@@ -194,6 +213,14 @@ if [[ -n "$HAVE_YQ" ]]; then
   dir="$(case_dir release-drafter)"; rm "$dir/.github/workflows/release.yml"
   printf 'on:\n  push:\n    branches: [main]\njobs:\n  draft:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: release-drafter/release-drafter@v6\n' > "$dir/.github/workflows/release-drafter.yml"
   assert_eq "release-drafter.yml is not a release workflow: n-a" "n-a" "$(status "$dir" ts-release-workflow)"
+
+  dir="$(case_dir release-guard-forms)"
+  # shellcheck disable=SC2016  # the $ is shell text inside the fixture, not to expand
+  edit "$dir/.github/workflows/release.yml" 's.replace("\"$GITHUB_REF_TYPE\" != tag", "\"${GITHUB_REF_TYPE}\" != tag")'
+  assert_eq "release guard \"\${GITHUB_REF_TYPE}\" != tag passes" "pass" "$(status "$dir" ts-release-workflow)"
+  # shellcheck disable=SC2016  # the $ is shell text inside the fixture, not to expand
+  edit "$dir/.github/workflows/release.yml" 's.replace("\"${GITHUB_REF_TYPE}\" != tag", "\"${{ github.ref_type }}\" != \"tag\"")'
+  assert_eq "release guard \"\${{ github.ref_type }}\" != \"tag\" passes" "pass" "$(status "$dir" ts-release-workflow)"
 else
   echo "SKIP: YAML shape, broken workflow and release-drafter cases (yq not on PATH)"
 fi
@@ -249,6 +276,15 @@ for id in ts-ci ts-audit-deps ts-release-workflow ts-dependabot; do
 done
 assert_eq "no yq: skip reason names yq" "1" "$(awk -F'\t' '$1 == "ts-ci" { print $4 }' <<< "$out" | grep -c 'yq not on PATH')"
 assert_eq "no yq: TOML rules still run" "pass" "$(awk -F'\t' '$1 == "ts-bun-pin" { print $3 }' <<< "$out")"
+
+OTHERYQ="$WORK/otheryq"; mkdir -p "$OTHERYQ"
+printf '#!/bin/sh\necho "yq 3.4.3"\n' > "$OTHERYQ/yq"; chmod +x "$OTHERYQ/yq"
+out="$(PATH="$OTHERYQ" "$PY" "$SCRIPT" "$BASE")"
+assert_eq "other yq: ts-ci skips" "skip" "$(awk -F'\t' '$1 == "ts-ci" { print $3 }' <<< "$out")"
+assert_eq "other yq: skip reason names mikefarah" "1" "$(awk -F'\t' '$1 == "ts-ci" { print $4 }' <<< "$out" | grep -c "not mikefarah's yq")"
+
+code=0; "$PY" -c 'import runpy, sys; sys.version_info = (3, 10, 0); sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")' "$SCRIPT" "$BASE" >/dev/null 2>&1 || code=$?
+assert_eq "python older than 3.11: exit 2" "2" "$code"
 
 # ---- the script and standard.md name the same rules -----------------------------------
 

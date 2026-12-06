@@ -53,6 +53,8 @@ module.exports = {
     // See `import type` edges too: verbatimModuleSyntax erases them at build.
     tsPreCompilationDeps: true,
     doNotFollow: { path: "node_modules" },
+    // Bun's own modules resolve in the runtime only, not on disk.
+    builtInModules: { add: ["bun", "bun:ffi", "bun:jsc", "bun:sqlite", "bun:test", "bun:wrap"] },
     enhancedResolveOptions: {
       extensions: [".ts", ".tsx", ".js", ".jsx", ".json"],
       mainFields: ["module", "main"],

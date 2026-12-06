@@ -29,8 +29,9 @@ ok()   { echo "PASS: $1"; PASS=$((PASS + 1)); }
 fail() { echo "FAIL: $1"; FAIL=$((FAIL + 1)); }
 expect() { local label="$1"; shift; if "$@"; then ok "$label"; else fail "$label"; fi; }
 
+# The script reads YAML only through mikefarah's yq; another yq counts as missing.
 HAVE_YQ=0
-command -v yq >/dev/null && HAVE_YQ=1
+[[ "$(yq --version 2>/dev/null)" == *mikefarah* ]] && HAVE_YQ=1
 
 WORK="$(mktemp -d)" || { echo "FAIL: mktemp failed" >&2; exit 1; }
 trap 'rm -rf "$WORK"' EXIT
@@ -171,11 +172,33 @@ mutate go-lint-base ".golangci.yml is a list at the top level" sh -c 'printf -- 
 mutate go-ci "a workflow file holds only a string" sh -c 'printf "just text\n" > .github/workflows/ci.yml'
 mutate go-depguard "a deny entry is a plain string" sed -i 's|^            - pkg: example.com/fx/internal/adapter$|            - example.com/fx/internal/adapter|; /desc: the core reaches/d' .golangci.yml
 
+mutate go-test-tiers "a word in a group is a tag that is not a tier" sh -c 'printf "//go:build !windows && (slow || race)\n\npackage core\n" > internal/core/slow_test.go'
+
 # ---- changes that keep the project conforming -----------------------------------------
 
 keep go-release-workflow "a release-drafter workflow sorts before release.yml" sh -c 'printf "name: Drafter\non:\n  push:\njobs:\n  draft:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo draft\n" > .github/workflows/release-drafter.yml'
 keep go-lint-tags "a unit test has a negated tag" sh -c 'printf "//go:build !integration\n\npackage core\n" > internal/core/unit_test.go'
 keep go-depguard "a deny ends in / for the subtree" sh -c 'sed -i "s|^            - pkg: example.com/fx/internal/adapter\$|            - pkg: example.com/fx/internal/adapter/|" .golangci.yml && mkdir internal/adapter/x && printf "package x\n" > internal/adapter/x/x.go'
+keep go-test-tiers "a unit test excludes both tiers in a negated group" sh -c 'printf "//go:build !(integration || live)\n\npackage core\n" > internal/core/unit_test.go'
+keep go-lint-tags "a unit test excludes both tiers in a negated group" sh -c 'printf "//go:build !(integration || live)\n\npackage core\n" > internal/core/unit_test.go'
+keep go-test-tiers "a test file needs the race detector" sh -c 'printf "//go:build race\n\npackage core\n" > internal/core/race_test.go'
+keep go-test-tiers "a test file needs a toolchain feature" sh -c 'printf "//go:build goexperiment.synctest && !msan && (purego || netgo || osusergo || asan)\n\npackage core\n" > internal/core/sync_test.go'
+for at in mise.toml .config/mise.toml .config/mise/config.toml mise/config.toml .mise/config.toml; do
+  keep go-tasks "the mise config is at $at" sh -c "mkdir -p \"\$(dirname $at)\" && mv .mise.toml $at"
+done
+keep go-quality-gate "quality runs a task with a flag before its name" sed -i 's|"test", "test:integration"\]|"test:integration"]\nrun = "mise run --force test"|' .mise.toml
+keep go-release-workflow "the tag guard spells \${GITHUB_REF_TYPE}" sed -i 's|"\$GITHUB_REF_TYPE" != tag|"${GITHUB_REF_TYPE}" != tag|' .github/workflows/release.yml
+keep go-release-workflow "the tag guard spells \${{ github.ref_type }}" sed -i 's|"\$GITHUB_REF_TYPE" != tag|"${{ github.ref_type }}" != "tag"|' .github/workflows/release.yml
+for id in go-vuln go-ci go-release-check go-release-workflow; do
+  keep "$id" "another workflow file is not valid YAML" sh -c 'printf "jobs: [\n" > .github/workflows/broken.yml'
+done
+if [[ "$HAVE_YQ" -eq 1 ]]; then
+  bad="$WORK/bad-wf"
+  cp -R "$WORK/ok" "$bad"
+  printf 'jobs: [\n' > "$bad/.github/workflows/broken.yml"
+  evidence="$("$PY" "$SCRIPT" "$bad" | awk -F'\t' '$1 == "go-ci" {print $4}')"
+  expect "go-ci names the workflow file that does not parse (got '$evidence')" test -n "$(grep -F .github/workflows/broken.yml <<< "$evidence")"
+fi
 keep go-build-stamp "goreleaser writes the module as {{ .ModulePath }}" sed -i 's|-X example.com/fx/internal/build|-X {{ .ModulePath }}/internal/build|' .goreleaser.yaml
 
 # The filled build.go template must compile.
@@ -219,6 +242,18 @@ expect "exit 0 without yq on PATH (got $code)" test "$code" -eq 0
 for id in $YAML_RULES; do
   line="$(awk -F'\t' -v id="$id" '$1 == id' <<< "$noyq_out")"
   if [[ "$line" == *$'\tskip\tyq not on PATH' ]]; then ok "$id skips without yq"; else fail "$id without yq: '$line'"; fi
+done
+
+kyq="$WORK/kbin"
+mkdir -p "$kyq"
+ln -s "$(command -v git)" "$kyq/git"
+printf '#!/bin/sh\necho "yq 3.2.3"\n' > "$kyq/yq"
+chmod +x "$kyq/yq"
+code=0; kyq_out="$(PATH="$kyq" "$PY" "$SCRIPT" "$WORK/ok")" || code=$?
+expect "exit 0 with a yq that is not mikefarah's (got $code)" test "$code" -eq 0
+for id in $YAML_RULES; do
+  line="$(awk -F'\t' -v id="$id" '$1 == id' <<< "$kyq_out")"
+  if [[ "$line" == *$'\tskip\t'*"$kyq/yq"*mikefarah* ]]; then ok "$id skips with a yq that is not mikefarah's"; else fail "$id with another yq: '$line'"; fi
 done
 
 # ---- the script and standard.md name the same rules -----------------------------------------

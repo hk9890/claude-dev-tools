@@ -14,7 +14,7 @@ The two plugin files are at the plugin root: `<base directory for this skill>/..
 
 ## 1. Check the tools
 
-Run `python3 --version`. Where `python3` is missing or older than 3.11, stop and tell the user to install Python 3.11 or later. Run `command -v yq`. Where `yq` is missing, tell the user that the workflow and Dependabot rules report `skip`, and that `yq` (mikefarah) fixes it; then go on.
+Run `python3 --version`. Where `python3` is missing or older than 3.11, stop and tell the user to install Python 3.11 or later. Run `yq --version`. Where `yq` is missing or its output does not name mikefarah, tell the user that the workflow and Dependabot rules report `skip`, and that `yq` (mikefarah) fixes it; then go on.
 
 `<project>` is the output of `git rev-parse --show-toplevel`, or the working directory outside a git repository.
 
@@ -23,7 +23,7 @@ Done when Python 3.11+ is present and the user knows whether the YAML rules run.
 ## 2. Run the script
 
 ```bash
-python3 <base directory for this skill>/../../libexec/ts-audit.py <project>
+python3 "<base directory for this skill>/../../libexec/ts-audit.py" <project>
 ```
 
 Where it exits 2, stop and give the user its message: the directory has no `package.json`. Where its first line says the project is not a Bun project, tell the user that the Bun rules do not apply.

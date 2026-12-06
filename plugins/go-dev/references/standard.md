@@ -6,7 +6,9 @@ The tooling standard of a Go module: tool pins, tasks, lint, tests, CI and relea
 
 **Area.** The `go-setup` area that writes the fix. `arch-rules` means `/go-dev:go-arch-rules`.
 
-**Files.** `.goreleaser.yaml` means `.goreleaser.yaml` or `.goreleaser.yml`.
+**Files.** `.goreleaser.yaml` means `.goreleaser.yaml` or `.goreleaser.yml`. `.mise.toml` means the first of `.mise.toml`, `mise.toml`, `.config/mise.toml`, `.config/mise/config.toml`, `mise/config.toml` and `.mise/config.toml` that exists. A workflow file that does not parse is named in the evidence of each workflow rule, and the rule judges the other workflow files; a release workflow file that does not parse fails `go-release-workflow`.
+
+**Build tags.** A tag of a `//go:build` line is a word that no `!` covers, also no `!` before a group that holds it: `//go:build !(integration || live)` has no tag. Platform and toolchain words are not tags: GOOS and GOARCH values, `unix`, `cgo`, `gc`, `gccgo`, `ignore`, `race`, `msan`, `asan`, `purego`, `netgo`, `osusergo`, `goexperiment.*` and `go1.N`.
 
 ## Tools and tasks
 

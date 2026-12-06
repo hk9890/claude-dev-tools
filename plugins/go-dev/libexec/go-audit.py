@@ -8,7 +8,7 @@ checks the rules that a file read can decide, and leaves the judgment rules to t
 Prints one line per rule, `<id>\t<severity>\t<status>\t<evidence>` (status pass, fail,
 skip or n-a), or with --json an array of {id, severity, status, evidence}.
 Reads only: it writes no file, runs no build and uses no network. YAML files are read
-through `yq`; without it the YAML rules report skip.
+through mikefarah's `yq`; without it, or with another yq, the YAML rules report skip.
 Exit 0 when it ran, 2 on bad usage or a directory with no go.mod.
 """
 import sys
@@ -44,7 +44,12 @@ PLATFORM_TAGS = {
     '386', 'amd64', 'amd64p32', 'arm', 'arm64', 'arm64be', 'armbe', 'loong64', 'mips', 'mipsle',
     'mips64', 'mips64le', 'mips64p32', 'mips64p32le', 'ppc', 'ppc64', 'ppc64le', 'riscv',
     'riscv64', 's390', 's390x', 'sparc', 'sparc64', 'wasm', 'cgo', 'gc', 'gccgo', 'ignore',
+    'race', 'msan', 'asan', 'purego', 'netgo', 'osusergo',
 }
+MISE_FILES = ('.mise.toml', 'mise.toml', '.config/mise.toml', '.config/mise/config.toml',
+              'mise/config.toml', '.mise/config.toml')
+# A task that a run line starts: `mise run [flags] <task>`, `mise r <task>` or `mise <task>`.
+MISE_CALL = re.compile(r'mise\s+(?:run\s+|r\s+)?(?:-[\w-]+(?:=\S+)?\s+)*([A-Za-z0-9_:.][A-Za-z0-9_:.-]*)')
 SKIP_DIRS = {'vendor', 'testdata', 'node_modules'}
 YQ_MISSING = 'yq not on PATH'
 
@@ -61,14 +66,15 @@ class Project:
     def __init__(self, root: Path):
         self.root = root
         self.module, self.go_line, self.toolchain_line = self._read_go_mod()
-        self.mise_path = next((p for p in (root / '.mise.toml', root / 'mise.toml') if p.is_file()), None)
+        self.mise_path = next((root / f for f in MISE_FILES if (root / f).is_file()), None)
         self.mise, self.mise_error = self._read_mise()
         self.tasks = self.mise.get('tasks', {}) if isinstance(self.mise.get('tasks'), dict) else {}
         self.goreleaser_path = next(
             (p for p in (root / '.goreleaser.yaml', root / '.goreleaser.yml') if p.is_file()), None)
         self.golangci_path = next(
             (p for p in (root / '.golangci.yml', root / '.golangci.yaml') if p.is_file()), None)
-        self.yq = shutil.which('yq')
+        self.yq, self.yq_missing = self._find_yq()
+        self.invalid_workflows: list[str] = []
         self.go_files = list(self._walk_go_files())
         self.packages = self._packages()
 
@@ -89,6 +95,18 @@ class Project:
                 toolchain_line = (n, line.split()[1])
         return (module.group(1) if module else ''), go_line, toolchain_line
 
+    @staticmethod
+    def _find_yq():
+        """(path, None) for mikefarah's yq; (None, why) where yq is missing or another one."""
+        path = shutil.which('yq')
+        if not path:
+            return None, YQ_MISSING
+        proc = subprocess.run([path, '--version'], capture_output=True, text=True)
+        version = (proc.stdout + proc.stderr).strip()
+        if 'mikefarah' not in version:
+            return None, f'{path} is not mikefarah/yq ({version.splitlines()[0] if version else "no version"})'
+        return path, None
+
     def _read_mise(self):
         if self.mise_path is None:
             return {}, 'no .mise.toml'
@@ -100,7 +118,7 @@ class Project:
     def yaml(self, path: Path):
         """The parsed YAML file; raises NoYq where yq is missing, BrokenYaml where it cannot parse it."""
         if not self.yq:
-            raise NoYq(YQ_MISSING)
+            raise NoYq(self.yq_missing)
         proc = subprocess.run([self.yq, '-p', 'yaml', '-o', 'json', '.', str(path)],
                               capture_output=True, text=True)
         if proc.returncode != 0:
@@ -111,12 +129,19 @@ class Project:
         return data
 
     def workflows(self):
-        """[(path, parsed)] for every workflow file; raises as yaml() does."""
+        """[(path, parsed)] for every workflow file that parses; the others go to invalid_workflows.
+        Raises NoYq as yaml() does."""
+        self.invalid_workflows = []
         wf_dir = self.root / '.github' / 'workflows'
         if not wf_dir.is_dir():
             return []
-        files = sorted(p for p in wf_dir.iterdir() if p.suffix in ('.yml', '.yaml'))
-        return [(p, self.yaml(p) or {}) for p in files]
+        found = []
+        for path in sorted(p for p in wf_dir.iterdir() if p.suffix in ('.yml', '.yaml')):
+            try:
+                found.append((path, self.yaml(path) or {}))
+            except BrokenYaml as e:
+                self.invalid_workflows.append(str(e))
+        return found
 
     def line_of(self, path: Path, pattern: str) -> str:
         """`path:N` of the first line matching pattern, else `path`."""
@@ -184,7 +209,7 @@ class Project:
         task = self.tasks.get(name)
         deps = task.get('depends', []) if isinstance(task, dict) else []
         deps = [deps] if isinstance(deps, str) else deps
-        called = re.findall(r'mise\s+(?:run\s+|r\s+)?([A-Za-z0-9_:.-]+)', self.task_run(name))
+        called = MISE_CALL.findall(self.task_run(name))
         return [d.split()[0] for d in deps if isinstance(d, str)] + called
 
     def closure(self, name: str):
@@ -209,18 +234,37 @@ def go_imports(path: Path):
     return found
 
 
-def build_tags(path: Path, positive_only: bool):
-    """The tag words of a file's //go:build line, without platform and toolchain words."""
+def build_tags(path: Path):
+    """The tag words of a file's //go:build line that no negation covers, without platform
+    and toolchain words."""
     for line in path.read_text(errors='replace').splitlines():
         if line.startswith('package '):
             return set()
         if line.startswith('//go:build '):
-            expr = line[len('//go:build '):]
-            words = re.findall(r'(!?)\s*([A-Za-z0-9_.]+)', expr)
-            return {w for neg, w in words
-                    if not (positive_only and neg) and w not in PLATFORM_TAGS
+            return {w for w in positive_words(line[len('//go:build '):])
+                    if w not in PLATFORM_TAGS and not w.startswith('goexperiment.')
                     and not re.fullmatch(r'go1\.\d+', w)}
     return set()
+
+
+def positive_words(expr: str):
+    """The words of a build constraint under an even number of `!`, counting the `!` before
+    each enclosing parenthesized group."""
+    groups = [False]
+    negated = False
+    for token in re.findall(r'!|\(|\)|[A-Za-z0-9_.]+', expr):
+        if token == '!':
+            negated = not negated
+        elif token == '(':
+            groups.append(groups[-1] != negated)
+            negated = False
+        elif token == ')':
+            if len(groups) > 1:
+                groups.pop()
+        else:
+            if groups[-1] == negated:
+                yield token
+            negated = False
 
 
 def version_of(value):
@@ -261,7 +305,8 @@ def has_write(permissions) -> bool:
 
 # ---- rules -------------------------------------------------------------------------------
 # Each rule returns (status, evidence). A YAML rule raises NoYq, which check() turns into skip,
-# or BrokenYaml, which it turns into fail.
+# or BrokenYaml, which it turns into fail. A workflow rule judges the workflow files that parse,
+# and check() names the others in its evidence.
 
 def r_mise_tools(p: Project):
     if p.mise_error:
@@ -332,7 +377,7 @@ def r_tasks(p: Project):
 
 
 def tier_files(p: Project):
-    return {f: build_tags(f, positive_only=True) for f in p.go_files if f.name.endswith('_test.go')}
+    return {f: build_tags(f) for f in p.go_files if f.name.endswith('_test.go')}
 
 
 def r_quality_full(p: Project):
@@ -427,7 +472,7 @@ def r_lint_tags(p: Project):
     tagged = {}
     for f in p.go_files:
         if f.name.endswith('_test.go'):
-            for tag in build_tags(f, positive_only=True):
+            for tag in build_tags(f):
                 tagged.setdefault(tag, p.rel(f))
     if not tagged:
         return 'pass', 'no test file carries a build tag'
@@ -628,7 +673,7 @@ def r_release_check(p: Project):
             continue
         for s in steps(wf):
             run = str(s.get('run', ''))
-            runs = [run] + [p.task_run(t) for name in re.findall(r'mise\s+run\s+([\w:.-]+)', run)
+            runs = [run] + [p.task_run(t) for name in MISE_CALL.findall(run)
                             for t in p.closure(name)]
             if 'goreleaser/goreleaser-action' in str(s.get('uses', '')):
                 runs.append('goreleaser ' + str((s.get('with') or {}).get('args', '')))
@@ -668,6 +713,9 @@ def release_workflow(p: Project):
 
 def r_release_workflow(p: Project):
     found = release_workflow(p)
+    if any(e.startswith(('.github/workflows/release.yml:', '.github/workflows/release.yaml:'))
+           for e in p.invalid_workflows):
+        return 'fail', 'the release workflow file does not parse'
     if not found:
         if p.goreleaser_path:
             return 'fail', '.goreleaser.yaml exists but no release workflow does'
@@ -676,7 +724,7 @@ def r_release_workflow(p: Project):
     problems = []
     if 'workflow_dispatch' not in events(wf):
         problems.append('not on workflow_dispatch')
-    if not re.search(r"""GITHUB_REF_TYPE"?\s*!?=+\s*["']?tag\b|github\.ref_type\s*[!=]=\s*["']tag["']""", text):
+    if not re.search(r"""(GITHUB_REF_TYPE|github\.ref_type)\s*(\}\})?\}?["']?\s*!?=+\s*["']?tag\b""", text):
         problems.append('no guard that the ref is a tag')
     jobs = wf.get('jobs') or {}
     gated = False
@@ -773,12 +821,17 @@ RULES = [
     ('go-gitignore', 'should', r_gitignore),
 ]
 
+WORKFLOW_RULES = {r_vuln, r_ci, r_release_check, r_release_workflow}
+
 
 def check(project: Project):
     results = []
     for rule_id, severity, rule in RULES:
+        project.invalid_workflows = []
         try:
             status, evidence = rule(project)
+            if rule in WORKFLOW_RULES and project.invalid_workflows:
+                evidence += '; not judged: ' + '; '.join(project.invalid_workflows)
         except NoYq as e:
             status, evidence = 'skip', str(e)
         except BrokenYaml as e:
