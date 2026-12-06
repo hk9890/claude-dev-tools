@@ -42,9 +42,8 @@ import subprocess
 import sys
 
 # ---------------------------------------------------------------------------
-# Use case -> the doc AGENTS.md routes it to. Mirrors the canonical topic files of
-# the authoring standard, instruction-writing:writing-project-docs (the docs/decisions/
-# tree takes no use case); these keys are also the label vocabulary handed to the classifier, plus "none".
+# Use case -> the doc AGENTS.md routes it to (the docs/decisions/ tree takes no use
+# case); these keys are also the label vocabulary handed to the classifier, plus "none".
 # ---------------------------------------------------------------------------
 
 USE_CASE_DOCS = {

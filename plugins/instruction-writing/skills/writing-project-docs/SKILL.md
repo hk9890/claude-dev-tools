@@ -29,7 +29,8 @@ under discussion.
    `<base directory for this skill>/../../references/` (the `../../` is the layout, not a
    mistake) — single source of truth, cache, relevance, sediment, no-ops, negation.
 
-The files of steps 1, 3 and 4 are the standard: a skill that applies it reads all three.
+The standard is `references/project-setup.md`, `references/project-doc-guidelines.md` and
+`../../references/writing-hygiene.md`: a skill that applies it reads all three.
 
 ## Done means
 

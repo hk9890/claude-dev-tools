@@ -157,11 +157,12 @@ workflow returns a structured report; relay it, then apply what the user approve
    states why the content stays, never what the audit said. Ask a yes or no for each line.
    Where the file is missing, or `AGENTS.md` does not route to it, say in the same question
    that a yes also creates the file, or the route. Write each "yes" line among the file's
-   decisions. Where the file is missing, create it in the form of the worked example of
-   `docs/DOCUMENTING.md` that the step-6 load links to, with the lines among its decisions.
-   Where `AGENTS.md` does not route to it, add the route in the form the standard's worked
-   example of `AGENTS.md` gives its `docs/DOCUMENTING.md` route, in place of a route for the
-   same use case to `instruction-writing:writing-project-docs`. Each other open item that step 6
+   decisions. Where the file is missing, create it in the form of the worked example
+   `examples/docs/DOCUMENTING.md`, joined to the "Base directory for this skill" line of
+   the step-6 load, with the lines among its decisions. Where `AGENTS.md` does not route to
+   it, add the route in the form the worked example `examples/AGENTS.md`, joined to the same
+   line, gives its `docs/DOCUMENTING.md` route, in place of a route for the same use case to
+   `instruction-writing:writing-project-docs`. Each other open item that step 6
    did not apply gets no line, because no decision settles it: say that it comes back in the
    next audit.
 
