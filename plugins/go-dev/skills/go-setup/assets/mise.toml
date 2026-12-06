@@ -20,18 +20,16 @@ description = "Format Go source (goimports)"
 # files deleted but not staged; quotePath=false keeps non-ASCII names as
 # they are. fmt:check uses the same list.
 run = '''
-git -c core.quotePath=false ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' |
-  while IFS= read -r f; do [ ! -e "$f" ] || printf '%s\n' "$f"; done |
-  xargs -r goimports -local __MODULE__ -w
+FILES=$(git -c core.quotePath=false ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**') || { echo "git ls-files failed"; exit 1; }
+printf '%s\n' "$FILES" | while IFS= read -r f; do [ ! -e "$f" ] || printf '%s\n' "$f"; done | xargs -r goimports -local __MODULE__ -w
 '''
 
 [tasks."fmt:check"]
 description = "Fail if any file is not formatted"
 run = '''
+FILES=$(git -c core.quotePath=false ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**') || { echo "git ls-files failed"; exit 1; }
 # 2>&1 folds goimports' own diagnostics into $OUT so a broken run cannot pass.
-OUT=$(git -c core.quotePath=false ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' |
-  while IFS= read -r f; do [ ! -e "$f" ] || printf '%s\n' "$f"; done |
-  xargs -r goimports -local __MODULE__ -l 2>&1) || { echo "goimports failed:"; echo "$OUT"; exit 1; }
+OUT=$(printf '%s\n' "$FILES" | while IFS= read -r f; do [ ! -e "$f" ] || printf '%s\n' "$f"; done | xargs -r goimports -local __MODULE__ -l 2>&1) || { echo "goimports failed:"; echo "$OUT"; exit 1; }
 if [ -n "$OUT" ]; then echo "unformatted:"; echo "$OUT"; exit 1; fi
 '''
 
@@ -87,7 +85,8 @@ CGO_ENABLED = "1"
 # ---- gate ------------------------------------------------------------------
 
 # test:integration runs the unit tests too: the tag adds the tagged files.
-# Without an integration tier, depend on "test" instead.
+# Without an integration tier, or where a unit test has //go:build
+# !integration, depend on "test" too.
 [tasks.quality]
 description = "The one gate: fmt + vet + lint + tidy + build + release check + unit and integration tests. CI runs it."
 depends = ["fmt:check", "vet", "lint", "tidy:check", "build", "release:check", "test:integration"]

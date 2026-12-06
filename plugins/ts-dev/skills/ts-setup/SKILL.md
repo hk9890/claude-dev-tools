@@ -27,13 +27,13 @@ The rules are in `<base directory for this skill>/../../references/standard.md`.
 
 Run `command -v mise` and `command -v bun`. Where `mise` is missing, stop and tell the user to install it. Where `bun` is missing, go on: step 4 installs it with `mise install`. Run each `bun` command of this skill as `mise exec -- bun …`, so that it runs the pinned Bun.
 
-`<project>` is the output of `git rev-parse --show-toplevel`, or the working directory outside a git repository. Run every command of this skill from `<project>`. Where `<project>` has no `package.json`, stop and tell the user that this is not a JavaScript or TypeScript project.
+`<project>` is the output of `git rev-parse --show-toplevel`, or the working directory outside a git repository. Run every command of this skill from `<project>`. Where `<project>` has no `package.json`, stop and tell the user that this is not a JavaScript or TypeScript project. Run `git status --porcelain` and keep its output as `<before>`.
 
-Done when `mise` is present and `<project>` has a `package.json`.
+Done when `mise` is present, `<project>` has a `package.json`, and `<before>` is kept.
 
 ## 2. Check the area
 
-For each rule of the chosen area, read the files that its "how to check" in `standard.md` names, and decide pass, fail or n-a with `path:line` evidence.
+For each rule of the chosen area, read the files that its "how to check" in `standard.md` names, and decide pass, fail or n-a with `path:line` evidence. Apply the departure lines of `standard.md`.
 
 Done when each rule of the area has a status and evidence.
 
@@ -43,7 +43,7 @@ For each failed rule, name the template that fixes it and the project file it wr
 
 - `__ENTRY__` — the source entry: the `src/` file that `bin`, `module` or `main` in `package.json` maps to (`dist/cli.js` → `src/cli.ts`), else `src/index.ts` where it exists. Where the field points into an output directory, ask the user which `src/` file it is built from. Where the project has no entry file, leave out the `build` script and the build step of `ci`, unless the user asks for a build.
 - `__DEFAULT_BRANCH__` — `git symbolic-ref --short refs/remotes/origin/HEAD` without `origin/`, else `main`.
-- `__BUN_VERSION__` — where the project already pins Bun at an exact version, in any file (a mise config, `packageManager`, a workflow `bun-version`), keep that version: where that file is a mise config, write no other pin; else the mise config pins the same version. Else the output of `mise latest bun`; where it fails, ask the user.
+- `__BUN_VERSION__` — where the project already pins Bun at an exact version, in any file (a mise config, `packageManager`, a workflow `bun-version`), keep that version: where that file is a mise config, write no other pin; else the mise config pins the same version. Where exact pins disagree, ask the user which version wins, and plan to align each other pin to it, or to remove it where the plan replaces its step (`oven-sh/setup-bun` by `jdx/mise-action`). `bun audit` needs Bun 1.2.15 or later: a kept pin below it needs a raise in the plan. Else the output of `mise latest bun`; where it fails, ask the user.
 
 Where a project workflow already pins an action of the templates at a `uses:` SHA, keep that pin. Resolve each other action pin in the workflow templates to its current release: `gh api repos/<owner>/<repo>/releases/latest --jq .tag_name`, then `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`, and write the SHA with the tag as a comment. Where `gh` fails, keep the template pin and name it in the report.
 
@@ -65,7 +65,7 @@ Done when the user agreed to the plan, or changed it.
 
 ## 4. Write
 
-Where the change workflow names a branch or worktree, create it before the first write. Write each agreed file. Where the project file does not exist, copy the template and fill its placeholders. Where it exists, merge, and keep every part of the project's own. In both cases, put the project's test directory (`test/` or `tests/`) in `tsconfig.json` `include` and in the ESLint `files` globs.
+Where the change workflow names a branch or worktree, create it before the first write; in a new worktree, take `<project>` again inside it, and run each later command there. Write each agreed file. Where the project file does not exist, copy the template and fill its placeholders. Where it exists, merge, and keep every part of the project's own. In both cases, put the project's test directory (`test/` or `tests/`) in `tsconfig.json` `include` and in the ESLint `files` globs.
 
 - `package.json` — add each missing script of `package-scripts.json`, and write each replacement the user agreed to. Where another script of the same name exists, keep its commands and add only the missing step (`check` that does not run `lint` gets `&& bun run lint`). Keep `check:boundaries` only where `.dependency-cruiser.cjs` exists or this run writes it; where you drop it, also remove `&& bun run check:boundaries` from `check`.
 - The mise config — add or change only the `bun` pin. Where the project has none, write the template as `.mise.toml`.
@@ -97,7 +97,7 @@ Done when the agreed delta is written, or the user has the list.
 
 ## 7. Report
 
-Commit the written files where the intro says to commit. Commit only where the project's gate is green; with a red gate, hold the commit and give the reason in the report.
+Commit the written files where the intro says to commit. Commit only where the project's gate is green, and only the files this run wrote; with a red gate, or where a file this run wrote held uncommitted changes in `<before>`, hold the commit and give the reason in the report.
 
 Report the files written and merged, the rules each fixes, each pin with its version and source (kept, resolved or template), the commits, each dev dependency that step 4 added with the version in `package.json`, the gate result, the rules that still fail, and under "left for you" what the user does next, each move of existing doc content included. Where `src/` has layers, tell the user to run `/ts-dev:ts-arch-rules` to write the layer rules.
 

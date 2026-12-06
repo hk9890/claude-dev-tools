@@ -10,17 +10,17 @@ argument-hint: "[layer-doc-path]"
 
 Write only after the user agrees to the plan. Commit by the project's change workflow where its docs give one, and push or merge nothing; where they give none, commit nothing.
 
-With no argument, the layer docs are each doc that the project's `AGENTS.md` routes to that states an import rule (usually `docs/CODING.md`, or an architecture doc). Where none does, ask the user which doc states the layers.
+With no argument, the layer docs are each doc that the project's `AGENTS.md` routes to, and each doc those docs link, that states an import rule (usually `docs/CODING.md`, or an architecture doc). Where none does, ask the user which doc states the layers.
 
 Read `<base directory for this skill>/../../references/standard.md`, the row `ts-arch` and the section "Pitfalls of dependency-cruiser", before you write a rule. The `../..` is the plugin-root layout: `ts-standard`, `ts-audit` and `ts-setup` read the same file. Where the file is missing, stop and tell the user.
 
 ## 1. Check the tools
 
-`<project>` is the output of `git rev-parse --show-toplevel` (the git top level), or the working directory outside a git repository. Run every command of this skill from `<project>`.
+`<project>` is the output of `git rev-parse --show-toplevel` (the git top level), or the working directory outside a git repository. Run every command of this skill from `<project>`. Run `git status --porcelain` and keep its output as `<before>`.
 
 Run each `bun` and `bunx` command of this skill as `mise exec -- …`, so that it runs the pinned Bun. Run `mise exec -- bun --version`; where it fails, stop and tell the user to install mise and run `mise install` where the mise config pins `bun`. Where `package.json` lists `dependency-cruiser` and `node_modules/.bin/depcruise` is missing, run `mise exec -- bun install`. Then run `node_modules/.bin/depcruise --version` and `test -f .dependency-cruiser.cjs`. Where either fails, stop and tell the user to run `/ts-dev:ts-setup tools`, which adds both where `src/` has layers. The local binary is the check: `bunx` downloads depcruise where it is not installed.
 
-Done when `bun` runs, the local depcruise prints a version and `.dependency-cruiser.cjs` exists.
+Done when `bun` runs, the local depcruise prints a version, `.dependency-cruiser.cjs` exists, and `<before>` is kept.
 
 ## 2. Read the layers
 
@@ -52,7 +52,7 @@ Done when the user agreed to the plan, or to a part of it, and each other statem
 
 ## 4. Write the rules
 
-Where the change workflow names a branch or worktree, create it before the first write. Write the agreed rules into `.dependency-cruiser.cjs`.
+Where the change workflow names a branch or worktree, create it before the first write; in a new worktree, take `<project>` and `<before>` again inside it, and run each later command there. Write the agreed rules into `.dependency-cruiser.cjs`.
 
 Done when every agreed rule is written, and every rule the file held before is still in it.
 
@@ -68,7 +68,7 @@ Done when depcruise ran and each violation is in your list.
 
 ## 6. Report
 
-Commit `.dependency-cruiser.cjs` where the intro says to commit. Commit only where the project's gate is green; with a red gate, hold the commit and give the reason in the report. Then report:
+Commit `.dependency-cruiser.cjs` where the intro says to commit. Commit only where the project's gate is green, and only the files this run wrote; with a red gate, or where a file this run wrote held uncommitted changes in `<before>`, hold the commit and give the reason in the report. Then report:
 
 - Each rule written or changed: name, from → to, doc anchor.
 - Each clash from step 3: the derived rule and the existing rule of the same name.
