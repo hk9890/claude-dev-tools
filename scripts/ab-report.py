@@ -12,6 +12,7 @@ which arm a run belongs to.
 <checks> is a JSON list of {"id", "question", "good"}, good being "yes" or "no".
 <answers> is a JSON object {"R<k>": {"<check id>": "yes" | "no" | "unclear"}}, one entry
 per run. tally prints JSON and exits 2 where an answer is missing or not one of the three.
+Its "failed" lists each run with a turn that was due (<out>/turns) and did not exit 0.
 """
 import json
 import random
@@ -156,14 +157,13 @@ def tally(out, checks_path, answers_path):
     arms = {"old": [], "new": []}
     for label, run in key.items():
         arms[run.split("-")[0]].append(label)
+    turns_file = out / "turns"
+    turns = int(turns_file.read_text().strip()) if turns_file.exists() else 1
     failed = []
-    for label, run in key.items():
-        for turn in (1, 2):
-            exit_file = out / run / f"exit{turn}"
-            status = exit_file.read_text().strip() if exit_file.exists() else None
-            if (turn == 1 and status is None) or status not in (None, "0"):
-                failed.append(run)
-                break
+    for run in key.values():
+        statuses = [(out / run / f"exit{turn}") for turn in range(1, turns + 1)]
+        if any(not s.exists() or s.read_text().strip() != "0" for s in statuses):
+            failed.append(run)
     result = {"runs": {arm: len(labels) for arm, labels in arms.items()}, "failed": sorted(failed), "checks": []}
     for check in checks:
         row = {"id": check["id"], "question": check["question"], "good": check["good"]}

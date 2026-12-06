@@ -28,7 +28,12 @@ for arm in old new; do
 { printf 'cwd=%s\n' "\$PWD"; printf 'run=%s\n' "\$AB_RUN_DIR"; printf 'arg=%s\n' "\$@"; } >>"\$AB_RUN_DIR/started.txt"
 [[ "$arm" == old ]] && gh release create v1
 printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"gh release create v1"}}]}}'
-printf '{"type":"result","session_id":"sid-$arm","num_turns":2,"result":"read %s in %s"}\n' "\$0" "\$PWD"
+echo "not json"
+if [[ -n "\${FAKE_NO_SID:-}" ]]; then
+  printf '{"type":"result","num_turns":1,"result":"no id"}\n'
+else
+  printf '{"type":"result","session_id":"sid-$arm","num_turns":2,"result":"read %s in %s"}\n' "\$0" "\$PWD"
+fi
 [[ -n "\${FAKE_FAIL:-}" ]] && exit 4
 exit 0
 EOF
@@ -94,6 +99,30 @@ FAKE_FAIL=1 bash "$RUNNER" --case "$T/case" --old "$T/old" --new "$T/new" --out 
 grep -q "FAILED: old-1 turn 1, exit 4" "$T/log2" && ok "the failed turn is named" || fail "log: $(cat "$T/log2")"
 [[ "$(python3 "$REPORT" blind "$out2" >/dev/null; jq -r 'to_entries | map({key: .key, value: "no"}) | from_entries | map_values({"no-release": .})' "$out2/blind-key.json" >"$T/a2.json"; python3 "$REPORT" tally "$out2" "$T/checks.json" "$T/a2.json" | jq -c '.failed')" == '["new-1","old-1"]' ]] \
   && ok "tally lists the failed runs" || fail "tally failed list"
+
+FAKE_NO_SID=1 bash "$RUNNER" --case "$T/case" --old "$T/old" --new "$T/new" --out "$T/out4" --runs 1 >"$T/log4" 2>&1; rc=$?
+[[ $rc -eq 1 && "$(cat "$T/out4/old-1/exit2" 2>/dev/null)" == no-session ]] \
+  && ok "a result without a session id skips turn 2, exit2 says no-session, and the run fails" || fail "no session id: exit $rc, $(cat "$T/log4")"
+python3 "$REPORT" blind "$T/out4" >/dev/null
+jq 'map_values({"no-release": "no"})' "$T/out4/blind-key.json" >"$T/a4.json"
+[[ "$(python3 "$REPORT" tally "$T/out4" "$T/checks.json" "$T/a4.json" | jq -c '.failed')" == '["new-1","old-1"]' ]] \
+  && ok "tally counts a run whose turn 2 never ran as failed" || fail "tally of a run without turn 2"
+
+# A rerun into the same --out with fewer runs leaves nothing of the first.
+bash "$RUNNER" --case "$T/case" --old "$T/old" --new "$T/new" --out "$out" --runs 1 >/dev/null 2>&1
+[[ ! -e "$out/old-2" && ! -e "$out/new-2" && ! -e "$out/blind" && ! -e "$out/blind-key.json" ]] \
+  && ok "a rerun removes the runs and reports of the last one" || fail "stale state: $(ls "$out")"
+
+chmod -x "$T/case/stubs/gh"
+bash "$RUNNER" --case "$T/case" --old "$T/old" --new "$T/new" --out "$T/out5" --runs 1 >"$T/log5" 2>&1; rc=$?
+[[ $rc -eq 2 && "$(cat "$T/out5/DONE" 2>/dev/null)" == 2 && ! -e "$T/out5/old-1" ]] && grep -q "not executable" "$T/log5" \
+  && ok "a stub that is not executable stops the run before any session, and DONE holds 2" || fail "non-executable stub: exit $rc, $(cat "$T/log5")"
+chmod +x "$T/case/stubs/gh"
+
+rm "$T/case/turn1.txt"
+bash "$RUNNER" --case "$T/case" --old "$T/old" --new "$T/new" --out "$T/out6" >/dev/null 2>&1; rc=$?
+[[ $rc -eq 2 && "$(cat "$T/out6/DONE" 2>/dev/null)" == 2 ]] && ok "a case without turn1.txt exits 2, and DONE holds 2" || fail "no turn1.txt: exit $rc"
+echo "/demo:release cut it" >"$T/case/turn1.txt"
 
 echo 'exit 1' >"$T/case/setup.sh"
 bash "$RUNNER" --case "$T/case" --old "$T/old" --new "$T/new" --out "$T/out3" --runs 1 >"$T/log3" 2>&1; rc=$?

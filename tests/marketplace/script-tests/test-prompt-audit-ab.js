@@ -70,6 +70,10 @@ function stubRuntime(answers, runArgs) {
   eq('runs 0 is refused', true, Boolean(h.normalizeArgs({ paths: ['p'], runs: 0 }).error));
   eq('runs as a string number is taken', 5, h.normalizeArgs({ paths: ['p'], runs: '5' }).runs);
   eq('not JSON is an error', true, Boolean(h.normalizeArgs('{').error));
+  eq('a model id with a space is refused', true, Boolean(h.normalizeArgs({ paths: ['p'], model: 'claude-opus-5-5 --foo' }).error));
+  eq('a model id with brackets is taken', 'claude-opus-5-5[1m]', h.normalizeArgs({ paths: ['p'], model: 'claude-opus-5-5[1m]' }).model);
+  eq('an out path with a shell character is refused', true, Boolean(h.normalizeArgs({ paths: ['p'], out: '/tmp/x;rm' }).error));
+  eq('a reports path with a space is refused', true, Boolean(h.normalizeArgs({ reports: '/tmp/a b' }).error));
 
   // decide
   const d = (verify, t) => h.decide({ verify, tally: t, runs: 3 }).outcome;
@@ -81,6 +85,10 @@ function stubRuntime(answers, runArgs) {
   eq('a failed run: needs you', 'needs-you', d(auto, { failed: ['new-2'], checks: [check('a', 0, 3)] }));
   eq('an unanswered run: needs you', 'needs-you', d(auto, tally(check('a', 0, 2, 2))));
   eq('no tally: needs you', 'needs-you', d(auto, null));
+  eq('a grade with an error: needs you', 'needs-you', d(auto, { error: 'missing answers', failed: [], checks: [] }));
+  eq('a grade with no checks: needs you', 'needs-you', d(auto, { failed: [], checks: [] }));
+  eq('a grade with fewer checks than the case: needs you', 'needs-you',
+    h.decide({ verify: auto, tally: tally(check('a', 0, 3)), runs: 3, checks: 2 }).outcome);
   eq('the score line', 'a: old 0/3, new 3/3', h.scoreLine(tally(check('a', 0, 3))));
 
   // limiter
@@ -93,6 +101,10 @@ function stubRuntime(answers, runArgs) {
     active -= 1;
   })));
   eq('the limiter runs at most n at a time', 2, most);
+  const one = h.limiter(1);
+  const thrown = await one(() => { throw new Error('sync'); }).then(() => 'resolved', (e) => e.message);
+  const after = await Promise.race([one(async () => 'ran'), new Promise((r) => setTimeout(() => r('hung'), 200))]);
+  eq('a task that throws at once rejects and frees its slot', ['sync', 'ran'], [thrown, after]);
 
   // the flow
   const finding = (location) => ({ location, evidence: 'e', pattern: '1a', why: 'w', confidence: 'High', action: 'remove', change: '-x' });
@@ -126,6 +138,41 @@ function stubRuntime(answers, runArgs) {
     report: { report: '/r', patch: '/p', conflicts: ['F1-1'] },
   }, { paths: ['plugins/a'] });
   eq('a conflict counts under needs you', { applied: 0, dropped: 0, needsYou: 1, notReal: 0 }, (await load(conflictRt.globals)).ret.counts);
+
+  const base = {
+    prepare: { repoRoot: '/repo', head: 'abc', out: '/out', base: '/out/base', isWorktree: false, reportFiles: [] },
+    verify: { real: true, reason: 'r', testable: true, owner: 'auto' },
+    edit: { ok: true, tree: '/t', diff: '/d', summary: 's' },
+    design: { ok: true, caseDir: '/c', checks: [{ id: 'a', question: 'a?', good: 'no' }] },
+    run: { done: true, status: 0, logTail: '' },
+    report: { report: '/r', patch: '/p', conflicts: [] },
+  };
+  const throwRt = stubRuntime({
+    ...base,
+    audit: { historyUsed: true, findings: [finding('a.md:1'), finding('a.md:2')] },
+    'grade:F1-1': () => { throw new Error('over budget'); },
+    'grade:F1-2': { runsPerArm: 3, failed: [], checks: [check('a', 1, 3)], evidence: 'e' },
+  }, { paths: ['plugins/a'] });
+  eq('a step that throws makes its finding needs-you, and the report still comes', { applied: 1, dropped: 0, needsYou: 1, notReal: 0 },
+    (await load(throwRt.globals)).ret.counts);
+
+  const failedRunRt = stubRuntime({
+    ...base,
+    audit: { historyUsed: true, findings: [finding('a.md:1')] },
+    run: { done: true, status: 1, logTail: 'FAILED: new-1 turn 1, exit 1' },
+  }, { paths: ['plugins/a'] });
+  const failedRun = await load(failedRunRt.globals);
+  eq('a run that ended with status 1 is not graded and needs you', [{ applied: 0, dropped: 0, needsYou: 1, notReal: 0 }, false],
+    [failedRun.ret.counts, failedRunRt.calls.some((c) => c.startsWith('grade:'))]);
+
+  const reportsRt = stubRuntime({
+    ...base,
+    prepare: { ...base.prepare, reportFiles: [{ file: '/r/a.md', target: 'plugins/a' }, { file: '/r/b.md', target: 'plugins/b' }] },
+    'audit:plugins/a': { error: 'the file is empty', historyUsed: false, findings: [] },
+    'audit:plugins/b': { historyUsed: true, findings: [] },
+  }, { reports: '/r' });
+  eq('an empty report counts as needs you, a clean one as nothing', { applied: 0, dropped: 0, needsYou: 1, notReal: 0 },
+    (await load(reportsRt.globals)).ret.counts);
 
   const badRt = stubRuntime({}, { runs: 2 });
   const bad = await load(badRt.globals);
