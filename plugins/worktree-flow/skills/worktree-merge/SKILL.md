@@ -39,9 +39,9 @@ The removal deletes the gitignored files: `git status --porcelain --ignored` lis
 
 Then `ExitWorktree` with `action: "remove"` and `discard_changes: true`: without that flag it refuses after a merge, because the local default branch has not caught up. Where it answers that this session is not the owner, use `ExitWorktree` with `action: "keep"`, then `git worktree remove --force <worktree>` from the main checkout.
 
-Where git refuses because the worktree is locked, read the lock reason on its `locked` line in `git worktree list --porcelain`. Where the reason names a `claude agent` this session started, run `git worktree remove -f -f <worktree>`: step 1 proved the tree clean. For any other lock, stop and ask the user.
+Where git refuses because the worktree is locked, read the lock reason on its `locked` line in `git worktree list --porcelain`. Where the reason names the id of an agent this session started, that agent has returned, and `git -C <worktree> status --porcelain` prints nothing, run `git worktree remove -f -f <worktree>` from the main checkout. For any other lock, ask the user whether to keep the worktree or remove it.
 
-Done when the worktree is gone, and each of the user's files is copied or dropped.
+Done when the worktree is gone, or kept with its lock reason on the user's word, and each of the user's files is copied or dropped.
 
 ## 4. Update the default branch
 
@@ -71,6 +71,6 @@ Done when each issue is closed with a close text that names each criterion with 
 
 ## 6. Report
 
-Report how the PR merged (by this run with its method, or already), what was removed, where each of the user's files went, whether `<default>` is current, else git's refusal, the install with its result, or the install that the user must run, and each issue by its id and title: closed, or open with the reason. Print `git worktree list` and `git branch -vv`, and name each worktree or branch whose upstream is gone. Remove them only when the user says so.
+Report how the PR merged (by this run with its method, or already), what was removed, a worktree kept with its lock reason, where each of the user's files went, whether `<default>` is current, else git's refusal, the install with its result, or the install that the user must run, and each issue by its id and title: closed, or open with the reason. Print `git worktree list` and `git branch -vv`, and name each worktree or branch whose upstream is gone. Remove them only when the user says so.
 
 Done when the report holds each item, or says that it does not apply.
