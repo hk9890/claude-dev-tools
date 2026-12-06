@@ -51,7 +51,7 @@ Where a project script of a template name runs another tool (a `lint` without `e
 
 Where plain `bun test` also runs tests that CI does not run today (e2e, a real runtime), plan `ci` to run the project's own test scripts in place of `bun test`, with a departure line for the testing doc.
 
-List the docs delta, each target doc with what it gets: the coding doc names dependency-cruiser and its rules; the testing doc names the test layers, the gate `bun run ci` and each departure line; the route of a tooling edit to `ts-dev:ts-standard` goes in `AGENTS.md`, or in `CLAUDE.md` where it exists and does not import `@AGENTS.md`, since Claude Code loads only `CLAUDE.md`.
+List the docs delta, each target doc with what it gets and each route with the section that holds it (a new section by its heading); any other doc edit is an optional item: the coding doc names dependency-cruiser and its rules; the testing doc names the test layers, the gate `bun run ci` and each departure line; the route of a tooling edit to `ts-dev:ts-standard` goes in `AGENTS.md`, or in `CLAUDE.md` where it exists and does not import `@AGENTS.md`, since Claude Code loads only `CLAUDE.md`.
 
 Show the user the plan: each file, write or merge, the rules it fixes, each script it replaces, the docs delta, the dev dependencies that step 4 adds, and each listed dev dependency older than the templates need (`eslint` 9.22, `typescript-eslint` 8, `typescript` 5), which step 4 upgrades. Ask the user to agree before you write.
 

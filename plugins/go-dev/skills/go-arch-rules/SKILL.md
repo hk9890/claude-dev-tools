@@ -57,9 +57,9 @@ Done when every derived rule is written, or its clash is reported, and every rul
 
 Run `<lint> run --enable-only depguard ./...`. Each depguard finding is a current import that breaks a rule. Keep the rule, and report the import with the rule it breaks: the doc or the code is wrong, and the user decides which.
 
-For each rule, add a temporary file in a directory it covers that imports a package it bans, run the same command, confirm a finding names the rule, and delete the file.
+For each rule, add a temporary file in a directory it covers that imports a package it bans, run the same command, confirm a finding names the rule, and delete the file. Where the probe import would make an import cycle (the banned package already imports the covered package), put the probe in a new subdirectory that the rule's `files` cover, as its own package.
 
-Done when each finding of the run is in the report, each rule fired once on its temporary file, and `git status` shows only `.golangci.yml` changed.
+Done when each finding of the run is in the report, each rule fired once on its temporary file (a rule whose probe did not fire is reported as unchecked), and `git status` shows only `.golangci.yml` changed.
 
 ## 6. Report
 
