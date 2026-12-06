@@ -19,10 +19,14 @@
 #
 # Each run <out>/<arm>-<n>/ (arm old or new) holds run/repo, a clone of --repo with one
 # commit "Local changes" on top: empty in the old copy, the patch in the new one, so both
-# look alike. Its origin is --repo's origin. The session runs in run/repo with the stubs of
+# look alike. Its origin is --repo's origin, with a push URL that cannot take a push. Where
+# the patch changes a file of a plugin (a directory with .claude-plugin/plugin.json), the
+# session loads that plugin from its copy with --plugin-dir. The session runs in run/repo with the stubs of
 # this script's stubs/ directory, and --stubs before them, first on PATH, and PROVE_RUN_DIR
 # set to run/: each stub logs a faked command to run/calls.log. PROVE_REPO names --repo, for
-# a stub that reads from it. The session keeps no
+# a stub that reads from it. The task goes in on stdin, so a task that starts with "-" is
+# no option; a task that names the path of the checkout is refused, because a session
+# could edit the checkout itself through it. The session keeps no
 # transcript (--no-session-persistence), loads no MCP server (--strict-mcp-config), and is
 # told that it is a test run in a copy. Its log is session.jsonl; `end` holds how it ended:
 # done, budget (it reached --budget), time (it reached --timeout) or failed. A rerun into
@@ -96,8 +100,26 @@ GIT_INDEX_FILE="$index" git -C "$top" apply --cached --check "$(realpath -- "$pa
   { rm -f "$index"; echo "the patch does not apply at $commit" >&2; exit 2; }
 rm -f "$index"
 
+main="$(dirname "$(git -C "$top" rev-parse --path-format=absolute --git-common-dir)")"
+for path in "$top" "$main"; do
+  ! grep -qF "$path" "$task" || { echo "the task names the checkout $path: a session could edit it there" >&2; exit 2; }
+done
+
 repo="$top"
 patch="$(realpath -- "$patch")"; task="$(realpath -- "$task")"
+changed="$(git -C "$repo" apply --numstat "$patch" | cut -f3)"
+# The plugin roots the patch changes a file in, as they are at --commit.
+plugin_roots=""
+while IFS= read -r file; do
+  dir="$(dirname "$file")"
+  while [[ "$dir" != . && "$dir" != / ]]; do
+    if git -C "$repo" cat-file -e "$commit:$dir/.claude-plugin/plugin.json" 2>/dev/null; then
+      grep -qxF "$dir" <<<"$plugin_roots" || plugin_roots+="$dir"$'\n'
+      break
+    fi
+    dir="$(dirname "$dir")"
+  done
+done <<<"$changed"
 [[ -z "$stubs" ]] || stubs="$(realpath -- "$stubs")"
 branch="$(git -C "$repo" branch --show-current)"
 origin="$(git -C "$repo" remote get-url origin 2>/dev/null || true)"
@@ -115,11 +137,15 @@ one_run() {
   if ! setup "$arm" "$dir/run/repo" >"$dir/setup.log" 2>&1; then
     echo failed >"$dir/end"; echo "SETUP FAILED: $arm-$n, see $dir/setup.log"; return 1
   fi
+  local plugin_args=() root
+  while IFS= read -r root; do
+    [[ -z "$root" ]] || plugin_args+=(--plugin-dir "$dir/run/repo/$root")
+  done <<<"$plugin_roots"
   (cd "$dir/run/repo" && PATH="${stubs:+$stubs:}$here/stubs:$PATH" PROVE_RUN_DIR="$dir/run" PROVE_REPO="$repo" \
-    timeout "$timeout_s" claude -p "$(cat "$task")" --model "$model" \
+    timeout "$timeout_s" claude -p "${plugin_args[@]}" --model "$model" \
     --permission-mode bypassPermissions --output-format stream-json --verbose \
     --no-session-persistence --strict-mcp-config --max-budget-usd "$budget" \
-    --append-system-prompt "$note") \
+    --append-system-prompt "$note" <"$task") \
     >"$dir/session.jsonl" 2>"$dir/session.err" || status=$?
   subtype="$(jq -rR 'fromjson? | select(.type == "result") | .subtype' "$dir/session.jsonl" | tail -n1)"
   if [[ $status == 0 ]]; then echo "done" >"$dir/end"
@@ -130,19 +156,26 @@ one_run() {
   echo "$(cat "$dir/end"): $arm-$n"
 }
 
-setup() { # <arm> <clone dir>
+setup() { # <arm> <clone dir>; it runs inside `if !`, where set -e does not apply
   local arm="$1" clone="$2" file
-  git clone --quiet --shared --no-checkout "$repo" "$clone"
-  git -C "$clone" checkout --quiet -B "${branch:-main}" "$commit"
-  if [[ -n "$origin" ]]; then git -C "$clone" remote set-url origin "$origin"; else git -C "$clone" remote remove origin; fi
+  git clone --quiet --shared --no-checkout "$repo" "$clone" || return 1
+  git -C "$clone" checkout --quiet -B "${branch:-main}" "$commit" || return 1
+  if [[ -n "$origin" ]]; then
+    git -C "$clone" remote set-url origin "$origin" && git -C "$clone" remote set-url --push origin no-push://test-run || return 1
+  else
+    git -C "$clone" remote remove origin || return 1
+  fi
   for file in CLAUDE.local.md .claude/settings.local.json; do
-    [[ ! -f "$repo/$file" ]] || { mkdir -p "$(dirname "$clone/$file")"; cp "$repo/$file" "$clone/$file"; }
+    [[ -f "$repo/$file" ]] || continue
+    ! grep -qxF "$file" <<<"$changed" || continue
+    mkdir -p "$(dirname "$clone/$file")" && cp "$repo/$file" "$clone/$file" || return 1
   done
-  [[ "$arm" == old ]] || git -C "$clone" apply --index "$patch"
-  git -C "$clone" commit --quiet --allow-empty --no-verify -m "Local changes"
+  if [[ "$arm" == new ]]; then git -C "$clone" apply --index "$patch" || return 1; fi
+  git -C "$clone" -c commit.gpgsign=false -c user.name=test-run -c user.email=test-run@localhost \
+    commit --quiet --allow-empty --no-verify -m "Local changes"
 }
 export -f one_run setup
-export out repo patch task stubs here model timeout_s budget commit branch origin note
+export out repo patch task stubs here model timeout_s budget commit branch origin note plugin_roots changed
 
 echo "prove: $runs run(s) per copy, $jobs at a time, $model, at most $budget USD and $timeout_s s each; results in $out"
 status=0

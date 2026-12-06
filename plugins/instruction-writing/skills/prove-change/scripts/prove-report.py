@@ -105,8 +105,10 @@ def summarize_run(run):
 
 
 def masks(out):
-    """The paths that name a copy, longest first: each run directory."""
-    return sorted(((str(d), "<run>") for d in run_dirs(out)), key=lambda item: -len(item[0]))
+    """The paths that name a copy, longest first: each run directory, as given and with its
+    symlinks resolved, the way prove-run.sh wrote it into the session logs."""
+    paths = {str(p): "<run>" for d in run_dirs(out) for p in (d, d.resolve())}
+    return sorted(paths.items(), key=lambda item: -len(item[0]))
 
 
 def mask(text, pairs):

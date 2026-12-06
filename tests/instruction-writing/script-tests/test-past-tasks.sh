@@ -81,6 +81,23 @@ skill="$(CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo" plugins/demo/
 
 always="$(CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo" AGENTS.md --limit 2)"
 [[ "$(jq '.candidates | length' <<<"$always")" == 2 ]] && ok "AGENTS.md meets every session, up to --limit" || fail "always: $always"
+typed="$(CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo" plugins/worktree-flow/skills/worktree-ship/SKILL.md)"
+[[ "$(jq -r '.candidates | map(.session) | join(" ")' <<<"$typed")" == s-read ]] && ok "a typed /plugin:skill meets its SKILL.md" || fail "typed: $typed"
+[[ "$(jq -r '.candidates[0].task' <<<"$typed")" == "/worktree-flow:worktree-ship fix the tests" ]] && ok "the typed command is the task" || fail "typed task"
+session "$P/$slug/h.jsonl" s-flow "$(user 'run the review' 2026-03-05T10:00:00Z)" "$(tool Workflow '{"scriptPath":"/x/.claude/workflows/review.js"}')"
+flow="$(CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo" .claude/workflows/review.js)"
+[[ "$(jq -r '.candidates | map(.session) | join(" ")' <<<"$flow")" == s-flow ]] && ok "a Workflow call meets its script" || fail "workflow: $flow"
+dotclaude="$(CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo" .claude/CLAUDE.md --limit 3)"
+[[ "$(jq '.candidates | length' <<<"$dotclaude")" == 3 ]] && ok ".claude/CLAUDE.md meets every session" || fail ".claude/CLAUDE.md: $dotclaude"
+
+# From a worktree on its own branch, a candidate's commit is in that branch's history.
+git -C "$T/repo" worktree add -q -b feat "$T/repo/.claude/worktrees/wt"
+printf 'Branch text.\n' >"$T/repo/.claude/worktrees/wt/docs/TESTING.md"
+GIT_COMMITTER_DATE=2026-03-01T12:00:00Z git -C "$T/repo/.claude/worktrees/wt" commit -qam branch --date=2026-03-01T12:00:00Z
+wt="$(CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo/.claude/worktrees/wt" docs/TESTING.md)"
+[[ "$(jq -r '.candidates[] | select(.session == "s-read") | .commit' <<<"$wt")" == "$(git -C "$T/repo/.claude/worktrees/wt" rev-parse HEAD)" ]] &&
+  ok "from a worktree, the commit comes from its own branch" || fail "worktree commit: $wt"
+
 nested="$(CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo" sub/CLAUDE.md)"
 [[ "$(jq '.candidates | length' <<<"$nested")" == 0 ]] && ok "a nested CLAUDE.md meets only a session that reads it" || fail "nested: $nested"
 

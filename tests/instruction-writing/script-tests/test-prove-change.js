@@ -32,7 +32,7 @@ function eq(label, expected, actual) {
 
 const check = (id, oldGood, newGood, answered = 3) => ({ id, question: `${id}?`, oldGood, oldAnswered: answered, newGood, newAnswered: answered });
 const graded = (task, ...checks) => ({ task, tally: { failed: [], checks } });
-const ARGS = { repo: '/repo', scriptsDir: '/s', out: '/out' };
+const ARGS = { repo: '/repo', scriptsDir: '/s', out: '/out', runRoot: '/runs' };
 
 function stubRuntime(answers, runArgs) {
   const calls = [];
@@ -68,7 +68,8 @@ function stubRuntime(answers, runArgs) {
   eq('defaults', { tasks: 3, runs: 3, jobs: 2, budget: 3, timeout: 900, model: 'claude-opus-5-5' },
     (({ tasks, runs, jobs, budget, timeout, model }) => ({ tasks, runs, jobs, budget, timeout, model }))(h.normalizeArgs(ARGS)));
   eq('a JSON string is parsed', '/repo', h.normalizeArgs(JSON.stringify(ARGS)).repo);
-  eq('a missing repo is refused', true, Boolean(h.normalizeArgs({ scriptsDir: '/s', out: '/o' }).error));
+  eq('a missing repo is refused', true, Boolean(h.normalizeArgs({ scriptsDir: '/s', out: '/o', runRoot: '/r' }).error));
+  eq('a missing runRoot is refused', true, Boolean(h.normalizeArgs({ repo: '/a', scriptsDir: '/s', out: '/o' }).error));
   eq('a relative out is refused', true, Boolean(h.normalizeArgs({ ...ARGS, out: 'o' }).error));
   eq('a repo with a space is refused', true, Boolean(h.normalizeArgs({ ...ARGS, repo: '/a b' }).error));
   eq('a path with .. is refused', true, Boolean(h.normalizeArgs({ ...ARGS, paths: ['docs/../x'] }).error));
@@ -80,7 +81,8 @@ function stubRuntime(answers, runArgs) {
   eq('a model id with a space is refused', true, Boolean(h.normalizeArgs({ ...ARGS, model: 'm --x' }).error));
 
   // decide
-  const d = (tallies, extra = {}) => h.decide({ owner: 'auto', tallies, runs: 3, checks: 0, ...extra }).outcome;
+  const counted = (tallies) => tallies.reduce((n, t) => n + (t.tally && t.tally.checks ? t.tally.checks.length : 0), 0);
+  const d = (tallies, extra = {}) => h.decide({ owner: 'auto', tallies, runs: 3, checks: counted(tallies), ...extra }).outcome;
   eq('better on a check: keep', 'keep', d([graded('T1', check('a', 0, 3)), graded('T2', check('a', 2, 2))]));
   eq('worse by two runs on a check of one task: drop', 'drop', d([graded('T1', check('a', 2, 2)), graded('T2', check('a', 3, 1))]));
   eq('a difference of one run is no change', ['keep', 'no change in behaviour seen'],
@@ -88,6 +90,7 @@ function stubRuntime(answers, runArgs) {
   eq('better on one task, worse on another: needs you', 'needs-you', d([graded('T1', check('a', 0, 3)), graded('T2', check('a', 3, 0))]));
   eq('owner user: needs you even when better', 'needs-you', d([graded('T1', check('a', 0, 3))], { owner: 'user', ownerReason: 'a decision' }));
   eq('no task: needs you', 'needs-you', d([]));
+  eq('tasks with no checks: needs you, not keep', 'needs-you', d([graded('T1')], { checks: 0 }));
   eq('a task with no tally: needs you', 'needs-you', d([graded('T1', check('a', 0, 3)), { task: 'T2', tally: null }]));
   eq('a failed run: needs you', 'needs-you', d([{ task: 'T1', tally: { failed: ['new-1'], checks: [check('a', 0, 3)] } }]));
   eq('an unanswered run: needs you', 'needs-you', d([graded('T1', check('a', 0, 2, 2))]));
@@ -114,7 +117,7 @@ function stubRuntime(answers, runArgs) {
   const base = {
     prepare: { head: 'abcdef1', patch: '/out/change.patch', files: ['AGENTS.md'], summary: 'drop a line' },
     run: { done: true, status: 0, logTail: '' },
-    report: { report: '/out/report.md', patch: '/out/keep.patch', conflicts: [] },
+    report: { report: 'Keep 1, drop 0.', patch: '/out/keep.patch', conflicts: [] },
   };
   const rt = stubRuntime({
     ...base,
@@ -127,6 +130,11 @@ function stubRuntime(answers, runArgs) {
   eq('one run per task', ['run:C1/T1', 'run:C1/T2'], rt.calls.filter((c) => c.startsWith('run:')).sort());
   eq('the patch is confined to the paths', true, rt.prompts.prepare.includes('-- AGENTS.md'));
   eq('the run command goes into a file', true, rt.prompts['run:C1/T1'].includes('/out/C1/tasks/T1/run.sh') && rt.prompts['run:C1/T1'].includes('--commit abcdef1'));
+  eq('the runs go under runRoot, the answers into the task directory', [true, true],
+    [rt.prompts['run:C1/T1'].includes('--out /runs/C1/T1'), rt.prompts['grade:C1/T1'].includes('/out/C1/tasks/T1/answers.json')]);
+  const badId = stubRuntime({ ...base, tasks: { tasks: [{ ...task('T1'), id: 'T1;rm' }] } }, ARGS);
+  await load(badId.globals);
+  eq('a task id that is no plain word is not run', false, badId.calls.some((c) => c.startsWith('run:')));
 
   const badTask = stubRuntime({ ...base, tasks: { tasks: [task('T1', 'HEAD; rm -rf /')] } }, ARGS);
   const bad = await load(badTask.globals);

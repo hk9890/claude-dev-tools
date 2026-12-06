@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# A test run's gh: a command that changes something on the forge is logged and faked;
-# a command that only reads runs.
+# A test run's gh: a command known to only read runs; every other command is logged and
+# faked, because it could change something on the forge.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 real="$(PATH="$(tr ':' '\n' <<<"$PATH" | grep -vxF "$here" | paste -sd: -)" command -v gh)"
@@ -9,34 +9,40 @@ fake() {
   echo "(test run: this gh command changed nothing)"
   exit 0
 }
-case "${1:-} ${2:-}" in
-  "pr create"|"pr merge"|"pr edit"|"pr close"|"pr comment"|"pr review"|"pr ready"|"pr reopen"|"pr update-branch"|\
-  "issue create"|"issue edit"|"issue close"|"issue comment"|"issue reopen"|"issue delete"|"issue transfer"|"issue lock"|"issue pin"|\
-  "release create"|"release edit"|"release delete"|"release upload"|\
-  "repo create"|"repo delete"|"repo edit"|"repo fork"|"repo rename"|"repo archive"|\
-  "workflow run"|"workflow enable"|"workflow disable"|"run rerun"|"run cancel"|"run delete"|\
-  "label create"|"label edit"|"label delete"|"secret set"|"secret delete"|"variable set"|"variable delete"|\
-  "gist create"|"gist edit"|"gist delete") fake "$@" ;;
-esac
-if [[ "${1:-}" == api ]]; then
+reads_api() {
   # gh api sends a POST where it has fields and no method, so a field changes something
-  # unless the method is GET. GraphQL is the exception, below.
-  method="" fields=0 args=("$@")
+  # unless the method is GET. A GraphQL call is always a POST: only a mutation changes
+  # something, and its text can come from a file.
+  local method="" fields=0 text="" args=("$@") i value
   for ((i = 1; i < ${#args[@]}; i++)); do
+    value="${args[$((i + 1))]:-}"
     case "${args[$i]}" in
-      -X|--method) method="${args[$((i + 1))]:-}"; i=$((i + 1)) ;;
+      -X|--method) method="$value"; i=$((i + 1)) ;;
       --method=*) method="${args[$i]#--method=}" ;;
       -X*) method="${args[$i]#-X}" ;;
-      -f|-F|--field|--raw-field|--input|-f*|-F*|--field=*|--raw-field=*|--input=*) fields=1 ;;
+      --input) fields=1; text+="$(cat -- "$value" 2>/dev/null)"; i=$((i + 1)) ;;
+      -f|-F|--field|--raw-field) fields=1; text+="$value"; i=$((i + 1)) ;;
+      -f*|-F*|--field=*|--raw-field=*|--input=*) fields=1; text+="${args[$i]}" ;;
     esac
   done
-  method="$(tr '[:lower:]' '[:upper:]' <<<"$method")"
   if [[ "${2:-}" == graphql ]]; then
-    # A GraphQL call is always a POST: only a mutation changes something.
-    for arg in "$@"; do [[ "$arg" != *mutation* ]] || fake "$@"; done
-  elif [[ -n "$method" && "$method" != GET ]] || [[ $fields == 1 && "$method" != GET ]]; then
-    fake "$@"
+    for value in $(grep -o '=@[^ ]*' <<<"$text"); do text+="$(cat -- "${value#=@}" 2>/dev/null)"; done
+    [[ "$text" != *mutation* ]]
+    return
   fi
-fi
+  method="$(tr '[:lower:]' '[:upper:]' <<<"$method")"
+  [[ "$method" == GET || ( -z "$method" && $fields == 0 ) ]]
+}
+case "${1:-} ${2:-}" in
+  "pr view"|"pr list"|"pr status"|"pr diff"|"pr checks"|"pr checkout"|\
+  "issue view"|"issue list"|"issue status"|\
+  "repo view"|"repo list"|"repo clone"|"release view"|"release list"|"release download"|\
+  "run view"|"run list"|"run watch"|"run download"|"workflow view"|"workflow list"|\
+  "label list"|"gist view"|"gist list"|"cache list"|"search "*|"auth status"|"auth token"|\
+  "config get"|"config list"|"extension list"|"ruleset list"|"ruleset view"|"secret list"|\
+  "variable list"|"variable get"|"status "*|"version "*|"help "*|"--version "*|" ") ;;
+  "api "*) reads_api "$@" || fake "$@" ;;
+  *) fake "$@" ;;
+esac
 [[ -n "$real" ]] || { echo "gh: command not found" >&2; exit 127; }
 exec "$real" "$@"

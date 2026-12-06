@@ -6,11 +6,13 @@ Usage: past-tasks.py <repo> <changed path>... [--patch FILE] [--limit N] [--proj
 Reads the transcripts Claude Code kept for the repository and each of its worktrees, under
 ${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects, and keeps the interactive sessions (entrypoint
 "cli") only. A session met a changed path where a tool call read, edited or ran it: a Read,
-Edit or Write of the file, a Bash command that names it, a Skill call of the skill whose
-SKILL.md it is, or an Agent call of the agent it defines. A file Claude Code loads into
-every session meets every session at its first message: the root CLAUDE.md, AGENTS.md and
-CLAUDE.local.md, and a file under .claude/rules/. The sessions are those of the checkout
-and of each worktree under its .claude/worktrees/.
+Edit or Write of the file, a Bash command that names it, a Skill call or a typed
+`/plugin:skill` of the skill whose SKILL.md it is, an Agent call of the agent it defines, a
+typed command a commands/ file defines, or a Workflow call of the script. A file Claude
+Code loads into every session meets every session at its first message: the root
+CLAUDE.md, AGENTS.md and CLAUDE.local.md, .claude/CLAUDE.md, and a file under
+.claude/rules/. The sessions are those of the checkout and of each worktree under its
+.claude/worktrees/; each candidate's commit comes from the history of the given checkout.
 
 Prints JSON, newest session first, at most --limit (default 40):
   {"repo", "projects_dir", "sessions_read", "candidates": [{
@@ -34,9 +36,10 @@ import subprocess
 import sys
 import tempfile
 
-ALWAYS_LOADED = re.compile(r"^(CLAUDE\.md|AGENTS\.md|CLAUDE\.local\.md)$|^\.claude/rules/")
+ALWAYS_LOADED = re.compile(r"^(CLAUDE\.md|AGENTS\.md|CLAUDE\.local\.md|\.claude/CLAUDE\.md)$|^\.claude/rules/")
 SKILL_FILE = re.compile(r"(?:^|/)skills/([^/]+)/SKILL\.md$")
 AGENT_FILE = re.compile(r"(?:^|/)agents/([^/]+)\.md$")
+COMMAND_FILE = re.compile(r"(?:^|/)commands/([^/]+)\.md$")
 STRIP = re.compile(r"<(system-reminder|local-command-stdout|local-command-stderr|local-command-caveat|"
                    r"bash-stdout|bash-stderr|bash-input|attachment|command-message|"
                    r"user-prompt-submit-hook|task-notification)>.*?</\1>", re.DOTALL)
@@ -147,7 +150,20 @@ def meets(rel, name, args):
     agent = AGENT_FILE.search(rel)
     if agent and name == "Agent":
         return str(args.get("subagent_type", "")).split(":")[-1] == agent.group(1)
+    if name == "Workflow":
+        script = str(args.get("scriptPath", ""))
+        return script == rel or script.endswith("/" + rel)
     return False
+
+
+def typed(rel, text):
+    """Whether the user started the skill or command that rel defines: `/name` or
+    `/plugin:name` as the first word of the message."""
+    found = SKILL_FILE.search(rel) or COMMAND_FILE.search(rel)
+    word = text.split(" ")[0]
+    if not found or not word.startswith("/"):
+        return False
+    return word[1:] == found.group(1) or word.endswith(":" + found.group(1))
 
 
 def read_session(path, changed):
@@ -174,8 +190,9 @@ def read_session(path, changed):
                 first_meet = 0
     for pos, event in enumerate(events):
         if event[0] == "user":
-            continue
-        hit = [rel for rel in changed if meets(rel, *event[2])]
+            hit = [rel for rel in changed if typed(rel, messages[event[1]])]
+        else:
+            hit = [rel for rel in changed if meets(rel, *event[2])]
         if not hit:
             continue
         met.update(hit)
@@ -235,7 +252,8 @@ def main(argv):
             break
         session = read_session(path, opts.changed)
         if session:
-            session["commit"] = git(root, "rev-list", "-1", f"--before={session['date']}", "HEAD")
+            # The history of the given checkout, which can be a worktree on its own branch.
+            session["commit"] = git(opts.repo, "rev-list", "-1", f"--before={session['date']}", "HEAD")
             if opts.patch:
                 session["applies"] = applies(root, session["commit"], os.path.abspath(opts.patch))
             found.append(session)

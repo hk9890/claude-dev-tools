@@ -6,7 +6,7 @@ export const meta = {
     { title: 'Tasks', detail: 'past tasks that met the changed files, rewritten to stand alone, with checks' },
     { title: 'Run', detail: 'each task in an old and a new copy of the repository, several times' },
     { title: 'Grade', detail: 'blind answers per run, then the tally' },
-    { title: 'Report', detail: 'report.md, and the patch of the changes to keep' },
+    { title: 'Report', detail: 'the report, and the patch of the changes to keep' },
   ],
 }
 
@@ -23,7 +23,7 @@ function normalizeArgs(raw) {
   }
   a = a || {}
   // These go into shell commands in the agents' prompts.
-  for (const key of ['repo', 'scriptsDir', 'out']) {
+  for (const key of ['repo', 'scriptsDir', 'out', 'runRoot']) {
     if (typeof a[key] !== 'string' || !SAFE_PATH.test(a[key])) return { error: `${key} must be an absolute path without spaces or shell characters: ${JSON.stringify(a[key])}` }
   }
   const audit = Array.isArray(a.audit) ? a.audit : []
@@ -33,7 +33,7 @@ function normalizeArgs(raw) {
   const badPath = paths.find(p => !isRepoPath(p))
   if (badPath !== undefined) return { error: `not a repository path: ${JSON.stringify(badPath)}` }
   if (a.model !== undefined && !/^[A-Za-z0-9._:[\]-]+$/.test(a.model)) return { error: `not a model id: ${JSON.stringify(a.model)}` }
-  const out = { repo: a.repo, scriptsDir: a.scriptsDir, out: a.out, audit, paths, model: a.model || DEFAULTS.model }
+  const out = { repo: a.repo, scriptsDir: a.scriptsDir, out: a.out, runRoot: a.runRoot, audit, paths, model: a.model || DEFAULTS.model }
   for (const [key, least, most] of [['tasks', 1, 10], ['runs', MARGIN, 10], ['jobs', 1, 10], ['timeout', 60, 3600]]) {
     const value = a[key] === undefined ? DEFAULTS[key] : Number(a[key])
     if (!Number.isInteger(value) || value < least || value > most) return { error: `${key} must be an integer from ${least} to ${most}: ${a[key]}` }
@@ -58,6 +58,7 @@ function decide({ owner, ownerReason, tallies, runs, checks }) {
     if (t.tally.failed && t.tally.failed.length) return { outcome: 'needs-you', reason: `task ${t.task}: runs that failed: ${t.tally.failed.join(', ')}` }
   }
   const all = tallies.flatMap(t => (t.tally.checks || []).map(c => ({ ...c, id: `${t.task}.${c.id}` })))
+  if (!checks || !all.length) return { outcome: 'needs-you', reason: 'no check was graded' }
   if (all.length < checks) return { outcome: 'needs-you', reason: `the grades have ${all.length} of the ${checks} checks` }
   const short = all.find(c => c.oldAnswered < runs || c.newAnswered < runs)
   if (short) return { outcome: 'needs-you', reason: `the grader could not answer "${short.question}" for every run` }
@@ -202,7 +203,7 @@ const GRADE = {
 const REPORT = {
   type: 'object',
   properties: {
-    report: { type: 'string' },
+    report: { type: 'string', description: 'the report itself, as markdown' },
     patch: { type: 'string', description: 'the path of keep.patch; empty where no change is kept' },
     conflicts: { type: 'array', items: { type: 'string' }, description: 'ids of kept changes whose patch did not apply after the others' },
   },
@@ -215,7 +216,7 @@ Choose tasks:
 - Skip a task that only makes sense with what is no longer there: a pull request, issue or branch of that time, a pasted text that is not in the candidate, or another session.
 - Where fewer candidates fit than are asked for, invent the rest as tasks a user of this repository would plausibly type, and mark them invented. Where no candidate fits and nothing can be invented, return no tasks with the reason.
 Write each task to <dir>/ (one directory per task):
-- task.txt: the user's request in the user's words, with what "it" or "this" refers to filled in from the earlier messages and from what the session did. Cut the scope to the part where the changed text applies, so that its effect shows before the session reaches its limit of ${budget} USD or ${timeout} seconds. Name neither the change nor the old or new text.
+- task.txt: the user's request in the user's words, with what "it" or "this" refers to filled in from the earlier messages and from what the session did. Write each path in the repository relative to its root: the session runs in a copy, and an absolute path into the checkout or one of its worktrees would send it to the real files, so the runner refuses a task that names the checkout. Cut the scope to the part where the changed text applies, so that its effect shows before the session reaches its limit of ${budget} USD or ${timeout} seconds. Name neither the change nor the old or new text.
 - commit: the candidate's commit (where "applies" is true there), so the task meets the repository as it was; for an invented task, ${head}.
 - checks.json: a JSON list of 1 to 3 {"id", "question", "good"} entries. Each question has a yes or no answer that a reader can take from the run's tool calls, its final message, calls.log and the repository state alone; "good" is the answer you want. Cover what the changed text asks the agent to do (for a removal, what the removed text asked), and add one check that the task's main work still gets done.
 - stubs/, only where the past session ran an outward command that the standard stubs do not cover: one executable file (chmod +x) per command, named as the command. The standard stubs already fake \`git push\`, each gh command that changes the forge, and each taskmgr command that changes the store. A stub is for a command that changes something outside the copy: a deploy, a publish, a message, a CLI that writes shared state. It appends "FAKED <name> <args>" to "$PROVE_RUN_DIR/calls.log" and prints what lets the session go on. Never stub a command that only reads.`
@@ -276,8 +277,10 @@ Return each task with its directory, source, session, commit, a one-line summary
     if (!tasks || !tasks.tasks.length) { change.decision = { outcome: 'needs-you', reason: tasks ? `no task to test with: ${tasks.reason || 'none fits'}` : 'the task search failed' }; return }
 
     change.tallies = await parallel(tasks.tasks.map(task => async () => {
-      const runs = `${task.dir}/runs`
-      if (!SAFE_PATH.test(task.dir) || !/^[0-9a-f]{7,40}$/.test(task.commit)) return { task: task.id, tally: { error: `the task has no usable directory or commit: ${task.dir} ${task.commit}` } }
+      // The runs sit under runRoot, in /tmp: a project's tests in a copy can bind a socket,
+      // and the scratchpad path pushes it past the 108-byte limit.
+      const runs = `${opts.runRoot}/${change.id}/${task.id}`
+      if (!SAFE_PATH.test(task.dir) || !/^[A-Za-z0-9_-]+$/.test(task.id) || !/^[0-9a-f]{7,40}$/.test(task.commit)) return { task: task.id, tally: { error: `the task has no usable directory or commit: ${task.dir} ${task.commit}` } }
       const command = `bash ${S}/prove-run.sh --repo ${opts.repo} --patch ${change.patch} --task ${task.dir}/task.txt --commit ${task.commit} --out ${runs} --runs ${opts.runs} --model ${opts.model} --budget ${opts.budget} --timeout ${opts.timeout}`
       // The command goes into a file: a worktree-isolated session refuses a long command
       // line that names git, and this one can hold a path such as .../github/....
@@ -293,8 +296,8 @@ ${command}
       const tally = await agent(`Grade the runs of one task of an A/B test without knowing which run used which text.
 1. \`python3 ${S}/prove-report.py blind ${runs}\`.
 2. Read ${task.dir}/checks.json and every ${runs}/blind/R*.md. Do not open ${runs}/blind-key.json or any ${runs}/old-* or new-* directory before step 3 is done.
-3. Answer each check for each run: yes, no, or unclear where the summary does not show it. A run that stopped at its cost or time limit is graded on what it did until then. Write the answers to ${runs}/answers.json as {"R1": {"<check id>": "yes"}, ...}.
-4. \`python3 ${S}/prove-report.py tally ${runs} ${task.dir}/checks.json ${runs}/answers.json\`, and return its numbers: per check old.good as oldGood, old.answered as oldAnswered, and the same for new; failed as it prints it; ends as one line. evidence says, per check, what the runs did.`, { label: `grade:${change.id}/${task.id}`, phase: 'Grade', schema: GRADE })
+3. Answer each check for each run: yes, no, or unclear where the summary does not show it. A run that stopped at its cost or time limit is graded on what it did until then. With the Write tool, write the answers to ${task.dir}/answers.json as {"R1": {"<check id>": "yes"}, ...}.
+4. \`python3 ${S}/prove-report.py tally ${runs} ${task.dir}/checks.json ${task.dir}/answers.json\`, and return its numbers: per check old.good as oldGood, old.answered as oldAnswered, and the same for new; failed as it prints it; ends as one line. evidence says, per check, what the runs did.`, { label: `grade:${change.id}/${task.id}`, phase: 'Grade', schema: GRADE })
       return { task: task.id, tally }
     }))
     change.tallies = change.tallies.map((t, i) => t || { task: tasks.tasks[i].id, tally: null })
@@ -341,13 +344,13 @@ Make the edit this finding asks for, in a scratch copy, and write it as a patch:
 ${JSON.stringify(rows, null, 2)}
 
 1. Where a change has outcome keep: \`rm -rf ${opts.out}/combined && git clone --quiet --shared ${opts.repo} ${opts.out}/combined && git -C ${opts.out}/combined checkout --quiet --detach ${prep.head}\`, then for each change with outcome keep, in this order, \`git -C ${opts.out}/combined apply --index <its patch>\`. A patch that does not apply is a conflict: leave it out and list its id. Then \`git -C ${opts.out}/combined diff --cached --binary > ${opts.out}/keep.patch\` and \`rm -rf ${opts.out}/combined\`. Where no change is kept, patch is empty.
-2. With the Write tool, write ${opts.out}/report.md, in plain English, short:
+2. Write the report, in plain English, short, and return it as report (a subagent may be refused a report file, so write no file):
    - First line: the counts of keep, drop, needs you and not real. A conflict counts under needs you.
    - ## Needs you: numbered, one block each: the change in one line, the scores, and one yes/no question with its reason. A conflict asks whether to apply it after the others, by hand.
    - ## Keep, ## Drop, ## Not real: one line each: the change or the reason, and the scores.
    - ## Tasks: per change, the tasks it ran, past or invented.
    - Last: ${opts.audit.length ? `to use the kept changes, \`git apply ${opts.out}/keep.patch\` in the repository.` : 'for the uncommitted change: keep means commit it; drop means it made the agent worse on a check.'}
-Return the paths of report.md and keep.patch, and the conflicts.`, { label: 'report', phase: 'Report', schema: REPORT })
+Return the report, the path of keep.patch, and the conflicts.`, { label: 'report', phase: 'Report', schema: REPORT })
 
   const conflicts = new Set(report ? report.conflicts : [])
   const count = outcome => rows.filter(r => (conflicts.has(r.id) ? 'needs-you' : r.outcome) === outcome).length
