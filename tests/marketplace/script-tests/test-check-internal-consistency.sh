@@ -47,7 +47,7 @@ assert_output_contains() {
   shift 2
   local out
   out=$("$@" 2>&1) || true
-  if printf '%s' "$out" | grep -qF "$needle"; then
+  if grep -qF "$needle" <<<"$out"; then
     ok "$label"
   else
     fail "$label — expected output to contain $(printf '%q' "$needle")"
@@ -60,7 +60,7 @@ assert_output_matches() {
   shift 2
   local out
   out=$("$@" 2>&1) || true
-  if printf '%s' "$out" | grep -qE "$pattern"; then
+  if grep -qE "$pattern" <<<"$out"; then
     ok "$label"
   else
     fail "$label — expected output to match $(printf '%q' "$pattern")"
@@ -475,7 +475,7 @@ test_layout_unlisted_folder() {
     python3 "$SCRIPT" --repo-root "$tmp_dir" \
       --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs
 
-  cp -r "$tmp_dir/docs" "$tmp_dir/plugins" "$tmp_dir/walked/"
+  cp -R "$tmp_dir/docs" "$tmp_dir/plugins" "$tmp_dir/walked/"
   printf 'not a plugin\n' > "$tmp_dir/walked/plugins/README"
   assert_output_contains "layout-walked: an unlisted folder fails in a tree git does not track" "plugins/p/libexec/: the Plugin directory layout" \
     python3 "$SCRIPT" --repo-root "$tmp_dir/walked" \

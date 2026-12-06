@@ -95,14 +95,14 @@ for f in "$DOC" "$TPL"; do
   fi
   # Without it Mermaid takes each svg id from Date.now(): two diagrams drawn in the same
   # millisecond share an id, and their id-scoped styles draw them over each other.
-  if awk '/mermaid\.initialize\(\{/,/^[[:space:]]*\}\);/' "$f" | grep -Eq '^[[:space:]]*deterministicIds:[[:space:]]*true'; then
+  if grep -Eq '^[[:space:]]*deterministicIds:[[:space:]]*true' < <(awk '/mermaid\.initialize\(\{/,/^[[:space:]]*\}\);/' "$f"); then
     ok "$n sets deterministicIds in mermaid.initialize"
   else
     fail "$n — no deterministicIds: true in mermaid.initialize; diagrams drawn in one millisecond share an svg id"
   fi
   # Counter ids start again at mermaid-0 on each run: a zoom clone left from the last run
   # would share the new svg's id, restyle it, or take its render.
-  if awk '/async function render\(\)/,/await mermaid\.run/' "$f" | grep -Fq '.hv-popover-body").forEach(b => b.replaceChildren())'; then
+  if grep -Fq '.hv-popover-body").forEach(b => b.replaceChildren())' < <(awk '/async function render\(\)/,/await mermaid\.run/' "$f"); then
     ok "$n empties the zoom panels before each render"
   else
     fail "$n — render() does not empty .hv-popover-body before mermaid.run; a stale zoom clone collides with the new ids"
@@ -198,7 +198,7 @@ for f in "$OVERLAY_CSS" "$TPL"; do
   n="$(basename "$f")"
   # Only the bare `.hv-popover-wide {` block — descendant rules like
   # `.hv-popover-wide .hv-popover-body` set display legitimately.
-  if awk '/^[[:space:]]*\.hv-popover-wide[[:space:]]*\{/,/\}/' "$f" | grep -qE '^[[:space:]]*display:'; then
+  if grep -qE '^[[:space:]]*display:' < <(awk '/^[[:space:]]*\.hv-popover-wide[[:space:]]*\{/,/\}/' "$f"); then
     fail "$n — .hv-popover-wide sets display outside :popover-open; the panel stays open and blanks the page"
   else
     ok "$n keeps display off the closed .hv-popover-wide"

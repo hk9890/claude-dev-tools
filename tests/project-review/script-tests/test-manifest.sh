@@ -19,7 +19,7 @@ assert_eq() {
 }
 assert_contains() {
   local label="$1" needle="$2" haystack="$3"
-  if echo "$haystack" | grep -qF "$needle"; then ok "$label"; else
+  if grep -qF "$needle" <<<"$haystack"; then ok "$label"; else
     fail "$label — expected to contain $(printf '%q' "$needle")"; fi
 }
 assert_exit() {
@@ -208,7 +208,7 @@ test_reachability() {
   assert_contains "reach: NOTES is an orphan" "docs/NOTES.md" "$(json_val "$out" "d['orphans']")"
   # README is a root entry, never an orphan even though AGENTS does not link it
   local orphans; orphans=$(json_val "$out" "d['orphans']")
-  if echo "$orphans" | grep -qF "README.md"; then fail "reach: README wrongly an orphan"; else ok "reach: README not an orphan"; fi
+  if grep -qF "README.md" <<<"$orphans"; then fail "reach: README wrongly an orphan"; else ok "reach: README not an orphan"; fi
   rm -rf "$dir"
 }
 
