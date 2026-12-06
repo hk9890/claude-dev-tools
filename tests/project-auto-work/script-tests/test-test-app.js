@@ -30,8 +30,9 @@
 //   - a driver that dies or does not launch: the fallback document names its iteration
 //     as mutations unknown, or lists the mutations it reported
 //   - a confirm agent that dies or leaves the application running: a janitor runs before
-//     the next confirm run, and a dead one's finding is named as not re-run
-//   - a janitor that dies: not_checked says the application may still be running
+//     the next confirm run, and a dead one's finding is named as not re-checked
+//   - a janitor that dies or cannot stop the application: not_checked says so, and the
+//     report keeps that entry where synthesis dropped it
 //   - a broken runtime (no agent hook) fails loudly instead of no-op
 
 const fs = require('fs');
@@ -447,7 +448,7 @@ async function main() {
         if (opts.confirmDies && opts.confirmDies(run)) return null;
         return { reproduced: true, evidence: 'seen again', teardown_ok: !(opts.confirmLeavesRunning && opts.confirmLeavesRunning(run)) };
       }
-      if (o.label && o.label.startsWith('janitor-')) return opts.janitorDies ? null : { summary: 'stopped a stray process' };
+      if (o.label && o.label.startsWith('janitor-')) return opts.janitorDies ? null : { summary: 'stopped a stray process', still_running: !!opts.janitorLeavesRunning };
       if (o.label === 'synthesis' && opts.synthesisDies) return null;
       if (o.label === 'document') {
         return opts.document ? opts.document(prompt) : { report_markdown: '# report\n\n' + 'x'.repeat(4000) };
@@ -567,6 +568,16 @@ async function main() {
     ((janitorDies.ret && janitorDies.ret.raw && janitorDies.ret.raw.not_checked) || [])
       .some((s) => /after the confirmation agent of run 1 died mid-run — the cleanup agent died, so it may still be running/.test(s)),
     JSON.stringify(janitorDies.ret && janitorDies.ret.raw && janitorDies.ret.raw.not_checked));
+  truthy('orchestration: the report keeps a not_checked entry that synthesis dropped',
+    ((janitorDies.ret && janitorDies.ret.report && janitorDies.ret.report.not_checked) || [])
+      .some((s) => /the cleanup agent died, so it may still be running/.test(s)),
+    JSON.stringify(janitorDies.ret && janitorDies.ret.report && janitorDies.ret.report.not_checked));
+  const janitorLeavesRunning = await runTest({ level: 'ultra' }, {
+    analyst: twoFindings, confirmDies: (n) => n === 1, janitorLeavesRunning: true, driver: launchedDriver,
+  });
+  truthy('orchestration: a janitor that could not stop the application is named in not_checked',
+    ((janitorLeavesRunning.ret && janitorLeavesRunning.ret.raw && janitorLeavesRunning.ret.raw.not_checked) || [])
+      .some((s) => /after the confirmation agent of run 1 died mid-run — the cleanup agent could not stop it, so it is still running/.test(s)));
 
   // Synthesis is told only what the confirm runs that returned support.
   const synthesisPrompt = (run) => run.prompts[run.labels.indexOf('synthesis')] || '';
@@ -576,13 +587,13 @@ async function main() {
   const deadSynth = synthesisPrompt(allConfirmDie);
   truthy('orchestration: where every confirm agent died, synthesis is not told the findings were re-run',
     !/each already re-run/.test(deadSynth) && !/repro-confirm=ran/.test(deadSynth), deadSynth.slice(0, 600));
-  truthy('orchestration: where every confirm agent died, synthesis is told which findings were not re-run',
-    /none was re-run in isolation: the confirmation agent died for each of "alpha", "beta"/.test(deadSynth));
+  truthy('orchestration: where every confirm agent died, synthesis is told which findings were not re-checked',
+    /none was re-checked in isolation: the confirmation agent died for each of "alpha", "beta"/.test(deadSynth));
   truthy('orchestration: not_checked names each finding whose confirm agent died',
     ['alpha', 'beta'].every((t) => ((allConfirmDie.ret && allConfirmDie.ret.raw && allConfirmDie.ret.raw.not_checked) || [])
-      .includes(`repro-confirmation of "${t}" — its confirmation agent died, so it was not re-run`)));
-  truthy('orchestration: where some confirm agents died, synthesis names those as not re-run',
-    /except these, whose confirmation agents died, so they were not re-run: "alpha"/.test(synthesisPrompt(firstConfirmDies)));
+      .includes(`repro-confirmation of "${t}" — its confirmation agent died, so it was not re-checked`)));
+  truthy('orchestration: where some confirm agents died, synthesis names those as not re-checked',
+    /except these, whose confirmation agents died, so they were not re-checked: "alpha"/.test(synthesisPrompt(firstConfirmDies)));
   const ultraNoFindings = await runTest({ level: 'ultra' });
   truthy('orchestration: at ultra with no findings, synthesis is not told the confirm pass ran',
     /repro-confirm=not run — no findings to confirm/.test(synthesisPrompt(ultraNoFindings))

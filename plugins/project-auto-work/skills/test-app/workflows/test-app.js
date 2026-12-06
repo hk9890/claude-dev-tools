@@ -323,7 +323,7 @@ function notCheckedList({ level, dial, focus, monitoring, inventory, exercisedId
     ...(dial.aggression === 'happy-path' ? ['edge cases, malformed input, volume and interruption — level=low exercises documented happy paths only'] : []),
     ...(focus ? [`everything outside the requested focus (${focus})`] : []),
     ...failedIterations.map(n => `iteration ${n} — the agent did not complete, so its assigned flows produced no evidence`),
-    ...confirmRuns.filter(c => c.died).map(c => `repro-confirmation of "${c.title}" — its confirmation agent died, so it was not re-run`),
+    ...confirmRuns.filter(c => c.died).map(c => `repro-confirmation of "${c.title}" — its confirmation agent died, so it was not re-checked`),
     ...failedCleanups,
   ]
 }
@@ -786,14 +786,15 @@ if (typeof agent === 'function') {
       `Documented teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
       `Check whether the application is still running and stop it using the documented teardown. ` +
       `If nothing is running, do nothing. Do not kill unrelated processes, and do not touch the project's files.\n` +
-      `Report in one short paragraph what you found and what you stopped.`,
+      `Report in one short paragraph what you found and what you stopped. Set still_running=true if the application, or anything it started, is still running when you finish.`,
       { label, phase: phaseName, schema: {
-          type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'] } }
+          type: 'object', properties: { summary: { type: 'string' }, still_running: { type: 'boolean' } }, required: ['summary', 'still_running'] } }
     )
     if (j) log(`${label}: ${j.summary}`)
-    else {
-      log(`${label}: the cleanup agent died — the application may still be running.`)
-      failedCleanups.push(`that the application was stopped after ${who.toLowerCase()} ${why} — the cleanup agent died, so it may still be running`)
+    else log(`${label}: the cleanup agent died — the application may still be running.`)
+    if (!j || j.still_running) {
+      const outcome = j ? 'the cleanup agent could not stop it, so it is still running' : 'the cleanup agent died, so it may still be running'
+      failedCleanups.push(`that the application was stopped after ${who.toLowerCase()} ${why} — ${outcome}`)
     }
   }
 
@@ -1030,9 +1031,9 @@ if (typeof agent === 'function') {
     notChecked.push(`a single consistent build — ${drift}`)
   }
 
-  // A confirm agent that died never re-ran its finding: the prompt names those findings, so
-  // synthesis cannot present one as checked in isolation.
-  const notRerun = confirmRuns.filter(c => c.died).map(c => JSON.stringify(c.title))
+  // A confirm agent that died may or may not have replayed its repro, but it never reported a
+  // result: the prompt names those findings, so synthesis cannot present one as checked.
+  const notRerun = confirmRuns.filter(c => c.died).map(c => `"${c.title}"`)
   const confirmStatus = !dial.confirm ? 'not run'
     : confirmRuns.length === 0 ? 'not run — no findings to confirm'
     : notRerun.length && notRerun.length === confirmRuns.length ? 'attempted, but every confirmation agent died'
@@ -1040,9 +1041,9 @@ if (typeof agent === 'function') {
     : 'ran'
   const findingsNote = !dial.confirm || confirmRuns.length === 0 ? ''
     : notRerun.length && notRerun.length === confirmRuns.length
-      ? ` (none was re-run in isolation: the confirmation agent died for each of ${notRerun.join(', ')})`
+      ? ` (none was re-checked in isolation: the confirmation agent died for each of ${notRerun.join(', ')})`
     : notRerun.length
-      ? ` (each re-run in isolation except these, whose confirmation agents died, so they were not re-run: ${notRerun.join(', ')})`
+      ? ` (each re-run in isolation except these, whose confirmation agents died, so they were not re-checked: ${notRerun.join(', ')})`
     : ' (each already re-run in isolation)'
 
   const raw = await agent(
@@ -1103,6 +1104,8 @@ if (typeof agent === 'function') {
   }
 
   const report = stampBasis(raw, basis)
+  // The not-checked list is assembled in code; an entry synthesis dropped goes back in.
+  report.not_checked = [...(report.not_checked || []), ...notChecked.filter(c => !(report.not_checked || []).includes(c))]
 
   report.report_markdown = await writeDocument(report,
     `SETUP: level=${level}, focus=${focus || 'none (broad exploration)'}, stopped: ${stopReason}, evidence basis: ${basis}.\n` +
