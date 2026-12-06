@@ -150,6 +150,9 @@ with tempfile.TemporaryDirectory() as tmp:
     ])
     write(project / "foreign.jsonl", [assistant("m6", 5000, plugin="other-marketplace"), error("a")])
     write(project / "old.jsonl", [assistant("m7", 9000)])
+    ab_run = projects / "-tmp-ab-F1-1-runs-new-2-run-repo"
+    ab_run.mkdir()
+    write(ab_run / "abrun.jsonl", [banner("/tmp/ab/F1-1/tree/plugins/demo/skills/skill"), assistant("m10", 9000), error("a")])
     write(project / "big.jsonl", [assistant("m9", 1)])
     oversized = project / "big" / "subagents" / "agent-big.jsonl"
     oversized.parent.mkdir(parents=True)
@@ -170,7 +173,7 @@ with tempfile.TemporaryDirectory() as tmp:
     result = json.loads(first.stdout or "{}")
     by_name = {s["session_id"]: s for s in result.get("sessions", [])}
 
-    check("a foreign-plugin session, an old session and one with a file of 100 MB are no candidates", 4, result.get("candidates"))
+    check("a foreign-plugin session, an old session, one with a file of 100 MB and a test run of ab-run.sh are no candidates", 4, result.get("candidates"))
     check("a session with a file of 100 MB is refused, one with a file of 50 MB or more is listed and stays a candidate",
           [{"session_id": "big", "largest_file_mb": 100, "refused": True}, {"session_id": "pushback", "largest_file_mb": 60, "refused": False}],
           result.get("large_transcripts"))
