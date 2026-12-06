@@ -548,7 +548,7 @@ const REPORT_SCHEMA = {
           // Settled or open — the vocabulary is defined once in references/decision-split.md.
           decision: { type: 'string', enum: ['settled', 'open'] },
           // Where the decision lands. The triage step files an open cross-cutting proposal
-          // as a design doc and an open local one as a task.
+          // as a kind:design task, and an open local one as a bug or chore.
           scope: { type: 'string', enum: ['local', 'cross-cutting'] },
           // The three below are what an open decision needs to be answerable by someone who
           // did not watch the audit. Required in practice when decision is 'open' — JSON

@@ -72,6 +72,12 @@ Check F — plugin-root layout:
     folders that hold a file git lists, or every folder where git does not track
     the tree. A tree with no plugins/ folder has nothing to check.
 
+Check G — Claude Code config path:
+    Fails on each line of a file under plugins/ that names ~/.claude. Claude Code
+    keeps its files under $CLAUDE_CONFIG_DIR where that is set, so a plugin builds
+    the path from ${CLAUDE_CONFIG_DIR:-$HOME/.claude} (docs/CODING.md, Portability).
+    Reads the files git lists, or every file where git does not track the tree.
+
 All checks run regardless of each other; all failures are reported before exit.
 
 Fixture override flags (used by negative tests):
@@ -85,6 +91,7 @@ Fixture override flags (used by negative tests):
     --check-skill-refs <file>... scan only these specific markdown files for Check E
     --skip-skill-refs            skip Check E entirely
     --skip-layout                skip Check F entirely
+    --skip-config-path           skip Check G entirely
 
 Path resolution for --check-sections: target .md files referenced inside a
 fixture are resolved relative to the fixture file first, then relative to
@@ -602,6 +609,31 @@ def run_layout_check(repo_root):
     ]
 
 
+BARE_CONFIG_DIR = re.compile(r"~/\.claude\b")
+
+
+def run_config_path_check(repo_root):
+    """Run Check G — Claude Code config path. Returns list of failure strings."""
+    plugins_dir = os.path.join(repo_root, "plugins")
+    if not os.path.isdir(plugins_dir):
+        return []
+    listed = _git_files(repo_root)
+    if listed is None:
+        listed = [os.path.join(d, f) for d, _, files in os.walk(plugins_dir) for f in files]
+    failures = []
+    for path in sorted(p for p in listed if not os.path.relpath(p, plugins_dir).startswith("..")):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                lines = fh.readlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        failures.extend(
+            f"{os.path.relpath(path, repo_root)}:{n}: names ~/.claude; build the path from "
+            f"${{CLAUDE_CONFIG_DIR:-$HOME/.claude}} (docs/CODING.md, Portability)"
+            for n, line in enumerate(lines, 1) if BARE_CONFIG_DIR.search(line))
+    return failures
+
+
 def run_skill_ref_check(repo_root, target_files=None):
     """Run Check E — skill and agent references. Returns list of failure strings."""
     local = _local_plugin_names(repo_root)
@@ -674,6 +706,8 @@ def _parse_args(argv):
                         help="skip Check E entirely")
     parser.add_argument("--skip-layout", action="store_true",
                         help="skip Check F entirely")
+    parser.add_argument("--skip-config-path", action="store_true",
+                        help="skip Check G entirely")
     args = parser.parse_args(argv)
 
     if args.repo_root is None:
@@ -820,6 +854,22 @@ def main():
             all_failures.extend(layout_failures)
         else:
             print("CHECK F — plugin-root layout: PASS")
+
+    # ------------------------------------------------------------------
+    # Check G — Claude Code config path
+    # ------------------------------------------------------------------
+    if args.skip_config_path:
+        print("CHECK G — Claude Code config path: SKIPPED")
+    else:
+        config_failures = run_config_path_check(repo_root)
+
+        if config_failures:
+            print("CHECK G — Claude Code config path: FAILED")
+            for f in config_failures:
+                print(f"  FAIL: {f}")
+            all_failures.extend(config_failures)
+        else:
+            print("CHECK G — Claude Code config path: PASS")
 
     # ------------------------------------------------------------------
     # Summary

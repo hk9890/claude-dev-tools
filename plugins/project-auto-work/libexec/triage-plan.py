@@ -26,17 +26,19 @@ import sys
 
 SOURCE_LABEL = 'source:project-auto-work'
 DESIGN_LABEL = 'kind:design'
+# A bug or chore filed from an open proposal closes on a decision, as a task does.
+DECISION_LABEL = 'kind:decision'
 DESIGN_SUFFIX = '|design'
 PR_CAP = 3
 NO_FIX_VERDICTS = {'untrustworthy', 'not-auditable', 'not-runnable'}
 SEVERITY_PRIORITY = {'blocker': 1, 'major': 2, 'minor': 3}
 # The close reasons that stop later runs from filing an item again. triage-file.py prints
 # them under its summary, so the user learns them from this one list.
-WONTFIX_WORDS = ("won't fix", 'not planned', 'declined', 'rejected', 'duplicate', 'invalid')
-WONTFIX = re.compile(r"\s*(won'?t[ -]?fix|not planned|declined|rejected|duplicate|invalid)\b", re.I)
+WONTFIX_WORDS = ("won't fix", 'not planned', 'declined', 'rejected', 'duplicate', 'invalid', 'not a real')
+WONTFIX = re.compile(r"\s*(won'?t[ -]?fix|not planned|declined|rejected|duplicate|invalid|not a real)\b", re.I)
 STOP_REFILING = ('Later runs file an item again unless it is closed with a reason that starts with '
                  + ', '.join(f'"{w}"' for w in WONTFIX_WORDS)
-                 + ', or it is a task or design doc closed for any reason. A fix PR closed without a merge is not opened again.')
+                 + f', or it is a task, a doc or a {DECISION_LABEL} item closed for any reason. A fix PR closed without a merge is not opened again.')
 DEDUP_LINE = re.compile(r'^dedup-key: (.+)$', re.M)
 
 
@@ -122,7 +124,7 @@ def is_design(proposal):
 def split_designs(items):
     """An open cross-cutting proposal is a decision for the whole project, so it becomes a
     design item of its own: it never takes the fix or the task of the finding it names into
-    a doc. The finding keeps its key with the proposals that are left, and is dropped where
+    a design item. The finding keeps its key with the proposals that are left, and is dropped where
     none are left, because the design item carries it."""
     out = []
     for item in items:
@@ -163,11 +165,11 @@ def place(item, tool, result, run_block):
     if item['kind'] == 'remediation':
         item.update(tier=2, type='task', reason='aborted run: remediation is never fixed unattended')
     elif any(is_design(p) for p in props):
-        item.update(tier=3, type='doc', reason='open cross-cutting proposal')
+        item.update(tier=3, type='task', reason='open cross-cutting proposal')
     elif item['kind'] == 'question':
         item.update(tier=2, type='task', reason='question the run could not settle')
     elif open_props:
-        item.update(tier=2, type='task', reason='open proposal')
+        item.update(tier=2, type=work_type, reason='open proposal', decision=True)
     elif not props:
         item.update(tier=2, type=work_type, reason='finding without a proposal')
     else:
@@ -234,8 +236,9 @@ def pr_keys(prs):
 
 def decided(task):
     """A closed item whose close settles the matter for later runs: closed as won't-fix, or a
-    task or design doc, which closes on a decision rather than on a fix."""
-    return bool(WONTFIX.match(task.get('close_reason') or '')) or task.get('type') in ('task', 'doc')
+    task, a doc or an item filed from an open proposal, which closes on a decision rather than on a fix."""
+    return (bool(WONTFIX.match(task.get('close_reason') or '')) or task.get('type') in ('task', 'doc')
+            or DECISION_LABEL in (task.get('labels') or []))
 
 
 def is_design_task(task):
@@ -338,7 +341,8 @@ def main(argv=None):
             fixes += 1
             if fixes > PR_CAP:
                 item.update(tier=2, action='note' if item.get('existing') else 'file', reason=f'{item["reason"]}; not fixed: PR cap of {PR_CAP} reached')
-        item['labels'] = [SOURCE_LABEL, item['label'], scope_lbl] + ([DESIGN_LABEL] if item['tier'] == 3 else [])
+        item['labels'] = ([SOURCE_LABEL, item['label'], scope_lbl] + ([DESIGN_LABEL] if item['tier'] == 3 else [])
+                          + ([DECISION_LABEL] if item.get('decision') else []))
 
     os.makedirs(args.out, exist_ok=True)
     baseline = (result.get('raw') or {}).get('baseline') or {}
@@ -368,7 +372,7 @@ def main(argv=None):
         'filed': [i['n'] for i in items if i['action'] == 'fix' and i.get('existing')],
         'bodies': to_file,
         # Items no key matched, for the workflow's agent to match against earlier.json by meaning.
-        # A design item matches only an earlier design doc, any other item only a non-design one.
+        # A design item matches only an earlier design item, any other item only a non-design one.
         'match': match,
         'design': [i['n'] for i in items if i['n'] in match and i['tier'] == 3],
         'earlier': {e['id']: e['design'] for e in earlier},

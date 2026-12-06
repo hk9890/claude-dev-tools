@@ -178,8 +178,9 @@ wording and exempts this workflow on those grounds.
 
 - **Read-review agents** read their listed files and nothing else. They read the live tree,
   so they audit uncommitted doc edits rather than `HEAD`.
-- **History agents** read transcripts under `~/.claude/projects` and write only into the
-  scratch dir. They never touch the repository.
+- **History agents** read transcripts under `$CLAUDE_CONFIG_DIR/projects` (default
+  `$HOME/.claude/projects`) and write only into the scratch dir. They never touch the
+  repository.
 - **The scratch dir** is minted per run by `SKILL.md` and holds the history extracts, labels,
   and evidence. Filenames are deterministic, so two runs sharing a directory would read each
   other's labels.

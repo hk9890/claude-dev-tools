@@ -46,4 +46,4 @@ A tool named `mcp__chrome-devtools__<tool>` comes from a second chrome-devtools 
 
 ## Claude in Chrome is on
 
-A tool named `mcp__claude-in-chrome__<tool>` competes with the chrome-devtools MCP for the user's Chrome. Tell the user that the two conflict, and give them the fix: set `env.CLAUDE_CODE_ENABLE_CFC` to `"0"` in `~/.claude/settings.json`, then restart Claude. Change the file only when the user agrees.
+A tool named `mcp__claude-in-chrome__<tool>` competes with the chrome-devtools MCP for the user's Chrome. Tell the user that the two conflict, and give them the fix: set `env.CLAUDE_CODE_ENABLE_CFC` to `"0"` in `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json`, then restart Claude. Change the file only when the user agrees.

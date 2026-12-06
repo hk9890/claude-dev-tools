@@ -27,6 +27,8 @@
 //     cannot launch, and the janitor that follows it
 //   - the bad-args bailout returns the diagnostic error object without spawning agents
 //   - a dead synthesis agent returns an error whose raw keeps the mutating actions
+//   - a driver that dies or does not launch: the fallback document names its iteration
+//     as mutations unknown, or lists the mutations it reported
 //   - a broken runtime (no agent hook) fails loudly instead of no-op
 
 const fs = require('fs');
@@ -598,6 +600,36 @@ async function main() {
   truthy('orchestration: the launch failure is reported as the stop reason',
     cannotLaunch.ret && /abort:/.test(cannotLaunch.ret.stop_reason || ''),
     `got ${cannotLaunch.ret && cannotLaunch.ret.stop_reason}`);
+
+  // A driver that dies may already have changed the user's data: the document must not
+  // read as if nothing was touched.
+  const launchedDriver = (i, prompt) => ({
+    iteration: i, launched: true, teardown_ok: true,
+    flows: [...prompt.matchAll(BATCH_IDS)].map((m) => ({ id: m[1], steps_taken: 's', observed: 'o', completed: true })),
+  });
+  const deadDriver = await runTest({ level: 'medium' }, {
+    analyst: finding,
+    driver: (i, prompt) => (i === 2 ? null : launchedDriver(i, prompt)),
+    document: () => null,
+  });
+  const deadDoc = (deadDriver.ret && deadDriver.ret.report && deadDriver.ret.report.report_markdown) || '';
+  truthy('orchestration: the fallback names the iteration whose driver died as mutations unknown',
+    /- iteration 2: mutations unknown \(driver died\)/.test(deadDoc) && !/none reported/.test(deadDoc));
+  truthy('orchestration: the result names the iteration whose mutations are unknown',
+    JSON.stringify((deadDriver.ret && deadDriver.ret.raw && deadDriver.ret.raw.mutations_unknown_iterations) || []) === '[2]',
+    `got ${JSON.stringify(deadDriver.ret && deadDriver.ret.raw && deadDriver.ret.raw.mutations_unknown_iterations)}`);
+
+  const unlaunchedMutation = await runTest({ level: 'medium' }, {
+    analyst: finding,
+    driver: (i, prompt) => (i === 2
+      ? { iteration: 2, launched: false, launch_notes: 'port taken', flows: [], teardown_ok: true,
+          mutating_actions: ['migrated the database schema'] }
+      : launchedDriver(i, prompt)),
+    document: () => null,
+  });
+  truthy('orchestration: the fallback lists a mutation reported by a driver that did not launch',
+    /- iteration 2: migrated the database schema/.test(
+      (unlaunchedMutation.ret && unlaunchedMutation.ret.report && unlaunchedMutation.ret.report.report_markdown) || ''));
 
   // The surface-only caveat is enforced in code, not left to the synthesis agent.
   const blind = await runTest({}, {

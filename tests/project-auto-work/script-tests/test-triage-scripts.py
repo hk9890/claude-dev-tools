@@ -87,12 +87,34 @@ class PlanTest(unittest.TestCase):
         self.assertIn('candidate', items['F2']['reason'])
         self.assertEqual(got['F3'], (2, 'chore'))
         self.assertIn('no proving check', items['F3']['reason'])
-        self.assertEqual(got['F4|design'], (3, 'doc'))
+        self.assertEqual(got['F4|design'], (3, 'task'))
         self.assertIn('kind:design', items['F4|design']['labels'])
         self.assertNotIn('F4', items)
-        self.assertEqual(got['F5'], (2, 'task'))
+        self.assertEqual(got['F5'], (2, 'chore'))
         self.assertEqual(got['F6'], (2, 'chore'))
         self.assertIn('0 surviving mutants', items['F7']['reason'])
+
+    def test_open_local_proposal_keeps_the_work_type(self):
+        local = {**settled('F1'), 'decision': 'open', 'scope': 'local', 'options': ['a', 'b']}
+        result = {'repoRoot': '/repo', 'level': 'medium', 'mode': 'worktree', 'scratchDir': '/tmp/s',
+                  'report': {'verdict': 'rough', 'findings': [{'id': 'F1', 'subject': 'export drops rows', 'severity': 'major'}],
+                             'proposals': [local]}}
+        _, _, items = self.plan(result, tool='test-app')
+        self.assertEqual((items['F1']['tier'], items['F1']['type']), (2, 'bug'))
+        self.assertIn('kind:decision', items['F1']['labels'])
+        tasks = [{'id': 't-bug', 'status': 'closed', 'type': 'bug', 'close_reason': 'Decided: keep the current export format',
+                  'labels': ['source:project-auto-work', items['F1']['label'], 'kind:decision']}]
+        _, _, again = self.plan(result, tasks, tool='test-app')
+        self.assertEqual((again['F1']['action'], again['F1']['existing']), ('skip', ['t-bug']))
+
+    def test_closed_as_not_a_real_failure_is_decided(self):
+        result = tt_result([finding('F1', axis='timing')], [settled('F1')])
+        label = plan_mod.dedup_label('test-tests|timing|src/f1.py::run')
+        tasks = [{'id': 't-chore', 'status': 'closed', 'type': 'chore',
+                  'close_reason': 'Not a real failure: 25 of 25 runs passed under CPU load',
+                  'labels': ['source:project-auto-work', label]}]
+        _, _, items = self.plan(result, tasks)
+        self.assertEqual((items['F1']['action'], items['F1']['existing']), ('skip', ['t-chore']))
 
     def test_design_proposal_leaves_the_fix_of_its_finding(self):
         design = {**settled('F1'), 'decision': 'open', 'scope': 'cross-cutting', 'options': ['a', 'b']}

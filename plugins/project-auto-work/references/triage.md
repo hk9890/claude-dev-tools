@@ -18,18 +18,19 @@ correct. Placeholders:
 | Item | Tier | Becomes |
 |---|---|---|
 | Settled `test-tests` sensitivity survivor that passes every fix gate | 1 | A PR with a test that kills the mutant |
-| Any other settled proposal, an open `local` proposal, a question, a finding without a proposal, an aborted run's remediation | 2 | A taskmgr bug, chore or task |
-| Open `cross-cutting` proposal | 3 | A taskmgr doc, label `kind:design`. The finding's other proposals make an item of their own; a finding with none is in the doc alone |
+| Any other settled proposal, an open `local` proposal, a finding without a proposal | 2 | A taskmgr bug (`test-app`) or chore (`test-tests`) |
+| A question, an aborted run's remediation | 2 | A taskmgr task |
+| Open `cross-cutting` proposal | 3 | A taskmgr task, label `kind:design`, whose criteria name where the decision is recorded. The finding's other proposals make an item of their own; a finding with none is in the task alone |
 
 `libexec/triage-plan.py` applies the tiers, the fix gates and the dedup. Each row of the final
 summary names the rule that placed its item, so read the reason there rather than
 re-deriving it. A tier-1 fix that fails its proving check is filed as tier 2 with the
 failure in its body, or, where an earlier run filed the item, commented on that item. Every filed item carries the label `source:project-auto-work` and one
-`dedup:<hash>` label, plus one `dedup-scope:<hash>` label for the tool and path. Each body and each PR carries a `dedup-key:` line. An audit can name
+`dedup:<hash>` label, plus one `dedup-scope:<hash>` label for the tool and path; an item filed from an open proposal also carries `kind:decision`, so its close for any reason settles it. Each PR carries a `dedup-key:` line; an issue body carries none. An audit can name
 one problem in new words on each run, so an item to file that no key matched goes to one
 match agent in the workflow: where an earlier item of the same tool and path is the same
 problem, the item becomes a comment on it, or a skip where it was closed as decided, and
-the earlier item takes the item's `dedup:` label. A design doc and the other item of one
+the earlier item takes the item's `dedup:` label. A design task and the other item of one
 finding never match each other.
 
 ## 1. Check the store
