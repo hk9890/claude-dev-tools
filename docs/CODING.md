@@ -50,7 +50,7 @@ Depend on a specific technology only where the dependency is declared:
 
 A path to Claude Code's own files (transcripts, settings) starts at `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, where Claude Code keeps them when the variable is set; `revier`'s `prompting.md` is the worked example. `mise run check-consistency` fails on a bare `~/.claude` under `plugins/`.
 
-A call of another plugin's skill says in plain words what the caller wants, and acts only on what that skill reports. It never names that skill's steps, sections or exact result words: their plugin changes them without notice. `tasks-start` is the worked example: it asks `revier:revier` to resume a session, and the resume steps stay in `revier`.
+A call of another plugin's skill says in plain words what the caller wants, and acts only on what that skill reports. It never names that skill's steps, sections or exact result words: their plugin changes them without notice. `tasks-start` is the worked example: it asks `revier:revier` to resume a session, and the resume steps stay in `revier`. Text that two plugins both need is each plugin's own, such as the settled/open split in `project-review` and `project-auto-work`: neither names the other's copy.
 
 ## Declaring plugin dependencies
 
@@ -81,12 +81,10 @@ Every skill is loaded with a `Base directory for this skill: <absolute path>` li
 A plugin reaches another plugin's files only where that plugin's skill names them. `../..` stops at the plugin root, a sibling's install directory is not derivable from this one's — versioned separately in a cached install, unversioned in a dev checkout — and the sibling renames its files without notice.
 
 - Call the Skill tool with the sibling's skill, even where it loaded earlier in the session, and say in plain words which of the files it names the caller wants. Make each absolute against the `Base directory for this skill:` line it prints. Where it answers that the skill is already loaded, it prints no such line: take the line of that earlier load.
-- Pass those paths in explicitly (a workflow arg, a script flag) and validate them at that boundary. The caller's own text names no file, section or rule of the sibling.
+- Pass those paths in explicitly (a workflow arg, a script flag) and validate them at that boundary.
 - Declare the sibling in `dependencies`, and say in the skill what to do when it is absent — a missing dependency is a broken install, not an optional extra.
 
 `project-review:project-review-docs` is the worked example: it calls the Skill tool with `instruction-writing:writing-project-docs`, passes each file that skill tells a writer to read as `standardFiles`, and rejects an empty list or a relative path before spawning an agent.
-
-Text that a plugin needs and another plugin also holds, such as the settled/open split in `project-review` and `project-auto-work`, is that plugin's own: it names no other plugin's copy.
 
 ## State across `Bash` calls
 
