@@ -6,7 +6,7 @@ disable-model-invocation: true
 argument-hint: "[tools|lint|tests|ci|release|all]"
 ---
 
-**Bring the Go project in the current repository to the go-dev standard.** Write only after the user agrees to the plan. Do the setup as one change, apart from the user's other work: in its own branch or worktree, the way the project and this session start a change. Where an earlier setup change is not shipped yet, step 1 offers to continue in it, not in a second one. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement. To only check the project, the user says so after the table of step 2: the run then writes nothing.
+**Bring the Go project in the current repository to the go-dev standard.** Write only after the user agrees to the plan. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement.
 
 **Area:** $ARGUMENTS. One of `tools`, `lint`, `tests`, `ci`, `release`, `all`. With no argument, set up `all`. For any other value, stop and list the areas.
 
@@ -26,7 +26,7 @@ The standard is `<base directory for this skill>/../../references/standard.md`. 
 
 ## 1. Check the tools
 
-- `command -v mise` exits 0. Else point the user to https://mise.jdx.dev to install mise: step 2 still runs, and the run ends with its table. Go needs no global install: run each `go` command of this skill as `mise exec -- go …`, and step 6 installs the pinned Go.
+- `command -v mise` exits 0. Else point the user to https://mise.jdx.dev to install mise; step 2 still runs. Go needs no global install: run each `go` command of this skill as `mise exec -- go …`, and step 6 installs the pinned Go.
 - `<repo>` is the output of `git rev-parse --show-toplevel`. It holds `.github/workflows/`.
 - `<module>` is the directory of the `go.mod` this run sets up:
   1. Where `<repo>` holds a `go.work`, ask the user which of its `use` directories.
@@ -93,7 +93,7 @@ Done when the user agreed to the list, or to a part of it, or the list is empty.
 
 ## 5. Write and merge
 
-Before the first write, start the change, with `go-setup` in its branch name inside the project's branch naming, unless step 1 went into an earlier one. In a new branch or worktree, take `<repo>`, `<module>` and `<before>` again there, read each target of the plan again, ask the user where one differs from what step 2 read, and run each later command there. Write a missing file from its template. Where `.golangci.yml` exists without `version: "2"`, run `mise exec -- golangci-lint migrate` in `<module>` before the merge, then delete the backup of the old config that it writes next to it (`.golangci.bck.yml` or the same name with another extension). Merge into a file that exists: add or change only the keys a failed rule names, and keep the rest of the project's content, such as extra tools, extra tasks and their order, depguard rules, extra workflow jobs and steps, and comments.
+Before the first write, start the setup as one change, apart from the user's other work: in its own branch or worktree, the way the project and this session start a change, with `go-setup` in its branch name inside the project's branch naming, unless step 1 went into an earlier one. In a new branch or worktree, take `<repo>`, `<module>` and `<before>` again there, read each target of the plan again, ask the user where one differs from what step 2 read, and run each later command there. Write a missing file from its template. Where `.golangci.yml` exists without `version: "2"`, run `mise exec -- golangci-lint migrate` in `<module>` before the merge, then delete the backup of the old config that it writes next to it (`.golangci.bck.yml` or the same name with another extension). Merge into a file that exists: add or change only the keys a failed rule names, and keep the rest of the project's content, such as extra tools, extra tasks and their order, depguard rules, extra workflow jobs and steps, and comments.
 
 Done when each agreed file is written or merged and holds no `__` placeholder.
 

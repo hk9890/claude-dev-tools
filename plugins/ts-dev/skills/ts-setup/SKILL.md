@@ -8,7 +8,7 @@ argument-hint: "[tools|lint|tests|ci|all]"
 
 **Bring the project to the standard.** Area: $ARGUMENTS
 
-Write only after the user agrees to the plan. Do the setup as one change, apart from the user's other work: in its own branch or worktree, the way the project and this session start a change. Where an earlier setup change is not shipped yet, step 1 offers to continue in it, not in a second one. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement. To only check the project, the user says so after the table of step 2: the run then writes nothing.
+Write only after the user agrees to the plan. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement.
 
 With no argument, the area is `all`. With a word that is not `tools`, `lint`, `tests`, `ci` or `all`, ask the user which area.
 
@@ -25,7 +25,7 @@ No area writes the layer rules of `ts-arch`: they are the project's own, in `.de
 
 ## 1. Check the tools
 
-Run `command -v mise` and `command -v bun`. Where `mise` is missing, tell the user to install it: step 2 still runs, and the run ends with its table. Where `bun` is missing, go on: step 4 installs it with `mise install`. Run each `bun` command of this skill as `mise exec -- bun …`, so that it runs the pinned Bun.
+Run `command -v mise` and `command -v bun`. Where `mise` is missing, tell the user to install it; step 2 still runs. Where `bun` is missing, go on: step 4 installs it with `mise install`. Run each `bun` command of this skill as `mise exec -- bun …`, so that it runs the pinned Bun.
 
 `<project>` is the output of `git rev-parse --show-toplevel`, or the working directory outside a git repository; there the run writes in place and commits nothing, and the plan says so. Run every command of this skill from `<project>`. Where `<project>` has no `package.json`, stop and tell the user that this is not a JavaScript or TypeScript project. In a git repository, run `git status --porcelain` and keep its output as `<before>`; outside one, `<before>` is empty.
 
@@ -80,7 +80,7 @@ Done when the user agreed to the plan, or changed it, or the plan is empty.
 
 ## 4. Write
 
-In a git repository, start the change before the first write, with `ts-setup` in its branch name inside the project's branch naming, unless step 1 went into an earlier one. In a new branch or worktree, take `<project>` and `<before>` again there, read each target of the plan again, ask the user where one differs from what step 2 read, and run each later command there. Write each agreed file. Where the project file does not exist, copy the template and fill its placeholders. Where it exists, merge, and keep every part of the project's own. With the area `lint` or `all`, also put the project's test directory (`test/` or `tests/`) in `tsconfig.json` `include` and in the ESLint `files` globs.
+In a git repository, before the first write, start the setup as one change, apart from the user's other work: in its own branch or worktree, the way the project and this session start a change, with `ts-setup` in its branch name inside the project's branch naming, unless step 1 went into an earlier one. In a new branch or worktree, take `<project>` and `<before>` again there, read each target of the plan again, ask the user where one differs from what step 2 read, and run each later command there. Write each agreed file. Where the project file does not exist, copy the template and fill its placeholders. Where it exists, merge, and keep every part of the project's own. With the area `lint` or `all`, also put the project's test directory (`test/` or `tests/`) in `tsconfig.json` `include` and in the ESLint `files` globs.
 
 - `package.json` — add each missing script of `package-scripts.json`, and write each replacement the user agreed to. Where another script of the same name exists, keep its commands and add only the missing step (`check` that does not run `lint` gets `&& bun run lint`). Keep `check:boundaries` only where `.dependency-cruiser.cjs` exists or this run writes it; where you drop it, also remove `&& bun run check:boundaries` from `check`.
 - The mise config — add or change only the `bun` pin. Where the project has none, write the template as `.mise.toml`.
