@@ -78,6 +78,13 @@ Check G — Claude Code config path:
     the path from ${CLAUDE_CONFIG_DIR:-$HOME/.claude} (docs/CODING.md, Portability).
     Reads the files git lists, or every file where git does not track the tree.
 
+Check H — calls of another plugin's skill:
+    In each paragraph or list item of a markdown file under plugins/ that names a
+    skill of another plugin of this repo, fails on "its step <n>" and on a
+    double-quoted phrase found word for word in that skill's folder. A call says in
+    plain words what it wants, because the other plugin renames its steps and words
+    without notice (docs/CODING.md, Portability). Reads the files Check E reads.
+
 All checks run regardless of each other; all failures are reported before exit.
 
 Fixture override flags (used by negative tests):
@@ -92,6 +99,7 @@ Fixture override flags (used by negative tests):
     --skip-skill-refs            skip Check E entirely
     --skip-layout                skip Check F entirely
     --skip-config-path           skip Check G entirely
+    --skip-cross-plugin-calls    skip Check H entirely
 
 Path resolution for --check-sections: target .md files referenced inside a
 fixture are resolved relative to the fixture file first, then relative to
@@ -609,6 +617,80 @@ def run_layout_check(repo_root):
     ]
 
 
+# ---------------------------------------------------------------------------
+# Check H — calls of another plugin's skill
+# ---------------------------------------------------------------------------
+
+# A paragraph or a list item: a new one starts at a blank line, a list marker or a heading.
+_BLOCK_START = re.compile(r"^\s*$|^\s*(?:[-*]|\d+\.)\s|^#")
+_STEP_NUMBER = re.compile(r"\bits\s+steps?\s+\d", re.IGNORECASE)
+_QUOTED = re.compile(r'"([^"\n]*\s[^"\n]*)"')
+
+
+def _blocks(lines):
+    """(first line number, text) of each paragraph or list item."""
+    blocks, start, current = [], 1, []
+    for lineno, line in enumerate(lines, 1):
+        if _BLOCK_START.match(line) and current:
+            blocks.append((start, "".join(current)))
+            current = []
+        if not current:
+            start = lineno
+        if line.strip():
+            current.append(line)
+    if current:
+        blocks.append((start, "".join(current)))
+    return blocks
+
+
+def _skill_text(repo_root, plugin, name, cache):
+    """The text of every markdown file of a skill's folder."""
+    key = (plugin, name)
+    if key not in cache:
+        skill_dir = os.path.join(repo_root, "plugins", plugin, "skills", name)
+        texts = []
+        for dirpath, _, filenames in os.walk(skill_dir):
+            for f in sorted(filenames):
+                if f.endswith(".md"):
+                    with open(os.path.join(dirpath, f), encoding="utf-8") as fh:
+                        texts.append(fh.read())
+        cache[key] = "\n".join(texts)
+    return cache[key]
+
+
+def run_cross_plugin_call_check(repo_root):
+    """Run Check H — calls of another plugin's skill. Returns list of failure strings."""
+    local = _local_plugin_names(repo_root)
+    plugins_dir = os.path.join(repo_root, "plugins")
+    cache, failures = {}, []
+    for path in sorted(_repo_markdown(repo_root)):
+        rel_to_plugins = os.path.relpath(path, plugins_dir)
+        if rel_to_plugins.startswith(".."):
+            continue
+        caller = rel_to_plugins.split(os.sep)[0]
+        with open(path, encoding="utf-8") as fh:
+            lines = fh.readlines()
+        for start, block in _blocks(lines):
+            targets = {(plugin, name) for plugin, name in _SKILL_REF_RE.findall(block)
+                       if plugin in local and plugin != caller
+                       and os.path.isfile(os.path.join(plugins_dir, plugin, "skills", name, "SKILL.md"))}
+            if not targets:
+                continue
+            # "its step <n>" may be any target's; a quoted phrase is the one of each target that holds it.
+            named = {m.start(): sorted(targets) for m in _STEP_NUMBER.finditer(block)}
+            for m in _QUOTED.finditer(block):
+                holders = sorted(t for t in targets if m.group(1) in _skill_text(repo_root, *t, cache))
+                if holders:
+                    named[m.start()] = holders
+            for offset, holders in sorted(named.items()):
+                lineno = start + block.count("\n", 0, offset)
+                failures.append(
+                    f"{os.path.relpath(path, repo_root)}:{lineno}: names a step or the words of "
+                    f"{' or '.join(f'{p}:{n}' for p, n in holders)}; say in plain words what the "
+                    f"call wants (docs/CODING.md, Portability)")
+    return failures
+
+
 BARE_CONFIG_DIR = re.compile(r"~/\.claude\b")
 
 
@@ -708,6 +790,8 @@ def _parse_args(argv):
                         help="skip Check F entirely")
     parser.add_argument("--skip-config-path", action="store_true",
                         help="skip Check G entirely")
+    parser.add_argument("--skip-cross-plugin-calls", action="store_true",
+                        help="skip Check H entirely")
     args = parser.parse_args(argv)
 
     if args.repo_root is None:
@@ -870,6 +954,22 @@ def main():
             all_failures.extend(config_failures)
         else:
             print("CHECK G — Claude Code config path: PASS")
+
+    # ------------------------------------------------------------------
+    # Check H — calls of another plugin's skill
+    # ------------------------------------------------------------------
+    if args.skip_cross_plugin_calls:
+        print("CHECK H — calls of another plugin's skill: SKIPPED")
+    else:
+        call_failures = run_cross_plugin_call_check(repo_root)
+
+        if call_failures:
+            print("CHECK H — calls of another plugin's skill: FAILED")
+            for f in call_failures:
+                print(f"  FAIL: {f}")
+            all_failures.extend(call_failures)
+        else:
+            print("CHECK H — calls of another plugin's skill: PASS")
 
     # ------------------------------------------------------------------
     # Summary

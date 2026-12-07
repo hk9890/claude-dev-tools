@@ -507,6 +507,35 @@ test_config_path() {
   rm -rf "$tmp_dir"
 }
 
+# 25. Calls of another plugin's skill: a call in plain words passes, and so do a step
+#     of the caller's own plugin and a quote the target does not hold; "its step <n>"
+#     and a phrase quoted from the target fail, with the file and line.
+test_cross_plugin_call() {
+  local tmp_dir skill
+  tmp_dir=$(mktemp -d) || { printf 'FAIL: mktemp -d unavailable — fixture not built\n'; exit 1; }
+  mkdir -p "$tmp_dir/plugins/a/skills/x" "$tmp_dir/plugins/b/skills/y" "$tmp_dir/plugins/b/skills/z"
+  printf -- '---\nname: x\n---\n\n## Resume a session\n\nReport "conversation gone".\n' > "$tmp_dir/plugins/a/skills/x/SKILL.md"
+  printf -- '---\nname: z\n---\n' > "$tmp_dir/plugins/b/skills/z/SKILL.md"
+  skill="$tmp_dir/plugins/b/skills/y/SKILL.md"
+  printf -- '---\nname: y\n---\n\nCall the Skill tool with `a:x`, and ask it to resume the session.\n\n- Call `b:z` and follow its step 2.\n- Call `a:x` and say "the session is back".\n' > "$skill"
+  git -C "$tmp_dir" init -q
+  git -C "$tmp_dir" add -A
+
+  local skips=(--skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-layout --skip-config-path)
+  assert_exit "cross-plugin-call: a call in plain words passes" 0 \
+    python3 "$SCRIPT" --repo-root "$tmp_dir" "${skips[@]}"
+
+  printf -- '- Call `a:x` and follow its "Resume a session" section.\n' >> "$skill"
+  assert_output_contains "cross-plugin-call: names a phrase quoted from the target" "plugins/b/skills/y/SKILL.md:9: names a step or the words of a:x" \
+    python3 "$SCRIPT" --repo-root "$tmp_dir" "${skips[@]}"
+
+  printf -- '- Call `a:x`.\n  At its step 3, stop.\n' >> "$skill"
+  assert_output_contains "cross-plugin-call: names its step <n> on its own line" "plugins/b/skills/y/SKILL.md:11: names a step or the words of a:x" \
+    python3 "$SCRIPT" --repo-root "$tmp_dir" "${skips[@]}"
+
+  rm -rf "$tmp_dir"
+}
+
 # ── run all tests ─────────────────────────────────────────────────────────────
 
 test_live_repo_passes
@@ -533,6 +562,7 @@ test_section_ref_skips_deleted_tracked
 test_section_ref_walks_untracked_nested_root
 test_layout_unlisted_folder
 test_config_path
+test_cross_plugin_call
 
 printf '\n'
 printf 'Results: %d passed, %d failed\n' "$PASS" "$FAIL"

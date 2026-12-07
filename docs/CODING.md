@@ -50,7 +50,7 @@ Depend on a specific technology only where the dependency is declared:
 
 A path to Claude Code's own files (transcripts, settings) starts at `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, where Claude Code keeps them when the variable is set; `revier`'s `prompting.md` is the worked example. `mise run check-consistency` fails on a bare `~/.claude` under `plugins/`.
 
-A call of another plugin's skill says in plain words what the caller wants, and acts only on what that skill reports. It never names that skill's steps, sections or exact result words: their plugin changes them without notice. `tasks-start` is the worked example: it asks `revier:revier` to resume a session, and the resume steps stay in `revier`. Text that two plugins both need is each plugin's own, such as the settled/open split in `project-review` and `project-auto-work`: neither names the other's copy. A test under `tests/` can keep the two the same, as `test-shared-vocabulary.sh` does for that split.
+A call of another plugin's skill says in plain words what the caller wants, and acts only on what that skill reports. It never names that skill's steps, sections or exact result words: their plugin changes them without notice. `tasks-start` is the worked example: it asks `revier:revier` to resume a session, and the resume steps stay in `revier`. `mise run check-consistency` fails on "its step <n>" and on a phrase quoted from that skill, in a paragraph that names it. Text that two plugins both need is each plugin's own, such as the settled/open split in `project-review` and `project-auto-work`: neither names the other's copy. A test under `tests/` can keep the two the same, as `test-shared-vocabulary.sh` does for that split.
 
 ## Declaring plugin dependencies
 
