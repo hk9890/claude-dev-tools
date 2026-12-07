@@ -20,9 +20,9 @@ argument-hint: "[tools|lint|tests|ci|release|all]"
 
 The mise config is the one the standard names for `<module>`, else a new `<module>/.mise.toml`.
 
-`all` takes every area. `go-arch` belongs to `/go-dev:go-arch-rules` (step 8).
+`all` takes every area. No area writes the depguard rules of `go-arch`: they are the project's own, in `.golangci.yml`.
 
-The standard is `<base directory for this skill>/../../references/standard.md`. The `../..` is the plugin-root layout: `go-standard`, `go-audit` and `go-arch-rules` read the same file. The templates are in `<base directory for this skill>/assets/`. Where a file is missing, stop and tell the user that the go-dev install is broken.
+The standard is `<base directory for this skill>/../../references/standard.md`. The `../..` is the plugin-root layout: `go-standard` and `go-audit` read the same file. The templates are in `<base directory for this skill>/assets/`. Where a file is missing, stop and tell the user that the go-dev install is broken.
 
 ## 1. Check the tools
 
@@ -72,7 +72,7 @@ For each failed rule, list the target to write or merge and the template it come
 - List only the changes a failed rule requires. Offer any other change as a separate, optional item, marked recommended or not, with the reason. A change to a pin that step 3 kept is never recommended. The plan holds no change to the project's code: a finding in it is fixed only after the report of step 8, where the user asks for it.
 - Plan a `.gitignore` entry for each output that the written files make and the project does not ignore, such as `dist/` of GoReleaser.
 - Name each check that the plan turns on for code it did not check before, such as a linter, linted tests or a build tag: it can fail on the project's existing code, and step 6 reports each such finding.
-- List the docs delta: each target doc, a new one included, what it gets, and each route with the section that holds it (a new section by its heading). The delta: the project's testing doc (where the project has none, the new file the docs rules give) names the test tiers and the gate `mise run quality`, and the file Claude Code loads routes an edit to the Go tooling to a Skill tool call with `go-dev:go-standard`: `AGENTS.md`, or, where `CLAUDE.md` exists and does not import `@AGENTS.md`, `CLAUDE.md` or the import added to it. The route works only where the plugin is enabled: where the project's `.claude/settings.json` does not enable `go-dev`, the delta adds `"go-dev@<marketplace>": true` to its `enabledPlugins`, with `<marketplace>` the name its other entries give this marketplace, else `claude-dev-tools`. Any other doc edit, such as a list that the written files make stale, is an optional item. Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, before you list the delta, so that the plan names the files its rules give.
+- List the docs delta: each target doc, a new one included, what it gets, and each route with the section that holds it (a new section by its heading). The delta: the project's testing doc (where the project has none, the new file the docs rules give) names the test tiers and the gate `mise run quality`; where the project has layers, the coding doc names them and what goes in each, and points to `.golangci.yml` for the import rules; and the file Claude Code loads routes an edit to the Go tooling to a Skill tool call with `go-dev:go-standard`: `AGENTS.md`, or, where `CLAUDE.md` exists and does not import `@AGENTS.md`, `CLAUDE.md` or the import added to it. The route works only where the plugin is enabled: where the project's `.claude/settings.json` does not enable `go-dev`, the delta adds `"go-dev@<marketplace>": true` to its `enabledPlugins`, with `<marketplace>` the name its other entries give this marketplace, else `claude-dev-tools`. Any other doc edit, such as a list that the written files make stale, is an optional item. Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, before you list the delta, so that the plan names the files its rules give.
 - Where `<module>` is not `<repo>`, set `working_directory` of `jdx/mise-action` and `defaults.run.working-directory` of each workflow to the path of `<module>` under `<repo>`.
 
 Show the list and ask the user to agree (AskUserQuestion, or a plain question).
@@ -101,6 +101,6 @@ Done when the agreed delta is in the docs, or listed for the user.
 
 Commit the written files where the intro says to commit. Commit only where the project's gate is green, and only the files this run wrote; with a red gate, or where a file this run wrote held uncommitted changes in `<before>`, hold the commit and give the reason in the report.
 
-Report the files written and merged, each pin with its version and source (kept, resolved or template), the commits, the gate result, each failure and doc move left for the user, and each rule still failed. Where the project's docs name layers and `.golangci.yml` enables no depguard rules, tell the user to run `/go-dev:go-arch-rules`.
+Report the files written and merged, each pin with its version and source (kept, resolved or template), the commits, the gate result, each failure and doc move left for the user, and each rule still failed. Where the project has layers, also judge `go-arch` as `go-audit` does, and name each part of it that fails: the layer rules go into `.golangci.yml`, and the coding doc points there.
 
 Done when the report has each of these parts.

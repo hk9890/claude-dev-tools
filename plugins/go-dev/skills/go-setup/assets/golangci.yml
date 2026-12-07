@@ -17,15 +17,16 @@ linters:
     - unused
     - govet
     # depguard is enabled together with its rules: with no rules it allows
-    # only the standard library. /go-dev:go-arch-rules adds both.
+    # only the standard library. Enable it with the first rule.
 
   # settings:
   #   depguard:
-  #     # The import direction of the layers docs/CODING.md names. Each glob
-  #     # starts at ${base-path}: depguard matches it against the absolute
-  #     # path, and a checkout under a directory of the same name would match
-  #     # every file. A deny path is a prefix: `<path>$` denies one exact
-  #     # package, and `<path>$` with `<path>/` denies a package and its subtree.
+  #     # The import direction of the layers. Each desc states its rule and
+  #     # why; the coding doc points here. Each glob starts at ${base-path}:
+  #     # depguard matches it against the absolute path, and a checkout under
+  #     # a directory of the same name would match every file. A deny path is
+  #     # a prefix: `<path>$` denies one exact package, and `<path>$` with
+  #     # `<path>/` denies a package and its subtree.
   #     rules:
   #       core:
   #         files:
@@ -33,6 +34,6 @@ linters:
   #           - "!$test"
   #         deny:
   #           - pkg: __MODULE__/internal/adapter$
-  #             desc: the core reaches a tool only through a port (docs/CODING.md#layers)
+  #             desc: the core reaches a tool only through a port, so a tool can change without a change to the core
   #           - pkg: __MODULE__/internal/adapter/
-  #             desc: the core reaches a tool only through a port (docs/CODING.md#layers)
+  #             desc: the core reaches a tool only through a port, so a tool can change without a change to the core

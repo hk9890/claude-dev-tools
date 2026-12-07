@@ -1,9 +1,9 @@
 /**
  * The import rules of src/ (dependency-cruiser). Run: bun run check:boundaries
  *
- * Each layer rule cites, in its `comment`, the section of the architecture doc
- * that states it. A forbidden rule sees direct imports only: a ban through other
- * modules needs a `reachable` rule.
+ * Each rule states, in its `comment`, what it bans and why. This file is the one
+ * home of the import rules: the coding doc points here. A forbidden rule sees
+ * direct imports only: a ban through other modules needs a `reachable` rule.
  *
  * @type {import('dependency-cruiser').IConfiguration}
  */
@@ -12,16 +12,16 @@ module.exports = {
     {
       name: "no-circular",
       severity: "error",
-      comment: "Circular dependency. Break the cycle (often a barrel that imports a file that imports the barrel).",
+      comment: "Circular dependency: the load order then decides which module sees the other half-built. Break the cycle (often a barrel that imports a file that imports the barrel).",
       from: { path: "^src/" },
       to: { circular: true },
     },
 
-    // Example layer rule. Copy it once per rule the architecture doc states.
+    // Example layer rule. Copy it once per layer rule.
     // {
     //   name: "core-no-ui",
     //   severity: "error",
-    //   comment: "src/core does not import src/ui (docs/CODING.md#layers).",
+    //   comment: "src/core does not import src/ui: the core runs without a UI.",
     //   from: { path: "^src/core/" },
     //   to: { path: "^src/ui/" },
     // },
@@ -32,7 +32,7 @@ module.exports = {
     // {
     //   name: "cross-layer-through-barrel",
     //   severity: "error",
-    //   comment: "Import another layer through its barrel src/<layer>/index.ts (docs/CODING.md#layers).",
+    //   comment: "Import another layer through its barrel src/<layer>/index.ts, so that a layer can change its inside.",
     //   from: { path: "^src/([^/]+)" },
     //   to: {
     //     path: "^src/[^/]+/.+",

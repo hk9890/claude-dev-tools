@@ -12,7 +12,7 @@ Write only after the user agrees to the plan. Commit by the project's change wor
 
 With no argument, the area is `all`. With a word that is not `tools`, `lint`, `tests`, `ci` or `all`, ask the user which area.
 
-The rules are in `<base directory for this skill>/../../references/standard.md`. The `../..` is the plugin-root layout: `ts-standard`, `ts-audit` and `ts-arch-rules` read the same file. Where the file is missing, stop and tell the user. The templates are in `<base directory for this skill>/assets/`, each at the path it takes in the project. Each area owns these rules and templates:
+The rules are in `<base directory for this skill>/../../references/standard.md`. The `../..` is the plugin-root layout: `ts-standard` and `ts-audit` read the same file. Where the file is missing, stop and tell the user. The templates are in `<base directory for this skill>/assets/`, each at the path it takes in the project. Each area owns these rules and templates:
 
 | area | rules | templates |
 |---|---|---|
@@ -21,7 +21,7 @@ The rules are in `<base directory for this skill>/../../references/standard.md`.
 | tests | `ts-tests` | none: a gap is a finding for the user |
 | ci | `ts-ci`, `ts-audit-deps` | `.github/workflows/ci.yml`, `.github/workflows/security.yml` |
 
-`/ts-dev:ts-arch-rules` writes the layer rules of `ts-arch`.
+No area writes the layer rules of `ts-arch`: they are the project's own, in `.dependency-cruiser.cjs`.
 
 ## 1. Check the tools
 
@@ -53,7 +53,7 @@ Where a project script of a template name runs another tool (a `lint` without `e
 
 Where plain `bun test` also runs tests that CI does not run today (e2e, a real runtime), plan `ci` to run the project's own test scripts in place of `bun test`, with a departure line for the testing doc.
 
-Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, before you list the docs delta, so that the plan names the files its rules give. List the docs delta, each target doc with what it gets and each route with the section that holds it (a new section by its heading); any other doc edit is an optional item: the coding doc names dependency-cruiser and its rules; the testing doc names the test layers, the gate `bun run ci` and each departure line; the route of a tooling edit to `ts-dev:ts-standard` goes in `AGENTS.md`, or in `CLAUDE.md` where it exists and does not import `@AGENTS.md`, since Claude Code loads only `CLAUDE.md`. The route works only where the plugin is enabled: where the project's `.claude/settings.json` does not enable `ts-dev`, the delta adds `"ts-dev@<marketplace>": true` to its `enabledPlugins`, with `<marketplace>` the name its other entries give this marketplace, else `claude-dev-tools`.
+Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, before you list the docs delta, so that the plan names the files its rules give. List the docs delta, each target doc with what it gets and each route with the section that holds it (a new section by its heading); any other doc edit is an optional item: where `src/` has layers, the coding doc names them and what goes in each, and points to `.dependency-cruiser.cjs` for the import rules; the testing doc names the test layers, the gate `bun run ci` and each departure line; the route of a tooling edit to `ts-dev:ts-standard` goes in `AGENTS.md`, or in `CLAUDE.md` where it exists and does not import `@AGENTS.md`, since Claude Code loads only `CLAUDE.md`. The route works only where the plugin is enabled: where the project's `.claude/settings.json` does not enable `ts-dev`, the delta adds `"ts-dev@<marketplace>": true` to its `enabledPlugins`, with `<marketplace>` the name its other entries give this marketplace, else `claude-dev-tools`.
 
 Name each check that the plan turns on for code it did not check before, such as a lint rule, linted or type-checked tests, or a strict compiler option: it can fail on the project's existing code, and step 5 reports each such finding. Offer any change that no failed rule requires as an optional item, marked recommended or not, with the reason. A change to a pin that this step kept is never recommended. The plan holds no change to the project's code: a finding in it is fixed only after the report of step 7, where the user asks for it. Plan a `.gitignore` entry for each output that the written files make and the project does not ignore (`node_modules/`, the build output such as `dist/`).
 
@@ -99,6 +99,6 @@ Done when the agreed delta is written, or the user has the list.
 
 Commit the written files where the intro says to commit. Commit only where the project's gate is green, and only the files this run wrote; with a red gate, or where a file this run wrote held uncommitted changes in `<before>`, hold the commit and give the reason in the report.
 
-Report the files written and merged, the rules each fixes, each pin with its version and source (kept, resolved or template), the commits, each dev dependency that step 4 added with the version in `package.json`, the gate result, the rules that still fail, and under "left for you" what the user does next, each move of existing doc content included. Where `src/` has layers, tell the user to run `/ts-dev:ts-arch-rules` to write the layer rules.
+Report the files written and merged, the rules each fixes, each pin with its version and source (kept, resolved or template), the commits, each dev dependency that step 4 added with the version in `package.json`, the gate result, the rules that still fail, and under "left for you" what the user does next, each move of existing doc content included. Where `src/` has layers, also judge `ts-arch` as `ts-audit` does, and name each part of it that fails under "left for you": the layer rules go into `.dependency-cruiser.cjs`, and the coding doc points there.
 
 Done when the report names each rule of the area as pass, fixed, still failing, or n-a.
