@@ -21,6 +21,11 @@ const CLOSES_OTHERS =
 const NO_SESSION =
   'This playwright-cli command names no session, so it acts on the shared default browser, which another session or the user may own. Add `-s=<your session>`.'
 
+// A dev server loads hundreds of modules: in a real session 200 requests came to 51,772
+// characters and overflowed the tool result, 100 came to 26,605 and fit.
+const MAX_NETWORK_PAGE = 100
+const NETWORK_FLOOD = `This call lists every request since the page loaded, and a dev server loads hundreds of modules, so the result overflows. Pass a \`pageSize\` of at most ${MAX_NETWORK_PAGE}, and \`resourceTypes: ["fetch", "xhr", "document"]\` for the app's own requests.`
+
 // The guard is best effort, not complete: it reads the command line as written. A command that
 // another program runs passes, such as `bash -c '...'`, `sh -c '...'`, `eval`, `env -S '...'`, a
 // heredoc fed to a shell, a wrapper not in WRAPPER (`nice`, `stdbuf`, `flock`, `watch`), or one
@@ -371,6 +376,18 @@ export const register: Register = on => {
     }
 
     return next(e)
+  })
+
+  on('tool.call', { tool: 'mcp__plugin_web-dev_chrome-devtools__list_network_requests' }, async ($, e, next) => {
+    const { pageSize } = e as { pageSize?: unknown }
+
+    if (typeof pageSize === 'number' && pageSize <= MAX_NETWORK_PAGE) {
+      return next(e)
+    }
+
+    $.ui.toast('web-dev blocked a network list that overflows')
+
+    return { deny: NETWORK_FLOOD }
   })
 
   // The skill's allowed-tools make the engine ask before it loads the skill, and in the default

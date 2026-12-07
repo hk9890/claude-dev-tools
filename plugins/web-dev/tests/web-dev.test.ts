@@ -574,3 +574,38 @@ test('an ask rule of the user on the skill stands', async ($, on) => {
 
   expect(verdict.decision).toBe('ask')
 })
+
+const NETWORK_LIST = 'mcp__plugin_web-dev_chrome-devtools__list_network_requests'
+
+// The calls of a real session. The first two overflowed the tool result. The third fit only
+// because that page had made 7 requests; without a pageSize nothing bounds it.
+for (const input of [
+  { pageId: 108 },
+  { pageId: 5, resourceTypes: ['fetch', 'xhr', 'document', 'script'], pageSize: 200 },
+  { pageId: 44, resourceTypes: ['fetch', 'xhr'] },
+]) {
+  test(`denies a network list that can overflow: ${JSON.stringify(input)}`, async ($, on) => {
+    const seen = host(on)
+
+    const answer = await $.tool.call({ tool: NETWORK_LIST, ...input })
+
+    expect(answer.deny).toContain('Pass a `pageSize` of at most 100')
+    expect(seen.ran).toEqual([])
+    expect(seen.toasts.length).toBe(1)
+  })
+}
+
+for (const input of [
+  { pageId: 77, resourceTypes: ['fetch', 'xhr', 'image', 'script', 'other'], pageSize: 100 },
+  { pageId: 89, resourceTypes: ['fetch', 'xhr', 'document', 'script'], pageSize: 40 },
+]) {
+  test(`allows a bounded network list: ${JSON.stringify(input)}`, async ($, on) => {
+    const seen = host(on)
+
+    const answer = await $.tool.call({ tool: NETWORK_LIST, ...input })
+
+    expect(answer.deny).toBeUndefined()
+    expect(seen.ran).toEqual([NETWORK_LIST])
+    expect(seen.toasts).toEqual([])
+  })
+}
