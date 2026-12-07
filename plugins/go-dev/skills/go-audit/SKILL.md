@@ -47,7 +47,7 @@ Done when every rule id of the standard has one row; with several modules, the r
 
 ## 5. File the failures
 
-Only with `--file`. Where `tasks:tasks-core` is in your available skills, call the Skill tool with `tasks:tasks-core`, even where it loaded earlier in this session, and file one issue per failed rule, with every evidence site of that rule. The body names the rule id, its rule and why from the standard, the evidence, and the fix command.
+Only with `--file`. Where `tasks:tasks-core` is in your available skills, call the Skill tool with `tasks:tasks-core`, even where it loaded earlier in this session, and file one issue per failed rule, with every evidence site of that rule. The body names the rule id, its rule and why from the standard, the evidence, and the fix of step 4.
 
 Where `tasks:tasks-core` is not in your available skills, tell the user that filing is skipped because the `tasks` plugin is not installed, and that the table holds the same findings.
 
