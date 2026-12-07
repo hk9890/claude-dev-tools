@@ -299,6 +299,7 @@ const ALLOWED = [
   'ls # xdg-open',
   './bin/xdg-open-wrapper',
   'DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test',
+  'CI=1 DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test',
   'DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test -c e2e/mocked/playwright.config.ts',
   "DISPLAY='' WAYLAND_DISPLAY=\"\" PLAYWRIGHT_HTML_OPEN='never' npx playwright test",
   'cd web && CI= DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test --project=perf --reporter=list 2>&1 | tail -40',
@@ -432,7 +433,8 @@ test('the Playwright Test deny on Linux offers CI=1 first where the project uses
   const answer = await $.tool.call({ tool: 'Bash', command: 'npx playwright test' })
   const deny = answer.deny ?? ''
 
-  expect(deny).toContain("Where the project's scripts or docs run the tests with `CI=1`, or its Playwright config reads `process.env.CI`, run them as `CI=1 npx playwright test`")
+  expect(deny).toContain("Where the project's scripts or docs run the tests with `CI=1`, or its Playwright config reads `process.env.CI`, run them as `CI=1 DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test`")
+  expect(deny).toContain('Say in the report that CI can change the retries and projects of the config.')
   expect(deny).toContain('Else, on Linux (not WSL), run them as `DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test`')
   expect(deny.indexOf('CI=1')).toBeLessThan(deny.indexOf('DISPLAY='))
 })
