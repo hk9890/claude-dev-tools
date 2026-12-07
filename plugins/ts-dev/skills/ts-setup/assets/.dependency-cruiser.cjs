@@ -2,8 +2,8 @@
  * The import rules of src/ (dependency-cruiser). Run: bun run check:boundaries
  *
  * Each rule states, in its `comment`, what it bans and why. This file is the one
- * home of the import rules: the coding doc points here. A forbidden rule sees direct imports only: a ban through other
- * modules needs a `reachable` rule.
+ * home of the import rules: the coding doc points here. A forbidden rule sees
+ * direct imports only: a ban through other modules needs a `reachable` rule.
  *
  * @type {import('dependency-cruiser').IConfiguration}
  */
@@ -12,7 +12,7 @@ module.exports = {
     {
       name: "no-circular",
       severity: "error",
-      comment: "Circular dependency. Break the cycle (often a barrel that imports a file that imports the barrel).",
+      comment: "Circular dependency: the load order then decides which module sees the other half-built. Break the cycle (often a barrel that imports a file that imports the barrel).",
       from: { path: "^src/" },
       to: { circular: true },
     },
