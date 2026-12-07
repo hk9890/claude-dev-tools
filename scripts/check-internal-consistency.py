@@ -621,14 +621,18 @@ def run_layout_check(repo_root):
 # Check H — calls of another plugin's skill
 # ---------------------------------------------------------------------------
 
-# A paragraph or a list item: a new one starts at a blank line, a list marker or a heading.
-_BLOCK_START = re.compile(r"^\s*$|^\s*(?:[-*]|\d+\.)\s|^#")
+# A paragraph, a list item or a table row: a new one starts at a blank line, a list marker,
+# a heading, a table row or a code fence. Fenced text is checked in blocks of its own, as a
+# template in a fence is text another agent reads, while a command there names no call.
+_BLOCK_START = re.compile(r"^\s*$|^\s*(?:[-*]|\d+\.)\s|^#|^\s*\||^\s*(?:```|~~~)")
 _STEP_NUMBER = re.compile(r"\bits\s+steps?\s+\d", re.IGNORECASE)
-_QUOTED = re.compile(r'"([^"\n]*\s[^"\n]*)"')
+# Quotes pair left to right, across a wrapped line too; a phrase is a quote of two words or
+# more, compared with its whitespace collapsed.
+_QUOTED = re.compile(r'"([^"]*)"')
 
 
 def _blocks(lines):
-    """(first line number, text) of each paragraph or list item."""
+    """(first line number, text) of each paragraph, list item or table row."""
     blocks, start, current = [], 1, []
     for lineno, line in enumerate(lines, 1):
         if _BLOCK_START.match(line) and current:
@@ -643,43 +647,54 @@ def _blocks(lines):
     return blocks
 
 
-def _skill_text(repo_root, plugin, name, cache):
-    """The text of every markdown file of a skill's folder."""
-    key = (plugin, name)
-    if key not in cache:
-        skill_dir = os.path.join(repo_root, "plugins", plugin, "skills", name)
-        texts = []
-        for dirpath, _, filenames in os.walk(skill_dir):
-            for f in sorted(filenames):
-                if f.endswith(".md"):
-                    with open(os.path.join(dirpath, f), encoding="utf-8") as fh:
-                        texts.append(fh.read())
-        cache[key] = "\n".join(texts)
-    return cache[key]
+def _read(path, repo_root, failures):
+    """The text of a file, or None with a failure where it cannot be read as UTF-8."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+    except (OSError, UnicodeDecodeError) as exc:
+        failures.append(f"{os.path.relpath(path, repo_root)}: cannot read ({exc})")
+        return None
 
 
 def run_cross_plugin_call_check(repo_root):
-    """Run Check H — calls of another plugin's skill. Returns list of failure strings."""
+    """Run Check H — calls of another plugin's skill. Returns list of failure strings.
+
+    "its step <n>" counts for every skill of another plugin the block names, as the
+    check cannot tell which noun "its" stands for; a quoted phrase counts for each
+    such skill whose folder, or whose plugin's shared references/, holds it.
+    """
     local = _local_plugin_names(repo_root)
     plugins_dir = os.path.join(repo_root, "plugins")
-    cache, failures = {}, []
-    for path in sorted(_repo_markdown(repo_root)):
-        rel_to_plugins = os.path.relpath(path, plugins_dir)
-        if rel_to_plugins.startswith(".."):
+    markdown = [p for p in sorted(_repo_markdown(repo_root))
+                if not os.path.relpath(p, plugins_dir).startswith("..")]
+    failures, texts = [], {}
+
+    def target_text(plugin, name):
+        if (plugin, name) not in texts:
+            roots = [os.path.join(plugins_dir, plugin, "skills", name) + os.sep,
+                     os.path.join(plugins_dir, plugin, "references") + os.sep]
+            texts[(plugin, name)] = " ".join(" ".join(
+                (_read(p, repo_root, failures) or "").split()) for p in markdown if p.startswith(tuple(roots)))
+        return texts[(plugin, name)]
+
+    for path in markdown:
+        caller = os.path.relpath(path, plugins_dir).split(os.sep)[0]
+        text = _read(path, repo_root, failures)
+        if text is None:
             continue
-        caller = rel_to_plugins.split(os.sep)[0]
-        with open(path, encoding="utf-8") as fh:
-            lines = fh.readlines()
-        for start, block in _blocks(lines):
+        for start, block in _blocks(text.splitlines(keepends=True)):
             targets = {(plugin, name) for plugin, name in _SKILL_REF_RE.findall(block)
                        if plugin in local and plugin != caller
                        and os.path.isfile(os.path.join(plugins_dir, plugin, "skills", name, "SKILL.md"))}
             if not targets:
                 continue
-            # "its step <n>" may be any target's; a quoted phrase is the one of each target that holds it.
             named = {m.start(): sorted(targets) for m in _STEP_NUMBER.finditer(block)}
             for m in _QUOTED.finditer(block):
-                holders = sorted(t for t in targets if m.group(1) in _skill_text(repo_root, *t, cache))
+                words = m.group(1).split()
+                if len(words) < 2:
+                    continue
+                holders = sorted(t for t in targets if " ".join(words) in target_text(*t))
                 if holders:
                     named[m.start()] = holders
             for offset, holders in sorted(named.items()):

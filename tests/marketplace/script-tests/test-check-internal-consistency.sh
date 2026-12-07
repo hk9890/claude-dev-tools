@@ -380,14 +380,14 @@ test_section_ref_scans_listed_only() {
 
   assert_exit "section-ref-listed: nested checkout and ignored markdown are not scanned" 0 \
     python3 "$SCRIPT" --repo-root "$tmp_dir" \
-      --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs
+      --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-cross-plugin-calls
 
   # A new doc not yet added must fail, or the assertion above would also pass
   # against a check that scanned nothing at all.
   printf '# Ref\n\nSee the Gone Away section in guide.md.\n' > "$tmp_dir/new.md"
   assert_exit "section-ref-listed: an untracked doc that is not ignored is scanned and fails" 1 \
     python3 "$SCRIPT" --repo-root "$tmp_dir" \
-      --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs
+      --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-cross-plugin-calls
 
   rm -rf "$tmp_dir"
 }
@@ -407,12 +407,12 @@ test_section_ref_under_notes_parent() {
 
   assert_exit "section-ref-notes-parent: a broken reference still fails" 1 \
     python3 "$SCRIPT" --repo-root "$repo" \
-      --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs
+      --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-cross-plugin-calls
 
   # A literal pathspec setting must not empty the file list.
   assert_exit "section-ref-literal-pathspecs: a broken reference still fails" 1 \
     env GIT_LITERAL_PATHSPECS=1 python3 "$SCRIPT" --repo-root "$repo" \
-      --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs
+      --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-cross-plugin-calls
 
   rm -rf "$tmp_dir"
 }
@@ -431,7 +431,7 @@ test_section_ref_skips_deleted_tracked() {
 
   assert_exit "section-ref-deleted: a tracked file gone from disk is skipped" 0 \
     python3 "$SCRIPT" --repo-root "$tmp_dir" \
-      --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs
+      --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-cross-plugin-calls
 
   rm -rf "$tmp_dir"
 }
@@ -448,7 +448,7 @@ test_section_ref_walks_untracked_nested_root() {
 
   assert_exit "section-ref-nested-root: a broken reference still fails" 1 \
     python3 "$SCRIPT" --repo-root "$tmp_dir/inner" \
-      --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs
+      --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-cross-plugin-calls
 
   rm -rf "$tmp_dir"
 }
@@ -467,19 +467,19 @@ test_layout_unlisted_folder() {
 
   assert_exit "layout-listed: a listed plugin-root folder passes" 0 \
     python3 "$SCRIPT" --repo-root "$tmp_dir" \
-      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs
+      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-cross-plugin-calls
 
   mkdir -p "$tmp_dir/plugins/p/libexec"
   printf '#!/bin/sh\n' > "$tmp_dir/plugins/p/libexec/tool"
   assert_output_contains "layout-unlisted: names the unlisted folder" "plugins/p/libexec/: the Plugin directory layout" \
     python3 "$SCRIPT" --repo-root "$tmp_dir" \
-      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs
+      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-cross-plugin-calls
 
   cp -R "$tmp_dir/docs" "$tmp_dir/plugins" "$tmp_dir/walked/"
   printf 'not a plugin\n' > "$tmp_dir/walked/plugins/README"
   assert_output_contains "layout-walked: an unlisted folder fails in a tree git does not track" "plugins/p/libexec/: the Plugin directory layout" \
     python3 "$SCRIPT" --repo-root "$tmp_dir/walked" \
-      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs
+      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-cross-plugin-calls
 
   rm -rf "$tmp_dir"
 }
@@ -497,27 +497,28 @@ test_config_path() {
 
   assert_exit "config-path: the CLAUDE_CONFIG_DIR form passes" 0 \
     python3 "$SCRIPT" --repo-root "$tmp_dir" \
-      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-layout
+      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-layout --skip-cross-plugin-calls
 
   printf 'Read ~/.claude/settings.json.\n' >> "$tmp_dir/plugins/p/skills/s/SKILL.md"
   assert_output_contains "config-path: names the file and line of a bare ~/.claude" "plugins/p/skills/s/SKILL.md:2: names ~/.claude" \
     python3 "$SCRIPT" --repo-root "$tmp_dir" \
-      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-layout
+      --skip-sections --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-layout --skip-cross-plugin-calls
 
   rm -rf "$tmp_dir"
 }
 
 # 25. Calls of another plugin's skill: a call in plain words passes, and so do a step
-#     of the caller's own plugin and a quote the target does not hold; "its step <n>"
-#     and a phrase quoted from the target fail, with the file and line.
+#     of the caller's own plugin, a quote the target does not hold, one-word quotes, and
+#     a table row of its own; "its step <n>" and a phrase quoted from the target fail,
+#     wrapped over a line too, with the file and line; a file it cannot read is named.
 test_cross_plugin_call() {
   local tmp_dir skill
   tmp_dir=$(mktemp -d) || { printf 'FAIL: mktemp -d unavailable — fixture not built\n'; exit 1; }
   mkdir -p "$tmp_dir/plugins/a/skills/x" "$tmp_dir/plugins/b/skills/y" "$tmp_dir/plugins/b/skills/z"
-  printf -- '---\nname: x\n---\n\n## Resume a session\n\nReport "conversation gone".\n' > "$tmp_dir/plugins/a/skills/x/SKILL.md"
+  printf -- '---\nname: x\n---\n\n## Resume a session\n\nReport "conversation gone" or "directory gone".\n' > "$tmp_dir/plugins/a/skills/x/SKILL.md"
   printf -- '---\nname: z\n---\n' > "$tmp_dir/plugins/b/skills/z/SKILL.md"
   skill="$tmp_dir/plugins/b/skills/y/SKILL.md"
-  printf -- '---\nname: y\n---\n\nCall the Skill tool with `a:x`, and ask it to resume the session.\n\n- Call `b:z` and follow its step 2.\n- Call `a:x` and say "the session is back".\n' > "$skill"
+  printf -- '---\nname: y\n---\n\nCall the Skill tool with `a:x`, and ask it to resume the session.\n\n- Call `b:z` and follow its step 2.\n- Call `a:x` and say "the session is back".\n- Call `a:x`; where it reports "done" or "failed", go on.\n\n| Call `a:x` | ok |\n| other | say "Resume a session" |\n' > "$skill"
   git -C "$tmp_dir" init -q
   git -C "$tmp_dir" add -A
 
@@ -526,11 +527,19 @@ test_cross_plugin_call() {
     python3 "$SCRIPT" --repo-root "$tmp_dir" "${skips[@]}"
 
   printf -- '- Call `a:x` and follow its "Resume a session" section.\n' >> "$skill"
-  assert_output_contains "cross-plugin-call: names a phrase quoted from the target" "plugins/b/skills/y/SKILL.md:9: names a step or the words of a:x" \
+  assert_output_contains "cross-plugin-call: names a phrase quoted from the target" "plugins/b/skills/y/SKILL.md:13: names a step or the words of a:x" \
     python3 "$SCRIPT" --repo-root "$tmp_dir" "${skips[@]}"
 
   printf -- '- Call `a:x`.\n  At its step 3, stop.\n' >> "$skill"
-  assert_output_contains "cross-plugin-call: names its step <n> on its own line" "plugins/b/skills/y/SKILL.md:11: names a step or the words of a:x" \
+  assert_output_contains "cross-plugin-call: names its step <n> on its own line" "plugins/b/skills/y/SKILL.md:15: names a step or the words of a:x" \
+    python3 "$SCRIPT" --repo-root "$tmp_dir" "${skips[@]}"
+
+  printf -- '- Call `a:x`; where it reports "conversation\n  gone", stop.\n' >> "$skill"
+  assert_output_contains "cross-plugin-call: names a quoted phrase that wraps a line" "plugins/b/skills/y/SKILL.md:16: names a step or the words of a:x" \
+    python3 "$SCRIPT" --repo-root "$tmp_dir" "${skips[@]}"
+
+  printf '\xff\n' > "$tmp_dir/plugins/a/skills/x/extra.md"
+  assert_output_contains "cross-plugin-call: reports a file it cannot read" "plugins/a/skills/x/extra.md: cannot read" \
     python3 "$SCRIPT" --repo-root "$tmp_dir" "${skips[@]}"
 
   rm -rf "$tmp_dir"
