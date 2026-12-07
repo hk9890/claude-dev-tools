@@ -6,7 +6,7 @@ disable-model-invocation: true
 argument-hint: "[tools|lint|tests|ci|release|all]"
 ---
 
-**Bring the Go project in the current repository to the go-dev standard.** Write only after the user agrees to the plan. Do the setup as one change, apart from the user's other work: in its own branch or worktree, the way the project and this session start a change. Where an earlier setup change is still open (its branch or worktree is not merged), continue in it, not in a second one. Commit the change once the gate is green, the way the project commits a change, and push or merge nothing: tell the user that the change is ready to ship. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement. To only check the project, the user declines the plan: the run then writes nothing and ends with the table of step 2.
+**Bring the Go project in the current repository to the go-dev standard.** Write only after the user agrees to the plan. Do the setup as one change, apart from the user's other work: in its own branch or worktree, the way the project and this session start a change. Where an earlier setup change is still open (its branch or worktree is not merged), continue in it, not in a second one. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement. To only check the project, the user declines the plan: the run then writes nothing and ends with the table of step 2.
 
 **Area:** $ARGUMENTS. One of `tools`, `lint`, `tests`, `ci`, `release`, `all`. With no argument, set up `all`. For any other value, stop and list the areas.
 
@@ -103,6 +103,6 @@ Done when the agreed delta is in the docs, or listed for the user.
 
 Commit the files this run wrote, the way the project commits a change, once the gate is green. With a red gate, or where a file this run wrote held uncommitted changes in `<before>`, hold the commit and give the reason in the report.
 
-Report the files written and merged, each pin with its version and source (kept, resolved or template), the commits, the gate result, the table of step 2 with each rule's new status, and each failure and doc move left for the user. With a commit, the next step is to ship the change: push it and open a pull request, the way the project does.
+Report the files written and merged, each pin with its version and source (kept, resolved or template), the commits, the gate result, the table of step 2 with each rule's new status, and each failure and doc move left for the user. Push or merge nothing: with a commit, tell the user that the change is ready to ship, and that the push and the pull request are theirs, the way the project does them.
 
 Done when the report has each of these parts.

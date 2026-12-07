@@ -8,7 +8,7 @@ argument-hint: "[tools|lint|tests|ci|all]"
 
 **Bring the project to the standard.** Area: $ARGUMENTS
 
-Write only after the user agrees to the plan. Do the setup as one change, apart from the user's other work: in its own branch or worktree, the way the project and this session start a change. Where an earlier setup change is still open (its branch or worktree is not merged), continue in it, not in a second one. Commit the change once the gate is green, the way the project commits a change, and push or merge nothing: tell the user that the change is ready to ship. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement. To only check the project, the user declines the plan: the run then writes nothing and ends with the table of step 2.
+Write only after the user agrees to the plan. Do the setup as one change, apart from the user's other work: in its own branch or worktree, the way the project and this session start a change. Where an earlier setup change is still open (its branch or worktree is not merged), continue in it, not in a second one. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement. To only check the project, the user declines the plan: the run then writes nothing and ends with the table of step 2.
 
 With no argument, the area is `all`. With a word that is not `tools`, `lint`, `tests`, `ci` or `all`, ask the user which area.
 
@@ -103,6 +103,6 @@ Done when the agreed delta is written, or the user has the list.
 
 Commit the files this run wrote, the way the project commits a change, once the gate is green. With a red gate, or where a file this run wrote held uncommitted changes in `<before>`, hold the commit and give the reason in the report.
 
-Report the files written and merged, the rules each fixes, each pin with its version and source (kept, resolved or template), the commits, each dev dependency that step 4 added with the version in `package.json`, the gate result, the table of step 2 with each rule's new status, and under "left for you" what the user does next, each move of existing doc content included. With a commit, the next step is to ship the change: push it and open a pull request, the way the project does.
+Report the files written and merged, the rules each fixes, each pin with its version and source (kept, resolved or template), the commits, each dev dependency that step 4 added with the version in `package.json`, the gate result, the table of step 2 with each rule's new status, and under "left for you" what the user does next, each move of existing doc content included. Push or merge nothing: with a commit, tell the user that the change is ready to ship, and that the push and the pull request are theirs, the way the project does them.
 
 Done when the report names each rule of `standard.md` as pass, fixed, still failing, or n-a.
