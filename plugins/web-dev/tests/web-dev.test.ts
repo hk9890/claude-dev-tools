@@ -426,15 +426,15 @@ test('a denied window points to the user\'s Chrome, not to a hand-off', async ($
 
 const EMPTY_DISPLAY_RUN = 'DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test -c e2e/mocked/playwright.config.ts'
 
-test('the Playwright Test deny offers the Linux form first and warns about CI=1', async ($, on) => {
+test('the Playwright Test deny on Linux offers CI=1 first where the project uses CI, and the display form else', async ($, on) => {
   host(on)
 
   const answer = await $.tool.call({ tool: 'Bash', command: 'npx playwright test' })
   const deny = answer.deny ?? ''
 
-  expect(deny).toContain('On Linux (not WSL), run tests as `DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test`')
-  expect(deny.indexOf('DISPLAY=')).toBeLessThan(deny.indexOf('CI=1'))
-  expect(deny).toContain('can change retries, timeouts and projects')
+  expect(deny).toContain("Where the project's scripts or docs run the tests with `CI=1`, or its Playwright config reads `process.env.CI`, run them as `CI=1 npx playwright test`")
+  expect(deny).toContain('Else, on Linux (not WSL), run them as `DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test`')
+  expect(deny.indexOf('CI=1')).toBeLessThan(deny.indexOf('DISPLAY='))
 })
 
 test('the Playwright Test deny on WSL offers CI=1 first and the display form for Linux alone', async ($, on) => {
