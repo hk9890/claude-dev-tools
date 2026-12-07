@@ -6,7 +6,7 @@ disable-model-invocation: true
 argument-hint: "[tools|lint|tests|ci|release|all]"
 ---
 
-**Bring the Go project in the current repository to the go-dev standard.** Write only after the user agrees to the plan. Do the setup as one change, apart from the user's other work: in its own branch or worktree, the way the project and this session start a change. Where an earlier setup change is still open (its branch or worktree is not merged), continue in it, not in a second one. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement. To only check the project, the user declines the plan: the run then writes nothing and ends with the table of step 2.
+**Bring the Go project in the current repository to the go-dev standard.** Write only after the user agrees to the plan. Do the setup as one change, apart from the user's other work: in its own branch or worktree, the way the project and this session start a change. Where an earlier setup change is not shipped yet, step 1 offers to continue in it, not in a second one. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement. To only check the project, the user says so after the table of step 2: the run then writes nothing.
 
 **Area:** $ARGUMENTS. One of `tools`, `lint`, `tests`, `ci`, `release`, `all`. With no argument, set up `all`. For any other value, stop and list the areas.
 
@@ -26,7 +26,7 @@ The standard is `<base directory for this skill>/../../references/standard.md`. 
 
 ## 1. Check the tools
 
-- `command -v mise` exits 0. Else stop and point the user to https://mise.jdx.dev to install mise. Go needs no global install: run each `go` command of this skill as `mise exec -- go …`, and step 6 installs the pinned Go.
+- `command -v mise` exits 0. Else point the user to https://mise.jdx.dev to install mise: step 2 still runs, and the run ends with its table. Go needs no global install: run each `go` command of this skill as `mise exec -- go …`, and step 6 installs the pinned Go.
 - `<repo>` is the output of `git rev-parse --show-toplevel`. It holds `.github/workflows/`.
 - `<module>` is the directory of the `go.mod` this run sets up:
   1. Where `<repo>` holds a `go.work`, ask the user which of its `use` directories.
@@ -35,8 +35,9 @@ The standard is `<base directory for this skill>/../../references/standard.md`. 
 
   A run sets up one module; tell the user that each other module needs its own run. Each file of the standard is where its location paragraph puts it, and each `go` and `mise` command of this skill runs in `<module>`.
 - Run `git status --porcelain` and keep its output as `<before>`.
+- Look for an earlier setup change that is not shipped: a branch or worktree whose name holds `go-setup`, with an open pull request or none yet. Where you find one, show it to the user and ask whether to continue in it. To continue, go into it now and take `<repo>`, `<module>` and `<before>` again there, with the files that earlier setup runs wrote left out of `<before>`; every later step runs there.
 
-Done when mise runs, `<module>` holds a `go.mod`, and `<before>` is kept.
+Done when mise runs or the user knows it is missing, `<module>` holds a `go.mod`, `<before>` is kept, and an earlier setup change is continued or set aside.
 
 ## 2. Check the rules
 
@@ -44,13 +45,13 @@ Read the standard. Where `cmd/` holds a binary and no GoReleaser config that the
 
 Show the user one table, the `fail` rows first, then `n-a`, then `pass`: rule, status, evidence, and for a failed rule its fix: the area of this skill that owns it, or an edit of `.golangci.yml` and the coding doc for `go-arch`. Under the table, name each departure that is no longer needed, and say that the table judges the config and that step 6 runs the gate.
 
-Where every rule of the area passes, say so: step 4 then plans only the docs delta and the removal of each departure that is no longer needed, with no template, placeholder or pin. Where those are empty too, the run ends here with the table.
+Where every rule of the area passes or is `n-a`, say so: step 3 is then skipped, and step 4 plans only the docs delta and the removal of each departure that is no longer needed. Where mise is missing, the run ends here with the table. Else ask the user whether to plan the changes; where they want only the check, the run ends here with the table.
 
-Done when each rule of the standard has a status and evidence, and the user has the table.
+Done when each rule of the standard has a status and evidence, the user has the table, and the user has said whether to plan, or mise is missing.
 
 ## 3. Fill the placeholders
 
-Fill only the placeholders that the templates of the failed rules hold.
+Fill only the placeholders that the templates of the failed rules of the area hold.
 
 | Placeholder | Value |
 |---|---|
@@ -74,16 +75,16 @@ For each failed rule of the area, list the target to write or merge and the temp
 - List only the changes a failed rule requires. Offer any other change as a separate, optional item, marked recommended or not, with the reason; the removal of each departure that is no longer needed is recommended. A change to a pin that step 3 kept is never recommended. The plan holds no change to the project's code: a finding in it is fixed only after the report of step 8, where the user asks for it.
 - Plan a `.gitignore` entry for each output that the written files make and the project does not ignore, such as `dist/` of GoReleaser.
 - Name each check that the plan turns on for code it did not check before, such as a linter, linted tests or a build tag: it can fail on the project's existing code, and step 6 reports each such finding.
-- List the docs delta: each target doc, a new one included, what it gets, and each route with the section that holds it (a new section by its heading). The delta holds only what the docs lack, so a route or section that is already there is not written again. It holds: the project's testing doc (where the project has none, the new file the docs rules give) names the test tiers and the gate `mise run quality`, once the mise config has `quality` or this run writes it; where the project has layers, the coding doc names them and what goes in each, and points to `.golangci.yml` for the import rules; doc text that the written files make wrong (another gate command, a lint or test command, an install step for a tool that mise now pins) is replaced; the route of a tooling edit to `go-dev:go-standard` goes in `AGENTS.md`, and where `CLAUDE.md` exists and does not import `@AGENTS.md`, the delta adds that import line to `CLAUDE.md`, since Claude Code loads only `CLAUDE.md`, and leaves its other content to the user; each doc that the delta creates, or writes to while `AGENTS.md` does not route to it, gets its route in `AGENTS.md`. The route works only where the plugin is enabled: where the project's `.claude/settings.json` does not enable `go-dev`, the delta adds `"go-dev@<marketplace>": true` to its `enabledPlugins`, with `<marketplace>` the name its other entries give this marketplace, else `claude-dev-tools`. Any other doc edit is an optional item. Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, before you list the delta, so that the plan names the files its rules give.
+- List the docs delta: each target doc, a new one included, what it gets, and each route with the section that holds it (a new section by its heading). The delta holds only what the docs lack, so a route or section that is already there is not written again. It holds: the project's testing doc (where the project has none, the new file the docs rules give) names the test tiers and the gate `mise run quality`, once the mise config has `quality` or this run writes it; where the project has layers, the coding doc names them and what goes in each, and points to `.golangci.yml` for the import rules; doc text that the written files make wrong (another gate command, a lint or test command, an install step for a tool that mise now pins) is replaced; the route of a tooling edit to `go-dev:go-standard` goes in `AGENTS.md`, and where `CLAUDE.md` exists and does not import `@AGENTS.md`, the delta adds that import line to `CLAUDE.md`, since Claude Code loads only `CLAUDE.md`, and leaves its other content to the user; each doc other than `AGENTS.md` and `CLAUDE.md` that the delta creates, or writes to while `AGENTS.md` does not route to it, gets its route in `AGENTS.md`. The route works only where the plugin is enabled: where the project's `.claude/settings.json` does not enable `go-dev`, the delta adds `"go-dev@<marketplace>": true` to its `enabledPlugins`, with `<marketplace>` the name its other entries give this marketplace, else `claude-dev-tools`. Any other doc edit is an optional item. Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, before you list the delta, so that the plan names the files its rules give.
 - Where `<module>` is not `<repo>`, set `working_directory` of `jdx/mise-action` and `defaults.run.working-directory` of each workflow to the path of `<module>` under `<repo>`.
 
-Show the list and ask the user to agree (AskUserQuestion, or a plain question).
+Where the list is empty, the run ends with the table of step 2. Else show the list and ask the user to agree (AskUserQuestion, or a plain question).
 
-Done when the user agreed to the list, or to a part of it.
+Done when the user agreed to the list, or to a part of it, or the list is empty.
 
 ## 5. Write and merge
 
-Before the first write, start the change, or go into the open setup change that the intro names; in a new worktree, take `<repo>`, `<module>` and `<before>` again inside it, and run each later command there. Write a missing file from its template. Where `.golangci.yml` exists without `version: "2"`, run `mise exec -- golangci-lint migrate` in `<module>` before the merge. Merge into a file that exists: add or change only the keys a failed rule names, and keep the rest of the project's content, such as extra tools, extra tasks and their order, depguard rules, extra workflow jobs and steps, and comments.
+Before the first write, start the change, with `go-setup` in its branch name inside the project's branch naming, unless step 1 went into an earlier one. In a new branch or worktree, take `<repo>`, `<module>` and `<before>` again there, read each target of the plan again, ask the user where one differs from what step 2 read, and run each later command there. Write a missing file from its template. Where `.golangci.yml` exists without `version: "2"`, run `mise exec -- golangci-lint migrate` in `<module>` before the merge. Merge into a file that exists: add or change only the keys a failed rule names, and keep the rest of the project's content, such as extra tools, extra tasks and their order, depguard rules, extra workflow jobs and steps, and comments.
 
 Done when each agreed file is written or merged and holds no `__` placeholder.
 
@@ -95,9 +96,9 @@ Done when each rule of the area passes, or each remaining failure is reported wi
 
 ## 7. Docs
 
-Write the agreed delta: the same files, routes and content as the plan of step 4, by the docs rules that loaded there. A file, route, section or preamble the plan did not list, and a move or cut of existing doc content that the plan did not list, is left for the user. Where the docs rules did not load at step 4, list the delta for the user and write no doc.
+Write the agreed delta and each agreed optional doc item, such as the removal of a departure no longer needed: the same files, routes and content as the plan of step 4, by the docs rules that loaded there. A file, route, section or preamble the plan did not list, and a move or cut of existing doc content that the plan did not list, is left for the user. Where the docs rules did not load at step 4, list the delta and the agreed doc items for the user, and write no doc.
 
-Done when the agreed delta is in the docs, or listed for the user.
+Done when the agreed delta and doc items are in the docs, or listed for the user.
 
 ## 8. Commit and report
 

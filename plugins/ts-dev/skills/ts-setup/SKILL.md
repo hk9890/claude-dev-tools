@@ -8,7 +8,7 @@ argument-hint: "[tools|lint|tests|ci|all]"
 
 **Bring the project to the standard.** Area: $ARGUMENTS
 
-Write only after the user agrees to the plan. Do the setup as one change, apart from the user's other work: in its own branch or worktree, the way the project and this session start a change. Where an earlier setup change is still open (its branch or worktree is not merged), continue in it, not in a second one. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement. To only check the project, the user declines the plan: the run then writes nothing and ends with the table of step 2.
+Write only after the user agrees to the plan. Do the setup as one change, apart from the user's other work: in its own branch or worktree, the way the project and this session start a change. Where an earlier setup change is not shipped yet, step 1 offers to continue in it, not in a second one. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement. To only check the project, the user says so after the table of step 2: the run then writes nothing.
 
 With no argument, the area is `all`. With a word that is not `tools`, `lint`, `tests`, `ci` or `all`, ask the user which area.
 
@@ -25,19 +25,21 @@ No area writes the layer rules of `ts-arch`: they are the project's own, in `.de
 
 ## 1. Check the tools
 
-Run `command -v mise` and `command -v bun`. Where `mise` is missing, stop and tell the user to install it. Where `bun` is missing, go on: step 4 installs it with `mise install`. Run each `bun` command of this skill as `mise exec -- bun …`, so that it runs the pinned Bun.
+Run `command -v mise` and `command -v bun`. Where `mise` is missing, tell the user to install it: step 2 still runs, and the run ends with its table. Where `bun` is missing, go on: step 4 installs it with `mise install`. Run each `bun` command of this skill as `mise exec -- bun …`, so that it runs the pinned Bun.
 
-`<project>` is the output of `git rev-parse --show-toplevel`, or the working directory outside a git repository; there the run writes in place and commits nothing, and the plan says so. Run every command of this skill from `<project>`. Where `<project>` has no `package.json`, stop and tell the user that this is not a JavaScript or TypeScript project. Run `git status --porcelain` and keep its output as `<before>`.
+`<project>` is the output of `git rev-parse --show-toplevel`, or the working directory outside a git repository; there the run writes in place and commits nothing, and the plan says so. Run every command of this skill from `<project>`. Where `<project>` has no `package.json`, stop and tell the user that this is not a JavaScript or TypeScript project. In a git repository, run `git status --porcelain` and keep its output as `<before>`; outside one, `<before>` is empty.
 
-Done when `mise` is present, `<project>` has a `package.json`, and `<before>` is kept.
+In a git repository, look for an earlier setup change that is not shipped: a branch or worktree whose name holds `ts-setup`, with an open pull request or none yet. Where you find one, show it to the user and ask whether to continue in it. To continue, go into it now and take `<project>` and `<before>` again there, with the files that earlier setup runs wrote left out of `<before>`; every later step runs there.
+
+Done when `mise` is present or the user knows it is missing, `<project>` has a `package.json`, `<before>` is kept, and an earlier setup change is continued or set aside.
 
 ## 2. Check the rules
 
-For each rule of `standard.md`, read the files that its "how to check" names, apply the departure lines of `standard.md`, and decide pass, fail or n-a with `path:line` evidence. Show the user one table, the failed rules first: rule id, status, evidence, and for a failed rule its fix: the area of this skill that owns it, an edit of `.dependency-cruiser.cjs` and the coding doc for `ts-arch`, or for `ts-tests` a move of the tests or a departure in the testing doc. Under the table, name each departure that is no longer needed, and say that the table judges the config and that step 5 runs the gate.
+For each rule of `standard.md`, read the files that its "how to check" names, apply the departure lines of `standard.md`, and decide pass, fail or n-a. A rule that breaks any part of its "how to check" is fail. Evidence is the `path:line` with the checked keys quoted, the path and what is missing, or for n-a the condition that does not hold. Show the user one table, the failed rules first: rule id, status, evidence, and for a failed rule its fix: the area of this skill that owns it, an edit of `.dependency-cruiser.cjs` and the coding doc for `ts-arch`, or for `ts-tests` a move of the tests or a departure in the testing doc. Under the table, name each departure that is no longer needed, and say that the table judges the config and that step 5 runs the gate.
 
-Where every rule of the area passes, say so: step 3 then plans only the docs delta and the removal of each departure that is no longer needed, with no template or placeholder. Where those are empty too, the run ends here with the table.
+Where every rule of the area passes or is n-a, say so: step 3 then plans only the docs delta and the removal of each departure that is no longer needed, with no template or placeholder. Where mise is missing, the run ends here with the table. Else ask the user whether to plan the changes; where they want only the check, the run ends here with the table.
 
-Done when each rule of `standard.md` has a status and evidence, and the user has the table.
+Done when each rule of `standard.md` has a status and evidence, the user has the table, and the user has said whether to plan, or mise is missing.
 
 ## 3. Plan and ask
 
@@ -49,7 +51,7 @@ For each failed rule of the area, name the template that fixes it and the projec
 
 Where a project workflow already pins an action of the templates at a `uses:` SHA, keep that pin. Resolve each other action pin in the workflow templates to its current release: `gh api repos/<owner>/<repo>/releases/latest --jq .tag_name`, then `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`, and write the SHA with the tag as a comment. Where `gh` fails, keep the template pin and name it in the report.
 
-Where another workflow installs Bun without the mise pin (`oven-sh/setup-bun` with no `bun-version-file`, or with one that names another file), plan to replace that step with `jdx/mise-action`, or, where the mise config is `.tool-versions`, to set `bun-version-file: .tool-versions`.
+Where the area is `ci` or `all` and another workflow installs Bun without the mise pin (`oven-sh/setup-bun` with no `bun-version-file`, or with one that names another file): where the mise config is `.tool-versions`, plan to set `bun-version-file: .tool-versions`; else, where the mise config pins `bun` or this run writes that pin, plan to replace that step with `jdx/mise-action`, with `cache: false` in a job with `contents: write` or `id-token: write`; else name that step in the plan as a gap that the area `tools` closes.
 
 Where the `build` script runs `tsc`, name it in the plan with `ts-build` and propose the `build` script of `package-scripts.json`.
 
@@ -57,19 +59,19 @@ Where a project script of a template name runs another tool (a `lint` without `e
 
 Where plain `bun test` also runs tests that CI does not run today (e2e, a real runtime), plan `ci` to run the project's own test scripts in place of `bun test`, with a departure line for the testing doc.
 
-Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, before you list the docs delta, so that the plan names the files its rules give. List the docs delta: each target doc with what it gets, and each route with the section that holds it (a new section by its heading). The delta holds only what the docs lack, so a route or section that is already there is not written again. It holds: where `src/` has layers, the coding doc names them and what goes in each, and points to `.dependency-cruiser.cjs` for the import rules; the testing doc names the test layers, the gate `bun run ci` once `package.json` has `ci` or this run writes it, and each departure line; doc text that the written files make wrong (another gate command, a lint or test command, an install step for a tool that mise now pins) is replaced; the route of a tooling edit to `ts-dev:ts-standard` goes in `AGENTS.md`, and where `CLAUDE.md` exists and does not import `@AGENTS.md`, the delta adds that import line to `CLAUDE.md`, since Claude Code loads only `CLAUDE.md`, and leaves its other content to the user; each doc that the delta creates, or writes to while `AGENTS.md` does not route to it, gets its route in `AGENTS.md`. The route works only where the plugin is enabled: where the project's `.claude/settings.json` does not enable `ts-dev`, the delta adds `"ts-dev@<marketplace>": true` to its `enabledPlugins`, with `<marketplace>` the name its other entries give this marketplace, else `claude-dev-tools`. Any other doc edit is an optional item.
+Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, before you list the docs delta, so that the plan names the files its rules give. List the docs delta: each target doc with what it gets, and each route with the section that holds it (a new section by its heading). The delta holds only what the docs lack, so a route or section that is already there is not written again. It holds: where `src/` has layers, the coding doc names them and what goes in each, and points to `.dependency-cruiser.cjs` for the import rules; the testing doc names the test layers, the gate `bun run ci` once `package.json` has `ci` or this run writes it, and each departure line; doc text that the written files make wrong (another gate command, a lint or test command, an install step for a tool that mise now pins) is replaced; the route of a tooling edit to `ts-dev:ts-standard` goes in `AGENTS.md`, and where `CLAUDE.md` exists and does not import `@AGENTS.md`, the delta adds that import line to `CLAUDE.md`, since Claude Code loads only `CLAUDE.md`, and leaves its other content to the user; each doc other than `AGENTS.md` and `CLAUDE.md` that the delta creates, or writes to while `AGENTS.md` does not route to it, gets its route in `AGENTS.md`. The route works only where the plugin is enabled: where the project's `.claude/settings.json` does not enable `ts-dev`, the delta adds `"ts-dev@<marketplace>": true` to its `enabledPlugins`, with `<marketplace>` the name its other entries give this marketplace, else `claude-dev-tools`. Any other doc edit is an optional item.
 
 Name each check that the plan turns on for code it did not check before, such as a lint rule, linted or type-checked tests, or a strict compiler option: it can fail on the project's existing code, and step 5 reports each such finding. Offer any change that no failed rule requires as an optional item, marked recommended or not, with the reason; the removal of each departure that is no longer needed is recommended. A change to a pin that this step kept is never recommended. The plan holds no change to the project's code: a finding in it is fixed only after the report of step 7, where the user asks for it. Plan a `.gitignore` entry for each output that the written files make and the project does not ignore (`node_modules/`, the build output such as `dist/`).
 
 Name the version of each dev dependency that step 4 adds or upgrades: the latest one, unless another dependency limits it. `typescript-eslint` names the `typescript` versions it supports in its `peerDependencies`: take the newest `typescript` in that range.
 
-Show the user the plan: each file, write or merge, the rules it fixes, each script it replaces, each new check, the docs delta, the dev dependencies that step 4 adds, and each listed dev dependency older than the templates need (`eslint` 9.22, `typescript-eslint` 8, `typescript` 5), which step 4 upgrades. Ask the user to agree before you write.
+Where the plan is empty, the run ends with the table of step 2. Else show the user the plan: each file, write or merge, the rules it fixes, each script it replaces, each new check, the docs delta, the dev dependencies that step 4 adds, and each listed dev dependency older than the templates need (`eslint` 9.22, `typescript-eslint` 8, `typescript` 5), which step 4 upgrades. Ask the user to agree before you write.
 
-Done when the user agreed to the plan, or changed it.
+Done when the user agreed to the plan, or changed it, or the plan is empty.
 
 ## 4. Write
 
-Before the first write, start the change, or go into the open setup change that the intro names; in a new worktree, take `<project>` and `<before>` again inside it, and run each later command there. Write each agreed file. Where the project file does not exist, copy the template and fill its placeholders. Where it exists, merge, and keep every part of the project's own. In both cases, put the project's test directory (`test/` or `tests/`) in `tsconfig.json` `include` and in the ESLint `files` globs.
+In a git repository, start the change before the first write, with `ts-setup` in its branch name inside the project's branch naming, unless step 1 went into an earlier one. In a new branch or worktree, take `<project>` and `<before>` again there, read each target of the plan again, ask the user where one differs from what step 2 read, and run each later command there. Write each agreed file. Where the project file does not exist, copy the template and fill its placeholders. Where it exists, merge, and keep every part of the project's own. In both cases, put the project's test directory (`test/` or `tests/`) in `tsconfig.json` `include` and in the ESLint `files` globs.
 
 - `package.json` — add each missing script of `package-scripts.json`, and write each replacement the user agreed to. Where another script of the same name exists, keep its commands and add only the missing step (`check` that does not run `lint` gets `&& bun run lint`). Keep `check:boundaries` only where `.dependency-cruiser.cjs` exists or this run writes it; where you drop it, also remove `&& bun run check:boundaries` from `check`.
 - The mise config — add or change only the `bun` pin. Where the project has none, write the template as `.mise.toml`.
@@ -91,13 +93,13 @@ mise exec -- bun run ci
 
 `bun run ci` stops at the first failed step, and so does a script it chains such as `check`. Where it fails, run each leaf check on its own (`check:types`, `lint`, `check:boundaries`, the build, the tests), so that one failure does not hide the others. Report each failure with the first lines of its output. Where a failure comes from a config of the lint area that the project does not have (`tsconfig.json`, the ESLint config), tell the user to run `/ts-dev:ts-setup lint`. Where `check:boundaries` reports `0 modules` cruised, report it with the pitfall of `standard.md` that names it. Decide from the failure's message and the file it names whether the written files cause it (a config that does not load, options that conflict); fix such a failure, then run the gate again. Leave the git state as it is: no `git stash`, `checkout`, `reset` or `restore` to compare with the old tree. Keep the project's code as it is: a new lint or type rule that fails on existing code is a finding for the user. Report its count and each file and line: the gate stays red until it is fixed, so offer the fix as a separate step after the report. Then judge each rule again, as in step 2.
 
-Done when the gate ran and each rule of the area has its new status.
+Done when the gate ran and each rule has its new status.
 
 ## 6. Docs
 
-This skill ships no doc template. Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, and write with it only the docs delta that the user agreed to at step 3. Where it is not, give the user that delta as a list. A move of existing doc content that the delta does not list is left for the report under "left for you".
+This skill ships no doc template. Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, and write with it only the docs delta and the optional doc items that the user agreed to at step 3, such as the removal of a departure no longer needed. Where it is not, give the user that delta and the agreed doc items as a list. A move of existing doc content that the delta does not list is left for the report under "left for you".
 
-Done when the agreed delta is written, or the user has the list.
+Done when the agreed delta and doc items are written, or the user has the list.
 
 ## 7. Commit and report
 
