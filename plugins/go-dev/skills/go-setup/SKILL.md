@@ -20,9 +20,9 @@ argument-hint: "[tools|lint|tests|ci|release|all]"
 
 The mise config is the one the standard names for `<module>`, else a new `<module>/.mise.toml`.
 
-`all` takes every area. `go-arch` belongs to `/go-dev:go-arch-rules` (step 8).
+`all` takes every area. No area writes the depguard rules of `go-arch`: they are the project's own, in `.golangci.yml`.
 
-The standard is `<base directory for this skill>/../../references/standard.md`. The `../..` is the plugin-root layout: `go-standard`, `go-audit` and `go-arch-rules` read the same file. The templates are in `<base directory for this skill>/assets/`. Where a file is missing, stop and tell the user that the go-dev install is broken.
+The standard is `<base directory for this skill>/../../references/standard.md`. The `../..` is the plugin-root layout: `go-standard` and `go-audit` read the same file. The templates are in `<base directory for this skill>/assets/`. Where a file is missing, stop and tell the user that the go-dev install is broken.
 
 ## 1. Check the tools
 
@@ -101,6 +101,6 @@ Done when the agreed delta is in the docs, or listed for the user.
 
 Commit the written files where the intro says to commit. Commit only where the project's gate is green, and only the files this run wrote; with a red gate, or where a file this run wrote held uncommitted changes in `<before>`, hold the commit and give the reason in the report.
 
-Report the files written and merged, each pin with its version and source (kept, resolved or template), the commits, the gate result, each failure and doc move left for the user, and each rule still failed. Where the project's docs name layers and `.golangci.yml` enables no depguard rules, tell the user to run `/go-dev:go-arch-rules`.
+Report the files written and merged, each pin with its version and source (kept, resolved or template), the commits, the gate result, each failure and doc move left for the user, and each rule still failed. Where the project's docs name layers and `.golangci.yml` enables no depguard rules, name `go-arch` among the rules still failed: the layer rules go into `.golangci.yml`.
 
 Done when the report has each of these parts.

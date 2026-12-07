@@ -18,7 +18,7 @@ Done when `<project>` has a `package.json`.
 
 ## 2. Read the standard
 
-Read `<base directory for this skill>/../../references/standard.md`. The `../..` is the plugin-root layout: `ts-standard`, `ts-setup` and `ts-arch-rules` read the same file. Where the file is missing, stop and tell the user.
+Read `<base directory for this skill>/../../references/standard.md`. The `../..` is the plugin-root layout: `ts-standard` and `ts-setup` read the same file. Where the file is missing, stop and tell the user.
 
 Done when you have the list of rule ids.
 
@@ -39,7 +39,7 @@ Report one table, the failed rules first:
 | rule id | status | evidence | fix |
 |---|---|---|---|
 
-Fix is `/ts-dev:ts-arch-rules` for `ts-arch`; for `ts-tests`, a move of the tests, or a departure in the testing doc; for each other rule, `/ts-dev:ts-setup`.
+Fix is an edit of `.dependency-cruiser.cjs` and the coding doc for `ts-arch`; for `ts-tests`, a move of the tests, or a departure in the testing doc; for each other rule, `/ts-dev:ts-setup`.
 
 Under the table, write one line: the audit judges the config and does not run the gate; run `bun run ci` for the findings in the code.
 
