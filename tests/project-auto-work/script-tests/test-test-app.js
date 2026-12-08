@@ -667,6 +667,14 @@ async function main() {
   truthy('orchestration: a driver that died in iteration 1 does not abort the run as a launch failure',
     firstDriverDies.labels.includes('driver-2') && !/^abort:/.test((firstDriverDies.ret && firstDriverDies.ret.stop_reason) || ''),
     `labels: ${firstDriverDies.labels.join(', ')}; stop: ${firstDriverDies.ret && firstDriverDies.ret.stop_reason}`);
+  const deadThenNoLaunch = await runTest({ level: 'medium' }, {
+    analyst: finding,
+    driver: (i) => (i === 1 ? null : { iteration: i, launched: false, launch_notes: 'command not found', flows: [], teardown_ok: true }),
+  });
+  truthy('orchestration: after a dead first driver, the first driver that cannot launch aborts the run',
+    deadThenNoLaunch.labels.includes('driver-2') && !deadThenNoLaunch.labels.includes('driver-3')
+      && /^abort:the documented launch command did not start the application/.test((deadThenNoLaunch.ret && deadThenNoLaunch.ret.stop_reason) || ''),
+    `labels: ${deadThenNoLaunch.labels.join(', ')}; stop: ${deadThenNoLaunch.ret && deadThenNoLaunch.ret.stop_reason}`);
   truthy('orchestration: the analyst reads persisting sources under the isolation',
     /under the isolation the driver ran with \(APP_HOME=\/tmp\/scratch\)/.test(isolated.prompts[isolated.labels.indexOf('analyst-1')] || ''));
   truthy('orchestration: the janitor after a confirm run is given the isolation too',

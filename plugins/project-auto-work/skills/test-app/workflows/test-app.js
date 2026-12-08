@@ -793,9 +793,6 @@ if (typeof agent === 'function') {
   let stopReason = 'ceiling'
   let dryStreak = 0
 
-  // An agent that dies while it runs the application leaves it running against the user's
-  // environment — ports held, connections open, possibly writing. Nothing else in the run
-  // will clean that up, and the next run would launch a second instance on top of it.
   // How every agent that stops the application does it. A documented teardown such as
   // `pkill -f app` or `docker compose down` also stops an instance the user runs themselves.
   const SCOPED_TEARDOWN = `The user may run the same application outside this test: stop only the test's processes. ` +
@@ -805,6 +802,10 @@ if (typeof agent === 'function') {
   // top of it: a held port fails the launch, and a second instance writes to the same store.
   let leftRunning = false
   const LEFT_RUNNING = `${CLEANUP_UNCONFIRMED}, so a further run could launch on top of it`
+
+  // An agent that dies while it runs the application leaves it running against the user's
+  // environment — ports held, connections open, possibly writing. Nothing else in the run
+  // will clean that up, and the next run would launch a second instance on top of it.
   const janitor = async (who, why, label, phaseName, leftBehind = '') => {
     const j = await agent(
       `You are the cleanup agent of an exploratory application test of ${repoRoot}. ` +
@@ -893,10 +894,10 @@ if (typeof agent === 'function') {
       failedIterations.push(i)
       ledger.iterations.push(`iteration ${i}: ${why}${observations && observations.launch_notes ? ` — ${observations.launch_notes}` : ''}`)
       log(`Iteration ${i}: driver ${why}.`)
-      // A launch that fails on the first iteration will fail on every one; the contract is
-      // the same each time. Stop rather than burning the ceiling on the same failure. A driver
-      // that died says nothing about the launch, so the next iteration tries again.
-      if (i === 1 && observations) {
+      // A launch that fails before any iteration has launched will fail on every one; the
+      // contract is the same each time. Stop rather than burning the ceiling on the same
+      // failure. A driver that died says nothing about the launch, so the next one tries again.
+      if (observations && ledger.builds.length === 0) {
         stopReason = 'abort:the documented launch command did not start the application'
         break
       }
