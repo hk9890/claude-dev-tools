@@ -241,6 +241,10 @@ function isUsableMarkdown(md, report) {
   return md.trim().length >= floor
 }
 
+// Set when a cleanup agent died, could not stop the test's application, or could not tell it
+// apart from the user's own instance: whether it still runs is unknown.
+const CLEANUP_UNCONFIRMED = 'a cleanup agent could not confirm that the test\'s application stopped'
+
 // One line per confirm run: one that launched replayed a finding's repro against the user's
 // data, one that died may have, and one that could not launch or was skipped did not. The
 // finding is named by title, because the run number counts findings before synthesis merges them.
@@ -250,7 +254,7 @@ function confirmRunLine(c) {
     : c.not_launched
     ? `confirm run ${c.run} ("${c.title}"): could not launch the application, so the repro did not run again`
     : c.skipped
-    ? `confirm run ${c.run} ("${c.title}"): not started, because a cleanup agent left the test's application running, so the repro did not run again`
+    ? `confirm run ${c.run} ("${c.title}"): not started, because ${CLEANUP_UNCONFIRMED}, so the repro did not run again`
     : `confirm run ${c.run} ("${c.title}"): re-ran this repro, so its changes to the data happened again`
 }
 
@@ -334,7 +338,7 @@ function notCheckedList({ level, dial, focus, monitoring, inventory, exercisedId
     ...failedIterations.map(n => `iteration ${n} — the agent did not complete, so its assigned flows produced no evidence`),
     ...confirmRuns.filter(c => c.died).map(c => `repro-confirmation of "${c.title}" — its confirmation agent died, so it was not re-checked`),
     ...confirmRuns.filter(c => c.not_launched).map(c => `repro-confirmation of "${c.title}" — its confirmation agent could not launch the application, so it was not re-checked`),
-    ...confirmRuns.filter(c => c.skipped).map(c => `repro-confirmation of "${c.title}" — not started, because a cleanup agent left the test's application running, so it was not re-checked`),
+    ...confirmRuns.filter(c => c.skipped).map(c => `repro-confirmation of "${c.title}" — not started, because ${CLEANUP_UNCONFIRMED}, so it was not re-checked`),
     ...failedCleanups,
   ]
 }
@@ -793,10 +797,10 @@ if (typeof agent === 'function') {
   // environment — ports held, connections open, possibly writing. Nothing else in the run
   // will clean that up, and the next run would launch a second instance on top of it.
   const failedCleanups = []   // a janitor that died never stopped what it was sent to stop
-  // Once a janitor leaves the test's application running, a later run would launch on top of
-  // it: a held port fails the launch, and a second instance writes to the same store.
+  // Once a janitor cannot confirm the test's application stopped, a later run could launch on
+  // top of it: a held port fails the launch, and a second instance writes to the same store.
   let leftRunning = false
-  const LEFT_RUNNING = 'a cleanup agent left the test\'s application running, so a further run would launch on top of it'
+  const LEFT_RUNNING = `${CLEANUP_UNCONFIRMED}, so a further run could launch on top of it`
   const janitor = async (who, why, label, phaseName, leftBehind = '') => {
     const j = await agent(
       `You are the cleanup agent of an exploratory application test of ${repoRoot}. ` +
@@ -806,7 +810,10 @@ if (typeof agent === 'function') {
       (launch.isolation ? `Isolation: ${launch.isolation}\n` : '') +
       `Documented teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
       `The user may run the same application outside this test. Stop everything this test left running and nothing of the user's: ` +
-      `the instance launched with the start command above${launch.isolation ? ' under that isolation' : ''}, anything it started, and anything reported left behind. ` +
+      `the instance launched with the start command above${launch.isolation ? ' under that isolation' : ''}, anything it started, ` +
+      `anything the test's own commands started, and anything reported left behind. ` +
+      (launch.isolation ? `The isolation can be a rule rather than one value (a scratch directory of the agent's choosing): a process whose environment or arguments follow it is the test's. ` : '') +
+      `First check what is running: where nothing of the test's is, stop nothing. ` +
       `Where the documented teardown stops only those, run it${launch.isolation ? ' under the same isolation' : ''}; otherwise stop the test's own processes directly. ` +
       `If you cannot tell the test's processes apart from the user's, stop nothing, say so, and set still_running=true. ` +
       `Leave the project's files as they are.\n` +
@@ -916,7 +923,7 @@ if (typeof agent === 'function') {
       `WHAT THE DRIVER DID AND SAW:\n${JSON.stringify(observations, null, 2)}\n\n` +
       `${monitoringBrief}\n` +
       (monitoring.available
-        ? `Read the monitoring data now: the driver captured the live-only sources into ${iterDir}/ (see evidence_files); read the persisting sources yourself using the commands above. ` +
+        ? `Read the monitoring data now: the driver captured the live-only sources into ${iterDir}/ (see evidence_files); read the persisting sources yourself using the commands above${launch.isolation ? `, under the isolation the driver ran with (${launch.isolation}), where the test's data and logs are` : ''}. ` +
           `Correlate what the user saw with what the system recorded. A clean screen over an error in the log is a finding — it is the most valuable kind this run can produce.\n`
         : `There is no monitoring to read. Judge the surface behaviour only, and do not speculate about internal causes you have no evidence for.\n`) +
       `\nWHAT THE APPLICATION IS SUPPOSED TO DO — your yardstick, in this order of authority:\n` +
@@ -1082,9 +1089,10 @@ if (typeof agent === 'function') {
   // A confirm run that died, could not launch or was skipped never reported a reproduction:
   // the prompt names those findings, so synthesis cannot present one as checked.
   const notRerun = confirmRuns.filter(c => c.died || c.not_launched || c.skipped)
-    .map(c => `"${c.title}" (${c.died ? 'its confirmation agent died' : c.not_launched ? 'its confirmation agent could not launch the application' : 'not started, because a cleanup agent left the test\'s application running'})`)
+    .map(c => `"${c.title}" (${c.died ? 'its confirmation agent died' : c.not_launched ? 'its confirmation agent could not launch the application' : `not started, because ${CLEANUP_UNCONFIRMED}`})`)
   const confirmStatus = !dial.confirm ? 'not run'
     : confirmRuns.length === 0 ? 'not run — no findings to confirm'
+    : confirmRuns.every(c => c.skipped) ? `not run — ${CLEANUP_UNCONFIRMED} before the confirm pass`
     : notRerun.length && notRerun.length === confirmRuns.length ? 'attempted, but no confirmation run re-checked its finding'
     : notRerun.length ? `ran, but ${notRerun.length} of ${confirmRuns.length} confirmation run(s) did not re-check their finding`
     : 'ran'
@@ -1105,7 +1113,7 @@ if (typeof agent === 'function') {
     `EVIDENCE BASIS: ${basis}${basis === 'surface-only' ? ' — no monitoring contract; only externally visible behaviour was observed' : ''}\n\n` +
     `ITERATION LOG:\n${ledger.iterations.map(l => `  ${l}`).join('\n') || '  (no iteration completed)'}\n` +
     `BUILD EXERCISED PER ITERATION: ${ledger.builds.map(b => `${b.iteration}="${b.build_identity || 'not reported'}"`).join(', ') || 'none reported'}\n` +
-    (confirmRuns.length ? `BUILD EXERCISED PER CONFIRM RUN: ${confirmRuns.map(c => `${c.run} ("${c.title}")="${c.build_identity || 'not reported'}"`).join(', ')}\n` : '') +
+    (confirmRuns.length ? `BUILD EXERCISED PER CONFIRM RUN: ${confirmRuns.map(c => `${c.run} ("${c.title}")="${c.skipped ? 'not started' : c.build_identity || 'not reported'}"`).join(', ')}\n` : '') +
     (drift ? `BUILD DRIFT — say this plainly in the headline: ${drift}\n` : '') + `\n` +
     `FINDINGS${findingsNote}:\n${JSON.stringify(confirmed, null, 2)}\n\n` +
     `QUESTIONS:\n${JSON.stringify(ledger.questions, null, 2)}\n\n` +

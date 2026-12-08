@@ -654,7 +654,12 @@ async function main() {
     /Started with: taskmgr list/.test(isolatedJanitor) && /Isolation: APP_HOME=\/tmp\/scratch/.test(isolatedJanitor)
       && /Stop everything this test left running and nothing of the user's/.test(isolatedJanitor)
       && /Where the documented teardown stops only those, run it under the same isolation; otherwise stop the test's own processes directly/.test(isolatedJanitor)
-      && /stop nothing, say so, and set still_running=true/.test(isolatedJanitor), isolatedJanitor);
+      && /stop nothing, say so, and set still_running=true/.test(isolatedJanitor)
+      && /anything the test's own commands started/.test(isolatedJanitor)
+      && /The isolation can be a rule rather than one value/.test(isolatedJanitor)
+      && /First check what is running: where nothing of the test's is, stop nothing/.test(isolatedJanitor), isolatedJanitor);
+  truthy('orchestration: the analyst reads persisting sources under the isolation',
+    /under the isolation the driver ran with \(APP_HOME=\/tmp\/scratch\)/.test(isolated.prompts[isolated.labels.indexOf('analyst-1')] || ''));
   truthy('orchestration: the janitor after a confirm run is given the isolation too',
     /Isolation: APP_HOME=\/tmp\/scratch/.test(isolated.prompts[isolated.labels.indexOf('janitor-confirm-1')] || ''),
     `labels: ${isolated.labels.join(', ')}`);
@@ -692,16 +697,16 @@ async function main() {
   eq('orchestration: the finding of a skipped confirm run stays not-run',
     ['not-run', 'not-run'], (leftRaw.findings || []).map((f) => f.repro_confirmed));
   truthy('orchestration: a skipped confirm run is named in not_checked',
-    (leftRaw.not_checked || []).includes('repro-confirmation of "beta" — not started, because a cleanup agent left the test\'s application running, so it was not re-checked'),
+    (leftRaw.not_checked || []).includes('repro-confirmation of "beta" — not started, because a cleanup agent could not confirm that the test\'s application stopped, so it was not re-checked'),
     JSON.stringify(leftRaw.not_checked));
   truthy('orchestration: synthesis names a skipped confirm run as not re-checked',
-    /"beta" \(not started, because a cleanup agent left the test's application running\)/
+    /"beta" \(not started, because a cleanup agent could not confirm that the test's application stopped\)/
       .test(janitorLeavesRunning.prompts[janitorLeavesRunning.labels.indexOf('synthesis')] || ''));
   const leftDoc = await runTest({ level: 'ultra' }, {
     analyst: twoFindings, confirmDies: (n) => n === 1, janitorLeavesRunning: true, document: () => null, driver: launchedDriver,
   });
   truthy('orchestration: the fallback says a skipped confirm run did not replay its repro',
-    /- confirm run 2 \("beta"\): not started, because a cleanup agent left the test's application running, so the repro did not run again/.test(docOf(leftDoc)));
+    /- confirm run 2 \("beta"\): not started, because a cleanup agent could not confirm that the test's application stopped, so the repro did not run again/.test(docOf(leftDoc)));
   const driveLeftRunning = await runTest({ level: 'medium' }, {
     analyst: finding, janitorLeavesRunning: true,
     driver: (i, prompt) => ({ ...launchedDriver(i, prompt), teardown_ok: i !== 1 }),
@@ -710,8 +715,24 @@ async function main() {
     driveLeftRunning.labels.includes('analyst-1') && !driveLeftRunning.labels.includes('driver-2'),
     `labels: ${driveLeftRunning.labels.join(', ')}`);
   eq('orchestration: the stop reason says a cleanup agent left the application running',
-    "abort:a cleanup agent left the test's application running, so a further run would launch on top of it",
+    "abort:a cleanup agent could not confirm that the test's application stopped, so a further run could launch on top of it",
     driveLeftRunning.ret && driveLeftRunning.ret.stop_reason);
+  truthy('orchestration: synthesis is told a skipped confirm run started no build',
+    /2 \("beta"\)="not started"/.test(janitorLeavesRunning.prompts[janitorLeavesRunning.labels.indexOf('synthesis')] || ''));
+  const janitorDiesNext = janitorDies.labels;
+  truthy('orchestration: no confirm run starts after a cleanup agent died', !janitorDiesNext.includes('confirm-2'),
+    `labels: ${janitorDiesNext.join(', ')}`);
+  const driveLeftUltra = await runTest({ level: 'ultra' }, {
+    analyst: twoFindings, janitorLeavesRunning: true,
+    driver: (i, prompt) => ({ ...launchedDriver(i, prompt), teardown_ok: i !== 1 }),
+  });
+  truthy('orchestration: a cleanup failure in the drive loop skips the whole confirm pass',
+    !driveLeftUltra.labels.some((l) => l && l.startsWith('confirm-'))
+      && ((driveLeftUltra.ret && driveLeftUltra.ret.raw && driveLeftUltra.ret.raw.findings) || []).every((f) => f.repro_confirmed === 'not-run'),
+    `labels: ${driveLeftUltra.labels.join(', ')}`);
+  truthy('orchestration: synthesis is told the confirm pass did not run, and why',
+    /repro-confirm=not run — a cleanup agent could not confirm that the test's application stopped before the confirm pass/
+      .test(driveLeftUltra.prompts[driveLeftUltra.labels.indexOf('synthesis')] || ''));
 
   // Synthesis is told only what the confirm runs that returned support.
   const synthesisPrompt = (run) => run.prompts[run.labels.indexOf('synthesis')] || '';
