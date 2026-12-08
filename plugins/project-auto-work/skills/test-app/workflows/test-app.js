@@ -796,6 +796,10 @@ if (typeof agent === 'function') {
   // An agent that dies while it runs the application leaves it running against the user's
   // environment — ports held, connections open, possibly writing. Nothing else in the run
   // will clean that up, and the next run would launch a second instance on top of it.
+  // How every agent that stops the application does it. A documented teardown such as
+  // `pkill -f app` or `docker compose down` also stops an instance the user runs themselves.
+  const SCOPED_TEARDOWN = `The user may run the same application outside this test: stop only the test's processes. ` +
+    `Where the documented teardown stops only those, run it${launch.isolation ? ' under the same isolation' : ''}; otherwise stop the test's own processes directly.`
   const failedCleanups = []   // a janitor that died never stopped what it was sent to stop
   // Once a janitor cannot confirm the test's application stopped, a later run could launch on
   // top of it: a held port fails the launch, and a second instance writes to the same store.
@@ -809,12 +813,11 @@ if (typeof agent === 'function') {
       `Started with: ${launch.start_cmd}\n` +
       (launch.isolation ? `Isolation: ${launch.isolation}\n` : '') +
       `Documented teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
-      `The user may run the same application outside this test. Stop everything this test left running and nothing of the user's: ` +
+      `Stop everything this test left running: ` +
       `the instance launched with the start command above${launch.isolation ? ' under that isolation' : ''}, anything it started, ` +
       `anything the test's own commands started, and anything reported left behind. ` +
       (launch.isolation ? `The isolation can be a rule rather than one value (a scratch directory of the agent's choosing): a process whose environment or arguments follow it is the test's. ` : '') +
-      `First check what is running: where nothing of the test's is, stop nothing. ` +
-      `Where the documented teardown stops only those, run it${launch.isolation ? ' under the same isolation' : ''}; otherwise stop the test's own processes directly. ` +
+      `First check what is running: where nothing of the test's is, stop nothing. ${SCOPED_TEARDOWN} ` +
       `If you cannot tell the test's processes apart from the user's, stop nothing, say so, and set still_running=true. ` +
       `Leave the project's files as they are.\n` +
       `Report in one short paragraph what you found and what you stopped. Set still_running=true if anything this test started is still running when you finish.`,
@@ -877,7 +880,7 @@ if (typeof agent === 'function') {
       `   If a flow's real interface is one you cannot operate from a shell, say so in blocked_reason rather than substituting a different interface. Do not pretend to have used it.\n` +
       `4. CAPTURE EVIDENCE before shutting anything down: write every monitoring source marked LIVE ONLY into ${iterDir}/, ` +
       `and list the files you wrote in each flow's evidence_files. Sources that persist after shutdown do not need capturing — the analyst reads those itself.\n` +
-      `5. Tear down per the contract. Set teardown_ok and describe anything left behind in teardown_notes.\n\n` +
+      `5. Tear down. ${SCOPED_TEARDOWN} Set teardown_ok and describe anything left behind in teardown_notes.\n\n` +
       `Report what you saw. No verdicts, no severities, no conclusions — those are the analyst's, and yours would bias them.`,
       { label: `driver-${i}`, phase: 'Loop', schema: OBSERVATIONS_SCHEMA }
     )
@@ -891,8 +894,9 @@ if (typeof agent === 'function') {
       ledger.iterations.push(`iteration ${i}: ${why}${observations && observations.launch_notes ? ` — ${observations.launch_notes}` : ''}`)
       log(`Iteration ${i}: driver ${why}.`)
       // A launch that fails on the first iteration will fail on every one; the contract is
-      // the same each time. Stop rather than burning the ceiling on the same failure.
-      if (i === 1) {
+      // the same each time. Stop rather than burning the ceiling on the same failure. A driver
+      // that died says nothing about the launch, so the next iteration tries again.
+      if (i === 1 && observations) {
         stopReason = 'abort:the documented launch command did not start the application'
         break
       }
@@ -923,7 +927,7 @@ if (typeof agent === 'function') {
       `WHAT THE DRIVER DID AND SAW:\n${JSON.stringify(observations, null, 2)}\n\n` +
       `${monitoringBrief}\n` +
       (monitoring.available
-        ? `Read the monitoring data now: the driver captured the live-only sources into ${iterDir}/ (see evidence_files); read the persisting sources yourself using the commands above${launch.isolation ? `, under the isolation the driver ran with (${launch.isolation}), where the test's data and logs are` : ''}. ` +
+        ? `Read the monitoring data now: the driver captured the live-only sources into ${iterDir}/ (see evidence_files); read the persisting sources yourself using the commands above${launch.isolation ? `, under the isolation the driver ran with (${launch.isolation}), wherever it moves them` : ''}. ` +
           `Correlate what the user saw with what the system recorded. A clean screen over an error in the log is a finding — it is the most valuable kind this run can produce.\n`
         : `There is no monitoring to read. Judge the surface behaviour only, and do not speculate about internal causes you have no evidence for.\n`) +
       `\nWHAT THE APPLICATION IS SUPPOSED TO DO — your yardstick, in this order of authority:\n` +
@@ -1035,12 +1039,12 @@ if (typeof agent === 'function') {
         `LAUNCH CONTRACT (follow verbatim):\n  start: ${launch.start_cmd}\n` +
         (launch.version_check ? `  version: ${launch.version_check}   ← run this after launch and record the output verbatim in build_identity\n` : '') +
         `  ready: ${launch.ready_check || '(none documented — treat a clean start as ready)'}\n  teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
-        (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command, the repro's included, even where the repro leaves it out\n` : '') + `\n` +
+        (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command\n` : '') + `\n` +
         `THE FINDING\n  title: ${f.title}\n  what was done: ${f.what_was_done}\n  expected: ${f.expected} (source: ${f.expected_source})\n  actual: ${f.actual}\n  repro: ${f.repro}\n\n` +
         `If the application will not start or does not pass the ready check for a reason the finding does not describe (a port already in use, a missing dependency), ` +
         `set launched=false, explain in notes, tear down whatever started, and return: do not follow the repro and do not improvise another way in. ` +
         `A run that could not launch is not a failed reproduction. Where the start failure IS the finding's \`actual\` behaviour, it reproduced: set launched=true and reproduced=true.\n` +
-        `Launch the application, follow the repro exactly as written${launch.isolation ? ', under the isolation above' : ''} — do not improve it, do not substitute a similar action — observe, and tear down.\n` +
+        `Launch the application, follow the repro exactly as written${launch.isolation ? ', under the isolation above even where the repro leaves it out' : ''} — do not improve it, do not substitute a similar action — observe, and tear down. ${SCOPED_TEARDOWN}\n` +
         `This runs the application for real and may mutate data, exactly as the original run did.\n` +
         `reproduced=true only if you observed the reported \`actual\` behaviour yourself. If the repro steps are too vague to follow, ` +
         `set reproduced=false and say so in notes — that is a fact about the finding's quality, and the report will show it.\n` +

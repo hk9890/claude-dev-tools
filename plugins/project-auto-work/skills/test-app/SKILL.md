@@ -69,7 +69,10 @@ know what the app reaches. Point it at an environment whose data you can afford 
    the app and reports only what it saw, and a second agent reads that plus the monitoring
    data and decides what it means. It stops at the level's iteration ceiling, or early
    after two iterations that turn up nothing new, or once the findings reach the cap the
-   workflow's `FINDINGS_CAP` sets — whichever comes first. Every flow a stop left unreached
+   workflow's `FINDINGS_CAP` sets — whichever comes first. It aborts when the first
+   launch fails, or when a cleanup agent cannot confirm the test's application stopped,
+   since a further run would launch on top of it; that abort also skips the rest of the `ultra`
+   confirm pass. `stop_reason` names the stop, and every flow or finding it left unchecked
    lands in `not_checked`.
 
 5. Relay the report. The workflow returns
