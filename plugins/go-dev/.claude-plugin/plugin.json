@@ -1,7 +1,7 @@
 {
   "name": "go-dev",
   "description": "One standard set of tools and techniques for Go projects: a skill the model loads before a tooling edit, and a user-invoked skill that checks a project against it and sets it up from templates.",
-  "version": "1.60.0",
+  "version": "2.0.0",
   "author": {
     "name": "Hans Kohlreiter",
     "email": "hans.kohlreiter@gmail.com"
