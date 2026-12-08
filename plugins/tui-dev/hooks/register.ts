@@ -5,25 +5,29 @@ import type { Register, ToolCheckResult } from 'claude-code'
 type Verdict = { decision: 'deny' | 'ask'; reason: string }
 const deny = (reason: string): Verdict => ({ decision: 'deny', reason })
 const ask = (reason: string): Verdict => ({ decision: 'ask', reason })
+// A deny of any part wins over an ask of another.
+const strongest = (verdicts: Array<Verdict | undefined>) => verdicts.find(verdict => verdict?.decision === 'deny') ?? verdicts.find(verdict => verdict !== undefined)
 
 const DIRECT_TUI_TEST =
   'This tui-test call runs around tui-dev\'s wrapper, tui-drive\'s scripts/tui-dev-tt.sh, so the app gets the session\'s KITTY_*, DISPLAY, D-Bus and tokens and can reach the sessions of other agents. The wrapper call is `<wrapper path> --session claude-<this session id> <command>`, with the `Wrapper:` path the tui-drive skill prints.'
 const FOREIGN_SESSION =
   'This tui-dev wrapper call names no session of this Claude session, so it can reach the terminal of another agent or the shared default one. Name the session `claude-<this session id>`, or `claude-<this session id>-<word>` for a second one.'
 const HOST_ENV_TO_APP =
-  "This tui-dev wrapper call hands the app the user's display, session bus, kitty or agent socket through `--env`."
+  "This tui-dev wrapper call hands the app the user's display, session bus, kitty or agent socket through `--env`. Leave those variables out: the app runs in a terminal no one sees."
 const LIVE_KITTY =
   "This kitty or kitten command acts on the user's own kitty: through its remote control it can type into this session and the terminals of other agents. Remote control may reach only this session's tui-live kitty, as `kitten @ --to unix:<dir>/tui-live-<this session id>.sock <command>`; the user starts that kitty with /tui-dev:tui-live."
+const KITTY_CONFIG =
+  "This kitten changes the user's own kitty: `themes` rewrites its config and reloads it, `broadcast` types into every window. Give a theme to a tui-dev kitty through its config copy, and send keys only to this session's tui-live kitty."
 const KITTY_WINDOW =
   "This kitty or kitten command opens a window on the user's screen or acts on their terminal. tui-dev's own kitty windows are this session's tui-live kitty (`--listen-on unix:<dir>/tui-live-<this session id>.sock`), which the user starts with /tui-dev:tui-live, and the /tui-dev:tui-kitty container."
 const INPUT_INJECTOR =
   "This command types or clicks into the user's windows, this session and the terminals of other agents among them. Send keys with `key press` through the tui-drive skill's wrapper, or with `kitten @ send-key` to this session's tui-live kitty."
 const DISPLAY_SERVER =
-  "This command starts a display server or a compositor on the user's machine, where it can open a window on their screen."
+  "This command starts a display server or a compositor on the user's machine, where it can open a window on their screen. Send keys with `key press` through the tui-drive skill's wrapper; for real kitty, ask the user to type /tui-dev:tui-kitty or /tui-dev:tui-live."
 const CONTAINER_UNSAFE =
-  "This tui-dev container would reach the user's desktop, devices or host through one of these, which tui-dev refuses: `--privileged`; `--network`, `--net`, `--pid`, `--ipc`, `--uts` or `--cgroupns` set to host, `container:` or `ns:`; `--cap-add`; `--device` or `--device-cgroup-rule`; an unconfined or unmasked `--security-opt`; `--env-host`; an `-e` of DISPLAY, WAYLAND_DISPLAY, DBUS_SESSION_BUS_ADDRESS, XAUTHORITY, SSH_AUTH_SOCK, KITTY_LISTEN_ON, KITTY_WINDOW_ID, CLAUDE_CODE_MESSAGING_SOCKET or a `*`; a mount of /, /tmp, /run, /var, /home, /root, /proc, /dev, /sys, the home directory itself, its .ssh, .gnupg or .password-store, a display or bus socket, or the docker socket. Drop that flag."
+  "This tui-dev container would reach the user's desktop, devices or host through one of these, which tui-dev refuses: `--privileged`; `--network`, `--net`, `--pid`, `--ipc`, `--uts` or `--cgroupns` set to host, `container:` or `ns:`; a `--network` option that maps the host loopback; `--cap-add`; `--device`, `--device-cgroup-rule` or `--gpus`; `--rootfs`; an unconfined, unmasked or `spc_t` `--security-opt`; `--env-host`; an `-e` of DISPLAY, WAYLAND_DISPLAY, DBUS_SESSION_BUS_ADDRESS, XAUTHORITY, SSH_AUTH_SOCK, KITTY_LISTEN_ON, KITTY_WINDOW_ID, CLAUDE_CODE_MESSAGING_SOCKET or a `*`; a mount of /, /tmp, /run, /var, /home, /root, /proc, /dev, /sys, the home directory itself, its .ssh, .gnupg or .password-store, a display or bus socket, or the docker socket. Drop that flag."
 const CONTAINER_UNREAD =
-  'This guard cannot read this container command, and it may name a tui-dev container or reach the user\'s desktop: a computed name or value, an `--env-file`, `--volumes-from`, or a mount from a relative path.'
+  'This guard cannot read this container command, and it may name a tui-dev container or reach the user\'s desktop: a computed name or value, an `--env-file`, `--volumes-from`, a mount from a relative path, or a tui-dev-kitty container named other than `tui-dev-<this session id>`. Write the container name and each value out.'
 const FOREIGN_CONTAINER =
   'This container belongs to another Claude session. Act only on `tui-dev-<this session id>`.'
 const ALL_CONTAINERS =
@@ -207,25 +211,27 @@ function tuiDevTtVerdict(words: string, id: string) {
     return deny(FOREIGN_SESSION)
   }
 
-  if ((after.get('--env') ?? []).some(value => HOST_ENV.test(value))) {
-    return ask(HOST_ENV_TO_APP)
-  }
-
   // Where the sandbox is off or the host network stays, the program reaches what a host command
   // does: the user's X server and kitty through abstract sockets among them.
-  if (args.includes('--') && (own.includes('--no-sandbox') || own.includes('--network'))) {
-    return verdictOf(args.slice(args.indexOf('--') + 1).join(' '), id)
-  }
+  const unsandboxed = own.includes('--no-sandbox') || own.includes('--network')
+  const hostEnv = (after.get('--env') ?? []).some(value => HOST_ENV.test(value))
 
-  return undefined
+  return strongest([
+    hostEnv ? (unsandboxed ? deny(HOST_ENV_TO_APP) : ask(HOST_ENV_TO_APP)) : undefined,
+    unsandboxed && args.includes('--') ? verdictOf(args.slice(args.indexOf('--') + 1).join(' '), id) : undefined,
+  ])
 }
 
-// The value of `--flag value` or `--flag=value`.
-function optionValue(args: string[], flag: string) {
-  const at = args.findIndex(arg => arg === flag || arg.startsWith(`${flag}=`))
+// The options of `kitten @` before its command, and of `kitty` before its program, that take a
+// value: an option after them is the command's or the program's own.
+const REMOTE_VALUE_FLAGS = new Set(['--to', '--password', '--password-file', '--password-env', '--use-password'])
+const KITTY_VALUE_FLAGS = new Set([
+  '--listen-on', '-o', '--override', '--title', '-T', '--directory', '-d', '--detached-log', '--class', '--name', '--config',
+  '-c', '--session', '--start-as', '--instance-group', '--watcher', '-w', '--app-id', '--os-window-tag', '--position',
+])
+const KITTENS_ON_USER_KITTY = new Set(['themes', 'broadcast'])
 
-  return at < 0 ? undefined : args[at] === flag ? args[at + 1] : args[at]?.slice(flag.length + 1)
-}
+const firstValue = (args: string[], valueFlags: Set<string>, flag: string) => scan(args, valueFlags).values.get(flag)?.[0] ?? ''
 
 // kitty may print its version or help, and kitten may show the keys it reads: neither reaches a
 // window or another kitty. Remote control reaches only this session's tui-live kitty, and a kitty
@@ -240,10 +246,16 @@ function kittyVerdict(words: string, id: string) {
   }
 
   if (kitten === '@' || (!isKitten && args[0] === '@')) {
-    return ownSocket(optionValue(args, '--to') ?? '', id) ? undefined : deny(LIVE_KITTY)
+    const remote = args.slice(args.indexOf('@') + 1)
+
+    return ownSocket(firstValue(remote, REMOTE_VALUE_FLAGS, '--to'), id) ? undefined : deny(LIVE_KITTY)
   }
 
-  return kitten === undefined && ownSocket(optionValue(args, '--listen-on') ?? '', id) ? undefined : ask(KITTY_WINDOW)
+  if (kitten !== undefined && KITTENS_ON_USER_KITTY.has(kitten)) {
+    return deny(KITTY_CONFIG)
+  }
+
+  return kitten === undefined && ownSocket(firstValue(args, KITTY_VALUE_FLAGS, '--listen-on'), id) ? undefined : ask(KITTY_WINDOW)
 }
 
 // The options of `docker` and `podman` themselves that take a value.
@@ -292,11 +304,11 @@ function canonicalSource(source: string) {
   return `/${parts.join('/')}`.replace(/^\/var\/run(?=\/|$)/, '/run')
 }
 
-const FORBIDDEN_EXACT = new Set(['/', '/tmp', '/run', '/var', '/home', '/root', '/~'])
-const FORBIDDEN_UNDER = /^\/(?:proc|dev|sys)(?:\/|$)|^(?:\/~|\/home\/[^/]+|\/root)\/(?:\.ssh|\.gnupg|\.password-store)(?:\/|$)|^\/tmp\/(?:ssh-|tmux-|kitty)|^(?:\/tmp\/\.X11-unix|\/run\/user|\/run\/docker\.sock|\/run\/podman|\/run\/dbus)(?:\/|$)|wayland-|\/bus$|docker\.sock/
+const FORBIDDEN_EXACT = new Set(['/', '/tmp', '/run', '/var', '/home', '/var/home', '/root', '/~'])
+const FORBIDDEN_UNDER = /^\/(?:proc|dev|sys)(?:\/|$)|^(?:\/~|(?:\/var)?\/home\/[^/]+|\/root)\/(?:\.ssh|\.gnupg|\.password-store)(?:\/|$)|^\/tmp\/(?:ssh-|tmux-|kitty)|^(?:\/tmp\/\.X11-unix|\/run\/user|\/run\/docker\.sock|\/run\/podman|\/run\/dbus)(?:\/|$)|wayland-|\/bus$|docker\.sock/
 
 function forbidden(canonical: string) {
-  return FORBIDDEN_EXACT.has(canonical) || /^\/home\/[^/]+$/.test(canonical) || FORBIDDEN_UNDER.test(canonical)
+  return FORBIDDEN_EXACT.has(canonical) || /^(?:\/var)?\/home\/[^/]+$/.test(canonical) || FORBIDDEN_UNDER.test(canonical)
 }
 
 // A named volume is the engine's own; a relative path this guard cannot resolve.
@@ -332,16 +344,20 @@ const EXPANDED = /[$`{}*?[\]]|SUBSTITUTION/
 
 // podman trims the front of a variable's name.
 const safeEnv = (value: string) => !HOST_ENV.test(value.trimStart()) && !value.includes('*')
-const isOn = (value: string | undefined) => value === undefined || value === 'true'
+// docker and podman read a boolean as Go's strconv.ParseBool does.
+const isOn = (value: string | undefined) => value === undefined || !/^(?:false|0|f)$/i.test(value)
 const NAMESPACE_FLAGS = new Set(['--network', '--net', '--pid', '--ipc', '--uts', '--cgroupns'])
 const SHARED_NAMESPACE = /^(?:host|container:|ns:)/
+// A user-mode network that maps the host's loopback services into the container.
+const HOST_LOOPBACK = /allow_host_loopback=true|map-host-loopback|--map-gw/
 // Short run flags that take a value; the rest of a group (`-itv`) are switches.
 const SHORT_VALUE = new Set(['a', 'c', 'e', 'h', 'l', 'm', 'p', 'u', 'v', 'w'])
 const LONG_VALUE = new Set([
   '--name', '--network', '--net', '--pid', '--ipc', '--uts', '--cgroupns', '--userns', '--user', '--cap-add', '--cap-drop',
   '--device', '--device-cgroup-rule', '--security-opt', '--volume', '--mount', '--volumes-from', '--env', '--env-file',
   '--workdir', '--label', '--hostname', '--entrypoint', '--publish', '--attach', '--memory', '--cpu-shares', '--add-host',
-  '--dns', '--tmpfs', '--pod', '--platform', '--pull', '--restart', '--log-driver', '--log-opt', '--stop-signal',
+  '--dns', '--tmpfs', '--pod', '--platform', '--pull', '--restart', '--log-driver', '--log-opt', '--stop-signal', '--gpus',
+  '--rootfs',
 ])
 
 // The options of a run, each as its flag and value, up to the tui-kitty image or `--`. A word that
@@ -387,7 +403,7 @@ function optionVerdict(flag: string, value: string | undefined): Verdict | undef
     return isOn(value) ? deny(CONTAINER_UNSAFE) : undefined
   }
 
-  if (flag === '--cap-add' || flag === '--device' || flag === '--device-cgroup-rule') {
+  if (flag === '--cap-add' || flag === '--device' || flag === '--device-cgroup-rule' || flag === '--gpus' || flag === '--rootfs') {
     return deny(CONTAINER_UNSAFE)
   }
 
@@ -404,11 +420,11 @@ function optionVerdict(flag: string, value: string | undefined): Verdict | undef
   }
 
   if (NAMESPACE_FLAGS.has(flag)) {
-    return SHARED_NAMESPACE.test(value) ? deny(CONTAINER_UNSAFE) : undefined
+    return SHARED_NAMESPACE.test(value) || HOST_LOOPBACK.test(value) ? deny(CONTAINER_UNSAFE) : undefined
   }
 
   if (flag === '--security-opt') {
-    return /unconfined|disable|^unmask/.test(value) ? deny(CONTAINER_UNSAFE) : undefined
+    return /unconfined|disable|^unmask|spc_t/.test(value) ? deny(CONTAINER_UNSAFE) : undefined
   }
 
   if (flag === '-e' || flag === '--env') {
@@ -423,29 +439,32 @@ function optionVerdict(flag: string, value: string | undefined): Verdict | undef
 }
 
 function runVerdict(words: string[], id: string) {
-  const names = words.flatMap((word, i) => (word === '--name' ? [words[i + 1] ?? ''] : word.startsWith('--name=') ? [word.slice(7)] : []))
-
+  // The run's own words end at the tui-kitty image or `--`: after them come the app's.
+  const end = words.findIndex(word => word === '--' || KITTY_IMAGE.test(word))
+  const own = end < 0 ? words : words.slice(0, end)
+  const names = own.flatMap((word, i) => (word === '--name' ? [own[i + 1] ?? ''] : word.startsWith('--name=') ? [word.slice(7)] : []))
   // `--name {,tui}-dev-<id>` or `--name tui${E}-dev-<id>`.
-  if (names.some(name => EXPANDED.test(name)) && words.some(word => word.includes('tui'))) {
-    return ask(CONTAINER_UNREAD)
-  }
+  const unread = names.some(name => EXPANDED.test(name)) && words.some(word => word.includes('tui'))
 
   // A tui-dev container has a tui-dev name or runs the tui-kitty image.
-  if (!names.some(name => name.startsWith('tui-dev-')) && !words.some(word => KITTY_IMAGE.test(word))) {
+  if (!unread && !names.some(name => name.startsWith('tui-dev-')) && !words.some(word => KITTY_IMAGE.test(word))) {
     return undefined
   }
 
-  const verdicts = [
-    ...names.filter(name => !ownContainer(name, id)).map(name => (name.startsWith('tui-dev-') ? deny(FOREIGN_CONTAINER) : ask(CONTAINER_UNREAD))),
+  return strongest([
+    unread ? ask(CONTAINER_UNREAD) : undefined,
+    ...names.filter(name => !EXPANDED.test(name) && !ownContainer(name, id)).map(name => (name.startsWith('tui-dev-') ? deny(FOREIGN_CONTAINER) : ask(CONTAINER_UNREAD))),
     ...runOptions(words).map(([flag, value]) => optionVerdict(flag, value)),
-  ]
-
-  return verdicts.find(verdict => verdict?.decision === 'deny') ?? verdicts.find(verdict => verdict !== undefined)
+  ])
 }
+
+// exec's short flags that take a value; the rest of a group (`-iu root`) are switches.
+const EXEC_SHORT_VALUE = new Set(['e', 'u', 'w'])
 
 function verbVerdict(verb: string, rest: string[], id: string) {
   const valueFlags = VERB_VALUE_FLAGS[verb] ?? new Set<string>()
   const positionals: string[] = []
+  const verdicts: Array<Verdict | undefined> = []
 
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i] ?? ''
@@ -467,16 +486,29 @@ function verbVerdict(verb: string, rest: string[], id: string) {
       return deny(ALL_CONTAINERS)
     }
 
+    if (verb === 'exec' && !arg.startsWith('--')) {
+      for (let j = 1; j < arg.length; j++) {
+        const letter = arg[j] ?? ''
+
+        if (EXEC_SHORT_VALUE.has(letter)) {
+          const value = arg.slice(j + 1).replace(/^=/, '') || rest[++i] || ''
+
+          verdicts.push(letter === 'e' && !safeEnv(value) ? deny(CONTAINER_UNSAFE) : undefined)
+          break
+        }
+      }
+
+      continue
+    }
+
     if (verb === 'exec') {
-      const env = flag === '-e' || flag === '--env' ? (arg.includes('=') ? arg.slice(flag.length + 1) : rest[i + 1] ?? '') : /^-e./.test(arg) ? arg.slice(2) : undefined
+      const env = flag === '--env' ? (arg.includes('=') ? arg.slice(flag.length + 1) : rest[i + 1] ?? '') : undefined
 
-      if (flag === '--privileged' || (env !== undefined && !safeEnv(env))) {
-        return deny(CONTAINER_UNSAFE)
-      }
-
-      if (flag === '--env-file') {
-        return ask(CONTAINER_UNREAD)
-      }
+      verdicts.push(
+        flag === '--privileged' && isOn(arg.split('=')[1]) ? deny(CONTAINER_UNSAFE) : undefined,
+        env !== undefined && !safeEnv(env) ? deny(CONTAINER_UNSAFE) : undefined,
+        flag === '--env-file' ? ask(CONTAINER_UNREAD) : undefined,
+      )
     }
 
     i += valueFlags.has(flag) && !arg.includes('=') ? 1 : 0
@@ -485,11 +517,11 @@ function verbVerdict(verb: string, rest: string[], id: string) {
   // exec takes one container, then its command; cp names a container before the `:` of a path.
   const containers = verb === 'cp' ? positionals.filter(arg => arg.includes(':')).map(arg => arg.split(':')[0] ?? '') : positionals
 
-  if (containers.some(name => EXPANDED.test(name))) {
-    return ask(CONTAINER_UNREAD)
-  }
-
-  return containers.some(name => name.startsWith('tui-dev-') && !ownContainer(name, id)) ? deny(FOREIGN_CONTAINER) : undefined
+  return strongest([
+    ...verdicts,
+    containers.some(name => EXPANDED.test(name)) ? ask(CONTAINER_UNREAD) : undefined,
+    containers.some(name => name.startsWith('tui-dev-') && !ownContainer(name, id)) ? deny(FOREIGN_CONTAINER) : undefined,
+  ])
 }
 
 // Only tui-dev's own containers are guarded: a container of another tool keeps its own flags.
@@ -558,7 +590,6 @@ function watchedRuns(command: string) {
     .flatMap(line => Array.from(line.matchAll(WATCHED), ([, run = '']) => run))
 }
 
-// A deny of any part wins over an ask of another.
 async function commandVerdict(id: () => Promise<string>, command: string) {
   const runs = watchedRuns(command)
 
@@ -567,9 +598,8 @@ async function commandVerdict(id: () => Promise<string>, command: string) {
   }
 
   const session = await id()
-  const verdicts = runs.map(run => verdictOf(run, session))
 
-  return verdicts.find(verdict => verdict?.decision === 'deny') ?? verdicts.find(verdict => verdict !== undefined)
+  return strongest(runs.map(run => verdictOf(run, session)))
 }
 
 // The mode's own question, which the mod may answer; one from a rule, a hook or a setting of the
@@ -578,7 +608,8 @@ const isModeAsk = (verdict: ToolCheckResult) => verdict.decision === 'ask' && !v
 
 export const register: Register = on => {
   // The permission check: an ask goes to the user, whatever the mode, and is a deny where nobody can
-  // be asked. No .catch: where the guard fails, the engine skips it, and tool.call still denies.
+  // be asked. It also answers a query that runs nothing, so the toast is tool.call's. Where the
+  // guard fails, the command is refused.
   on('tool.check', { tool: ['Bash', 'Monitor'] }, async ($, e, next) => {
     const { command } = e.input as { command?: string }
     const verdict = await commandVerdict(() => $.session.id(), command ?? '')
@@ -588,17 +619,16 @@ export const register: Register = on => {
     }
 
     if (verdict.decision === 'deny') {
-      $.ui.toast('tui-dev blocked a terminal command')
-
       return { decision: 'deny', reason: verdict.reason }
     }
 
     const below = await next(e)
 
     return below.decision === 'deny' ? below : { decision: 'ask', reason: verdict.reason }
-  })
+  }).catch(() => ({ decision: 'deny', reason: 'The tui-dev guard failed on this command, so it is refused.' }))
 
-  // The call itself, where no check ran: denies only, as an ask was the check's to put.
+  // The call itself: denies only, as an ask is the check's to put. No .catch: where it fails, the
+  // engine skips it, and the check above refuses the command.
   on('tool.call', { tool: ['Bash', 'Monitor'] }, async ($, e, next) => {
     const verdict = await commandVerdict(() => $.session.id(), e.command ?? '')
 

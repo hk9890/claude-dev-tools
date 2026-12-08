@@ -13,9 +13,9 @@ With no argument, ask the user which screen or flow to show. This route is for w
 ## 1. Check the tools
 
 - **Platform** — on any OS but Linux (`uname -s`), stop and tell the user that tui-dev runs on Linux only.
-- **Display** — where neither `DISPLAY` nor `WAYLAND_DISPLAY` is set, stop and tell the user: the window needs their screen.
+- **Desktop** — where neither `DISPLAY` nor `WAYLAND_DISPLAY` is set, or `XDG_RUNTIME_DIR` is not, stop and tell the user: the window needs their desktop session.
 - **kitty** — where `kitty` is not on `PATH` or `kitty --version` is older than 0.49.0, stop and tell the user why.
-- **Scratch dir** — make `<scratch>` once with `mkdir -p -m 700 ${TMPDIR:-/tmp}/tui-live-${CLAUDE_SESSION_ID}`, and print it. `<sock>` is `unix:<scratch>/tui-live-${CLAUDE_SESSION_ID}.sock`. The plugin's hook lets remote control reach only a socket of that name, and the short path keeps it under the 108-byte limit of a socket path.
+- **Scratch dir** — make `<scratch>` once with `mkdir -p -m 700 $XDG_RUNTIME_DIR/tui-live`, and print it. `<sock>` is `unix:<scratch>/tui-live-${CLAUDE_SESSION_ID}.sock`. The plugin's hook lets remote control reach only a socket of that name, and the user's own runtime directory keeps it private and under the 108-byte limit of a socket path.
 
 ## 2. Start the app in its own kitty
 
