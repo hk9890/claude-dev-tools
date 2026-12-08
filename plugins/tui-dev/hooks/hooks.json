@@ -1,4 +1,4 @@
 {
-  "description": "Denies the commands that would let an agent reach the user's live kitty, display or other agents' terminals: tui-test called around its sandboxing wrapper, a tui-dev-tt session of another Claude session, kitty and kitten commands other than version, help and show-key, display servers, compositors and input injectors, and tui-dev containers that would reach the host; and lets the tui-drive skill load without a permission prompt",
+  "description": "Denies the commands that would let an agent reach the user's own kitty, their input or other agents' terminals: kitty remote control of any kitty but this session's tui-live one, input injectors, a tui-dev-tt session of another Claude session, and tui-dev containers that would reach the user's desktop, devices or host or that belong to another session; asks the user before a tui-test call around its sandboxing wrapper, a kitty window, a display server or a container command it cannot read; and lets the tui-drive skill load without a permission prompt",
   "modules": ["./register.ts"]
 }

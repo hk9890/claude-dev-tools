@@ -196,7 +196,7 @@
     {
       "name": "tui-dev",
       "source": "./plugins/tui-dev",
-      "description": "Terminal UIs in a headless, sandboxed terminal through tui-test, on Linux: one skill that makes the model start a TUI the way the project documents it, drive it with keys, read its screen as text and cells, take screenshots in the user's kitty colours and font, and record each feature working, a user-invoked skill that screenshots a TUI in the user's real kitty inside a throwaway container, plus a mod that denies the commands that would reach the user's live kitty, display or the terminals of other sessions.",
+      "description": "Terminal UIs in a headless, sandboxed terminal through tui-test, on Linux: one skill that makes the model start a TUI the way the project documents it, drive it with keys, read its screen as text and cells, take screenshots in the user's kitty colours and font, and record each feature working, a user-invoked skill that screenshots a TUI in the user's real kitty inside a throwaway container, a user-invoked skill that runs a TUI in a kitty window of its own on the user's screen and drives it while they watch, plus a mod that denies the commands that would reach the user's own kitty, their input or the terminals of other sessions, and asks the user before the ones that open a window or start a display server.",
       "version": "2.1.0",
       "author": {
         "name": "Hans Kohlreiter",
