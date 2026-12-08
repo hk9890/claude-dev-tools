@@ -42,7 +42,7 @@ This step replaces step 4 of `start-tui.md`. Wait until `<engine> exec tui-dev-$
 
 ## 4. Drive and capture
 
-Every kitty command runs as `<engine> exec tui-dev-${CLAUDE_SESSION_ID} /kitty.app/bin/kitten @ --to unix:/tmp/k.sock <command>`. Write the container name out in each `<engine>` command: the plugin's hook puts a name held in a shell variable to the user.
+Every kitty command runs as `<engine> exec -i tui-dev-${CLAUDE_SESSION_ID} /kitty.app/bin/kitten @ --to unix:/tmp/k.sock <command>`. Write the container name out in each `<engine>` command: the plugin's hook puts a name held in a shell variable to the user.
 
 - **Keys** — read `<base directory for this skill>/../../references/keys.md` and follow it for every key, with its kitty commands.
 - **Screen** — `get-text --ansi --extent=screen --add-cursor > <scratch>/out/<name>.ansi`, read with `cat -v`.
