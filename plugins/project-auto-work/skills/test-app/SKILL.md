@@ -77,9 +77,8 @@ know what the app reaches. Point it at an environment whose data you can afford 
    under `result` in its task output file — surface `.report` in full, and do not
    re-derive or soften it. Report the `not_checked` list as prominently as the findings: a
    short findings list on a run that reached three flows is not a clean bill of health. When the returned object carries a non-null
-   `build_drift`, lead with it — the runs did not all exercise the same build, so findings
-   from different builds, and a confirm run on a build other than its finding's, are not
-   directly comparable.
+   `build_drift`, lead with it — the run exercised more than one build, so its findings and
+   its confirm results do not all describe the same software.
 
    Write `report.report_markdown` **verbatim** — never summarised, reformatted, or
    truncated — to `<scratch>/test-app-report.md` (outside the project) and state that path.

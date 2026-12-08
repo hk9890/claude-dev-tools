@@ -357,10 +357,15 @@ async function main() {
     drifted && /iteration 1 ran "v0\.6\.2"/.test(drifted) && /iteration 3 ran "v0\.6\.2-4-gde49095"/.test(drifted));
   truthy('buildDrift: the drift says the findings are not comparable',
     drifted && /not directly comparable/.test(drifted));
-  const confirmDrift = buildDrift([{ iteration: 1, build_identity: 'v1.0' }, { run: 2, build_identity: 'v0.9' }]);
-  truthy('buildDrift: a confirm run on another build is drift, named as a confirm run',
+  const confirmDrift = buildDrift([{ iteration: 1, build_identity: 'v1.0' }, { run: 2, title: 'beta', build_identity: 'v0.9' }]);
+  truthy('buildDrift: a confirm run on another build is drift, named as a confirm run with its finding',
     confirmDrift && /iterations and confirm runs did not all exercise the same build/.test(confirmDrift)
-      && /confirm run 2 ran "v0\.9"/.test(confirmDrift) && /iteration 1 ran "v1\.0"/.test(confirmDrift));
+      && /confirm run 2 \("beta"\) ran "v0\.9"/.test(confirmDrift) && /iteration 1 ran "v1\.0"/.test(confirmDrift));
+  const confirmOnlyDrift = buildDrift([{ run: 1, title: 'alpha', build_identity: 'v1.0' }, { run: 2, title: 'beta', build_identity: 'v0.9' }]);
+  truthy('buildDrift: drift between confirm runs alone names only the confirm runs',
+    confirmOnlyDrift && /^the confirm runs did not all exercise the same build/.test(confirmOnlyDrift), confirmOnlyDrift);
+  eq('buildDrift: a whitespace-only build is not a second build', null,
+    buildDrift([{ iteration: 1, build_identity: 'v1.0' }, { run: 1, title: 'alpha', build_identity: ' \n' }]));
 
   // ── the document guard ───────────────────────────────────────────────────────
   // THE regression this exists for: on the first live run the synthesis agent emitted 39
@@ -453,7 +458,7 @@ async function main() {
         const run = Number(o.label.split('-')[1]);
         if (opts.confirmDies && opts.confirmDies(run)) return null;
         if (opts.confirmNoLaunch && opts.confirmNoLaunch(run)) {
-          return { launched: false, reproduced: false, evidence: '', notes: 'port 8080 already in use', teardown_ok: true };
+          return { launched: false, reproduced: false, evidence: '', notes: 'port 8080 already in use', build_identity: 'n/a: did not start', teardown_ok: true };
         }
         const leaves = !!(opts.confirmLeavesRunning && opts.confirmLeavesRunning(run));
         return {
@@ -591,6 +596,21 @@ async function main() {
     confirmNoLaunch.labels.indexOf('janitor-confirm-1') > confirmNoLaunch.labels.indexOf('confirm-1')
       && confirmNoLaunch.labels.indexOf('janitor-confirm-1') < confirmNoLaunch.labels.indexOf('confirm-2'),
     `labels: ${confirmNoLaunch.labels.join(', ')}`);
+  eq('orchestration: a confirm run that could not launch adds no build to the drift', null,
+    confirmNoLaunch.ret && confirmNoLaunch.ret.build_drift);
+  const noLaunchDoc = await runTest({ level: 'ultra' }, {
+    analyst: twoFindings, confirmNoLaunch: (n) => n === 1, document: () => null, driver: launchedDriver,
+  });
+  truthy('orchestration: the fallback says a confirm run that could not launch did not replay its repro',
+    /- confirm run 1 \("alpha"\): could not launch the application, so the repro did not run again/.test(docOf(noLaunchDoc)));
+  const allNoLaunch = await runTest({ level: 'ultra' }, {
+    analyst: twoFindings, confirmNoLaunch: () => true, driver: launchedDriver,
+  });
+  truthy('orchestration: where no confirm run launched, synthesis is told no finding was re-checked',
+    /repro-confirm=attempted, but no confirmation run re-checked its finding/.test((allNoLaunch.prompts[allNoLaunch.labels.indexOf('synthesis')] || ''))
+      && /none was re-checked in isolation: "alpha" \(its confirmation agent could not launch the application\), "beta"/.test((allNoLaunch.prompts[allNoLaunch.labels.indexOf('synthesis')] || '')));
+  truthy('orchestration: the confirm agent is told a start failure that is the finding counts as reproduced',
+    /Where the start failure IS the finding's `actual` behaviour, it reproduced/.test(confirmNoLaunch.prompts[confirmNoLaunch.labels.indexOf('confirm-1')] || ''));
   truthy('orchestration: synthesis names a finding whose confirm run could not launch as not re-checked',
     /except these, which were not re-checked: "alpha" \(its confirmation agent could not launch the application\)/
       .test(confirmNoLaunch.prompts[confirmNoLaunch.labels.indexOf('synthesis')] || ''));
@@ -612,7 +632,7 @@ async function main() {
   truthy('orchestration: the janitor is told what the driver reported left running',
     /dev server on port 3000/.test(driverLeftRunning.prompts[driverLeftRunning.labels.indexOf('janitor-1')] || ''));
   truthy('orchestration: a confirm run on another build than the drivers is reported as drift',
-    /confirm run 2 ran "v0\.9"/.test((confirmOtherBuild.ret && confirmOtherBuild.ret.build_drift) || ''),
+    /confirm run 2 \("beta"\) ran "v0\.9"/.test((confirmOtherBuild.ret && confirmOtherBuild.ret.build_drift) || ''),
     `got ${confirmOtherBuild.ret && confirmOtherBuild.ret.build_drift}`);
 
   // A janitor that dies never stopped the application: the report says so, in code.
