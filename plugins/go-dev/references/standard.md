@@ -2,7 +2,7 @@
 
 The tools and techniques that every Go project uses, each with its reason.
 
-A project departs from a rule, or from one part of it, only with the reason written in its own docs. An audit reports a rule the project departs from as a whole `n-a`, with the doc line as evidence. For a departure from one part, it judges the other parts: `pass` where each passes, `fail` where one breaks, with the doc line quoted in the evidence.
+A project departs from a rule, or from one part of it, only with the reason written in its own docs. A check reports a rule the project departs from as a whole `n-a`, with the doc line as evidence. For a departure from one part, it judges the other parts: `pass` where each passes, `fail` where one breaks, with the doc line quoted in the evidence. A doc line that departs from a rule the project passes without it is a departure no longer needed: a check reports it with its `path:line`.
 
 `.github/workflows/` is at the top level of the git repository. Every other file named below is in the directory of `go.mod`; `.golangci.yml` and the mise config can also be in a parent directory of it, up to the top level, where golangci-lint and mise find them. `.golangci.yml` stands for each name golangci-lint reads: `.golangci.yml`, `.golangci.yaml`, `.golangci.toml` or `.golangci.json`. The mise config is `.mise.toml`, `mise.toml` or `.config/mise.toml`; a tool pin can also be in `.tool-versions`, which mise reads.
 

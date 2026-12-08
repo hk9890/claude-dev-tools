@@ -208,7 +208,7 @@
     {
       "name": "go-dev",
       "source": "./plugins/go-dev",
-      "description": "One standard set of tools and techniques for Go projects: a skill the model loads before a tooling edit, and user-invoked skills that audit a project against it and set it up from templates.",
+      "description": "One standard set of tools and techniques for Go projects: a skill the model loads before a tooling edit, and a user-invoked skill that checks a project against it and sets it up from templates.",
       "version": "1.60.0",
       "author": {
         "name": "Hans Kohlreiter",
@@ -220,7 +220,7 @@
     {
       "name": "ts-dev",
       "source": "./plugins/ts-dev",
-      "description": "One standard set of tools and techniques for Bun and TypeScript projects: a skill the model loads before a tooling edit, and user-invoked skills that audit a project against it and set it up from templates.",
+      "description": "One standard set of tools and techniques for Bun and TypeScript projects: a skill the model loads before a tooling edit, and a user-invoked skill that checks a project against it and sets it up from templates.",
       "version": "1.60.0",
       "author": {
         "name": "Hans Kohlreiter",
