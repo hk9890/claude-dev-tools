@@ -20,18 +20,20 @@ description = "Format Go source (goimports)"
 # files deleted but not staged. -z and xargs -0 pass each name whole, whatever
 # it holds. fmt:check uses the same list.
 run = '''
-L=$(mktemp) && trap 'rm -f "$L"' EXIT
+L=$(mktemp) && F=$(mktemp) && trap 'rm -f "$L" "$F"' EXIT
 git ls-files -z -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' > "$L" || { echo "git ls-files failed"; exit 1; }
-xargs -0 sh -c 'for f; do [ ! -e "$f" ] || printf "%s\0" "$f"; done' sh < "$L" | xargs -0 -r goimports -local __MODULE__ -w
+xargs -0 sh -c 'for f; do [ ! -e "$f" ] || printf "%s\0" "$f"; done' sh < "$L" > "$F" || { echo "file filter failed"; exit 1; }
+xargs -0 -r goimports -local __MODULE__ -w < "$F"
 '''
 
 [tasks."fmt:check"]
 description = "Fail if any file is not formatted"
 run = '''
-L=$(mktemp) && trap 'rm -f "$L"' EXIT
+L=$(mktemp) && F=$(mktemp) && trap 'rm -f "$L" "$F"' EXIT
 git ls-files -z -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' > "$L" || { echo "git ls-files failed"; exit 1; }
+xargs -0 sh -c 'for f; do [ ! -e "$f" ] || printf "%s\0" "$f"; done' sh < "$L" > "$F" || { echo "file filter failed"; exit 1; }
 # 2>&1 folds goimports' own diagnostics into $OUT so a broken run cannot pass.
-OUT=$(xargs -0 sh -c 'for f; do [ ! -e "$f" ] || printf "%s\0" "$f"; done' sh < "$L" | xargs -0 -r goimports -local __MODULE__ -l 2>&1) || { echo "goimports failed:"; echo "$OUT"; exit 1; }
+OUT=$(xargs -0 -r goimports -local __MODULE__ -l < "$F" 2>&1) || { echo "goimports failed:"; echo "$OUT"; exit 1; }
 if [ -n "$OUT" ]; then echo "unformatted:"; echo "$OUT"; exit 1; fi
 '''
 
