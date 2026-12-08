@@ -802,7 +802,7 @@ if (typeof agent === 'function') {
       `${launch.isolation ? ', under that isolation' : ''}. If it is not, stop nothing. If it is, stop it and only it: ` +
       (launch.teardown_cmd ? `run the documented teardown${launch.isolation ? ' under the same isolation' : ''}. ` : `stop its own processes. `) +
       `If you cannot tell the test's instance apart from another one, stop nothing and set still_running=true. ` +
-      `Do not kill unrelated processes, and do not touch the project's files.\n` +
+      `Do not touch the project's files.\n` +
       `Report in one short paragraph what you found and what you stopped. Set still_running=true if the test's instance, or anything it started, is still running when you finish.`,
       { label, phase: phaseName, schema: {
           type: 'object', properties: { summary: { type: 'string' }, still_running: { type: 'boolean' } }, required: ['summary', 'still_running'] } }
