@@ -795,9 +795,13 @@ if (typeof agent === 'function') {
       `You are the cleanup agent of an exploratory application test of ${repoRoot}. ` +
       `${who} ${why}, so the application may still be running.\n` +
       (leftBehind ? `What it reported left behind: ${leftBehind}\n` : '') +
+      `Started with: ${launch.start_cmd}\n` +
+      (launch.isolation ? `Isolation: ${launch.isolation}\n` : '') +
       `Documented teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
-      `Check whether the application is still running and stop it using the documented teardown. ` +
-      `If nothing is running, do nothing. Do not kill unrelated processes, and do not touch the project's files.\n` +
+      `The user may run the same application outside this test. Stop only the instance this test started: the one launched with the start command above` +
+      `${launch.isolation ? ', under that isolation' : ''}. Run the documented teardown${launch.isolation ? ' under the same isolation' : ''}. ` +
+      `If you cannot tell the test's instance apart from another one, stop nothing and set still_running=true. ` +
+      `Do not kill unrelated processes, and do not touch the project's files.\n` +
       `Report in one short paragraph what you found and what you stopped. Set still_running=true if the application, or anything it started, is still running when you finish.`,
       { label, phase: phaseName, schema: {
           type: 'object', properties: { summary: { type: 'string' }, still_running: { type: 'boolean' } }, required: ['summary', 'still_running'] } }
@@ -1003,7 +1007,8 @@ if (typeof agent === 'function') {
         `Your only job is to establish whether ONE reported finding happens again when nothing else is touching the application.\n\n` +
         `LAUNCH CONTRACT (follow verbatim):\n  start: ${launch.start_cmd}\n` +
         (launch.version_check ? `  version: ${launch.version_check}   ← run this after launch and record the output verbatim in build_identity\n` : '') +
-        `  ready: ${launch.ready_check || '(none documented — treat a clean start as ready)'}\n  teardown: ${launch.teardown_cmd || '(none documented)'}\n\n` +
+        `  ready: ${launch.ready_check || '(none documented — treat a clean start as ready)'}\n  teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
+        (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command, the repro's included, even where the repro leaves it out\n` : '') + `\n` +
         `THE FINDING\n  title: ${f.title}\n  what was done: ${f.what_was_done}\n  expected: ${f.expected} (source: ${f.expected_source})\n  actual: ${f.actual}\n  repro: ${f.repro}\n\n` +
         `If the application will not start or does not pass the ready check for a reason the finding does not describe (a port already in use, a missing dependency), ` +
         `set launched=false, explain in notes, tear down whatever started, and return: do not follow the repro and do not improvise another way in. ` +

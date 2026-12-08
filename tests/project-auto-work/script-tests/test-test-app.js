@@ -631,6 +631,26 @@ async function main() {
   });
   truthy('orchestration: the janitor is told what the driver reported left running',
     /dev server on port 3000/.test(driverLeftRunning.prompts[driverLeftRunning.labels.indexOf('janitor-1')] || ''));
+
+  // A documented isolation override keeps the test off the user's real data: every agent that
+  // starts or stops the application must get it, or it acts on the user's own instance.
+  const isolatedRecon = healthyRecon();
+  isolatedRecon.launch_contract.isolation = 'APP_HOME=/tmp/scratch';
+  const isolated = await runTest({ level: 'ultra' }, {
+    recon: isolatedRecon, analyst: twoFindings,
+    driver: (i, prompt) => ({ ...launchedDriver(i, prompt), teardown_ok: i !== 1 }),
+  });
+  const isolatedConfirm = isolated.prompts[isolated.labels.indexOf('confirm-1')] || '';
+  truthy('orchestration: the confirm agent is given the isolation and told to apply it to the repro',
+    /isolation: APP_HOME=\/tmp\/scratch/.test(isolatedConfirm) && /the repro's included/.test(isolatedConfirm), isolatedConfirm);
+  const isolatedJanitor = isolated.prompts[isolated.labels.indexOf('janitor-1')] || '';
+  truthy('orchestration: the janitor is given the start command and the isolation, and told to stop only the test instance',
+    /Started with: taskmgr list/.test(isolatedJanitor) && /Isolation: APP_HOME=\/tmp\/scratch/.test(isolatedJanitor)
+      && /Stop only the instance this test started/.test(isolatedJanitor)
+      && /stop nothing and set still_running=true/.test(isolatedJanitor), isolatedJanitor);
+  truthy('orchestration: without an isolation override, neither prompt names one',
+    !/isolation:/i.test(driverLeftRunning.prompts[driverLeftRunning.labels.indexOf('janitor-1')] || 'isolation:')
+      && !/isolation: /.test(confirmNoLaunch.prompts[confirmNoLaunch.labels.indexOf('confirm-1')] || 'isolation: '));
   truthy('orchestration: a confirm run on another build than the drivers is reported as drift',
     /confirm run 2 \("beta"\) ran "v0\.9"/.test((confirmOtherBuild.ret && confirmOtherBuild.ret.build_drift) || ''),
     `got ${confirmOtherBuild.ret && confirmOtherBuild.ret.build_drift}`);
