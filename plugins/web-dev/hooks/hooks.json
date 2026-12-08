@@ -1,4 +1,4 @@
 {
-  "description": "Denies the playwright-cli, Playwright Test, chrome-devtools and Lighthouse commands and the URL openers (xdg-open and its kin) that open a browser window on the user's screen, the playwright-cli commands that attach to a browser that already runs, and the playwright-cli commands that close the browsers of other sessions or name no session, and lets the web-drive skill load without a permission prompt",
+  "description": "Denies the playwright-cli, Playwright Test, chrome-devtools and Lighthouse commands and the URL openers (xdg-open and its kin) that open a browser window on the user's screen, the playwright-cli commands that attach to a browser that already runs, the playwright-cli commands that close the browsers of other sessions or name no session, and the chrome-devtools network lists that would overflow the tool result, and lets the web-drive skill load without a permission prompt",
   "modules": ["./register.ts"]
 }

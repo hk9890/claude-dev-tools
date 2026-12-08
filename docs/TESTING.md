@@ -87,7 +87,7 @@ The manifest is informational — check its summary line for a false `claude_md_
 | Job | What it checks | Locally |
 |---|---|---|
 | `test` | Full script-test suite, the plugin suite included: the job installs the latest Claude Code, so a new release can fail it with no change here; the suite log names the version | `mise run test` |
-| `consistency` | Cross-references, version mirrors, marketplace, plugin-root layout, Claude Code config paths | `mise run check-consistency` |
+| `consistency` | Cross-references, version mirrors, marketplace, plugin-root layout, Claude Code config paths, "its step <n>" and quoted phrases in a call of another plugin's skill | `mise run check-consistency` |
 | `manifests` | JSON well-formedness of every plugin and marketplace manifest | `for f in .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json; do jq empty "$f"; done` |
 | `shellcheck` | ShellCheck over every tracked shell script | `mise run lint` |
 | `gitleaks` | Leaked-secret scan over full history | CI-only (needs the `gitleaks` binary) |
