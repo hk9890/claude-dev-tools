@@ -639,15 +639,22 @@ async function main() {
   const isolated = await runTest({ level: 'ultra' }, {
     recon: isolatedRecon, analyst: twoFindings,
     driver: (i, prompt) => ({ ...launchedDriver(i, prompt), teardown_ok: i !== 1 }),
+    confirmLeavesRunning: (n) => n === 1,
   });
+  truthy('orchestration: the driver is given the isolation and told to apply it',
+    /isolation: APP_HOME=\/tmp\/scratch   ← apply it to every command you run/.test(isolated.prompts[isolated.labels.indexOf('driver-1')] || ''));
   const isolatedConfirm = isolated.prompts[isolated.labels.indexOf('confirm-1')] || '';
   truthy('orchestration: the confirm agent is given the isolation and told to apply it to the repro',
     /isolation: APP_HOME=\/tmp\/scratch/.test(isolatedConfirm) && /the repro's included/.test(isolatedConfirm), isolatedConfirm);
   const isolatedJanitor = isolated.prompts[isolated.labels.indexOf('janitor-1')] || '';
   truthy('orchestration: the janitor is given the start command and the isolation, and told to stop only the test instance',
     /Started with: taskmgr list/.test(isolatedJanitor) && /Isolation: APP_HOME=\/tmp\/scratch/.test(isolatedJanitor)
-      && /If it is, stop it and only it: run the documented teardown under the same isolation/.test(isolatedJanitor)
-      && /stop nothing and set still_running=true/.test(isolatedJanitor), isolatedJanitor);
+      && /Stop everything this test left running and nothing of the user's/.test(isolatedJanitor)
+      && /Where the documented teardown stops only those, run it under the same isolation; otherwise stop the test's own processes directly/.test(isolatedJanitor)
+      && /stop nothing, say so, and set still_running=true/.test(isolatedJanitor), isolatedJanitor);
+  truthy('orchestration: the janitor after a confirm run is given the isolation too',
+    /Isolation: APP_HOME=\/tmp\/scratch/.test(isolated.prompts[isolated.labels.indexOf('janitor-confirm-1')] || ''),
+    `labels: ${isolated.labels.join(', ')}`);
   truthy('orchestration: without an isolation override, neither prompt names one',
     !/isolation:/i.test(driverLeftRunning.prompts[driverLeftRunning.labels.indexOf('janitor-1')] || 'isolation:')
       && !/isolation: /.test(confirmNoLaunch.prompts[confirmNoLaunch.labels.indexOf('confirm-1')] || 'isolation: '));
@@ -672,7 +679,7 @@ async function main() {
   });
   truthy('orchestration: a janitor that could not stop the application is named in not_checked',
     ((janitorLeavesRunning.ret && janitorLeavesRunning.ret.raw && janitorLeavesRunning.ret.raw.not_checked) || [])
-      .some((s) => /after the confirmation agent of run 1 died mid-run — the cleanup agent could not stop it, so it is still running/.test(s)));
+      .some((s) => /after the confirmation agent of run 1 died mid-run — the cleanup agent could not stop it, or could not tell it apart from the user's own instance, so it may still be running/.test(s)));
 
   // Synthesis is told only what the confirm runs that returned support.
   const synthesisPrompt = (run) => run.prompts[run.labels.indexOf('synthesis')] || '';

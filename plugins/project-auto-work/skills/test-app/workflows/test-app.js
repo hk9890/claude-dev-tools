@@ -798,19 +798,19 @@ if (typeof agent === 'function') {
       `Started with: ${launch.start_cmd}\n` +
       (launch.isolation ? `Isolation: ${launch.isolation}\n` : '') +
       `Documented teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
-      `The user may run the same application outside this test. Check whether the instance this test started is still running: the one launched with the start command above` +
-      `${launch.isolation ? ', under that isolation' : ''}. If it is not, stop nothing. If it is, stop it and only it: ` +
-      (launch.teardown_cmd ? `run the documented teardown${launch.isolation ? ' under the same isolation' : ''}. ` : `stop its own processes. `) +
-      `If you cannot tell the test's instance apart from another one, stop nothing and set still_running=true. ` +
-      `Do not touch the project's files.\n` +
-      `Report in one short paragraph what you found and what you stopped. Set still_running=true if the test's instance, or anything it started, is still running when you finish.`,
+      `The user may run the same application outside this test. Stop everything this test left running and nothing of the user's: ` +
+      `the instance launched with the start command above${launch.isolation ? ' under that isolation' : ''}, anything it started, and anything reported left behind. ` +
+      `Where the documented teardown stops only those, run it${launch.isolation ? ' under the same isolation' : ''}; otherwise stop the test's own processes directly. ` +
+      `If you cannot tell the test's processes apart from the user's, stop nothing, say so, and set still_running=true. ` +
+      `Leave the project's files as they are.\n` +
+      `Report in one short paragraph what you found and what you stopped. Set still_running=true if anything this test started is still running when you finish.`,
       { label, phase: phaseName, schema: {
           type: 'object', properties: { summary: { type: 'string' }, still_running: { type: 'boolean' } }, required: ['summary', 'still_running'] } }
     )
     if (j) log(`${label}: ${j.summary}`)
     else log(`${label}: the cleanup agent died — the application may still be running.`)
     if (!j || j.still_running) {
-      const outcome = j ? 'the cleanup agent could not stop it, so it is still running' : 'the cleanup agent died, so it may still be running'
+      const outcome = j ? 'the cleanup agent could not stop it, or could not tell it apart from the user\'s own instance, so it may still be running' : 'the cleanup agent died, so it may still be running'
       failedCleanups.push(`that the application was stopped after ${who.toLowerCase()} ${why} — ${outcome}`)
     }
   }
@@ -837,7 +837,7 @@ if (typeof agent === 'function') {
       (launch.version_check ? `  version:  ${launch.version_check}   ← run this and put the output in build_identity\n` : '') +
       `  ready:    ${launch.ready_check || '(none documented — treat a clean start as ready)'}\n` +
       `  teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
-      (launch.isolation ? `  isolation: ${launch.isolation}\n` : '') + `\n` +
+      (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command you run\n` : '') + `\n` +
       `${monitoringBrief}\n\n` +
       `YOUR ASSIGNED FLOWS this iteration — exercise exactly these, in order:\n${batchBrief}\n\n` +
       `AGGRESSION (level=${level}): ${AGGRESSION_BRIEF[dial.aggression]}\n` +
