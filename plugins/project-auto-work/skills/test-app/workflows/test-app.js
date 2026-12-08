@@ -242,13 +242,15 @@ function isUsableMarkdown(md, report) {
 }
 
 // One line per confirm run: one that launched replayed a finding's repro against the user's
-// data, one that died may have, and one that could not launch did not. The
+// data, one that died may have, and one that could not launch or was skipped did not. The
 // finding is named by title, because the run number counts findings before synthesis merges them.
 function confirmRunLine(c) {
   return c.died
     ? `confirm run ${c.run} ("${c.title}"): mutations unknown (confirmation agent died)`
     : c.not_launched
     ? `confirm run ${c.run} ("${c.title}"): could not launch the application, so the repro did not run again`
+    : c.skipped
+    ? `confirm run ${c.run} ("${c.title}"): not started, because a cleanup agent left the test's application running, so the repro did not run again`
     : `confirm run ${c.run} ("${c.title}"): re-ran this repro, so its changes to the data happened again`
 }
 
@@ -332,6 +334,7 @@ function notCheckedList({ level, dial, focus, monitoring, inventory, exercisedId
     ...failedIterations.map(n => `iteration ${n} — the agent did not complete, so its assigned flows produced no evidence`),
     ...confirmRuns.filter(c => c.died).map(c => `repro-confirmation of "${c.title}" — its confirmation agent died, so it was not re-checked`),
     ...confirmRuns.filter(c => c.not_launched).map(c => `repro-confirmation of "${c.title}" — its confirmation agent could not launch the application, so it was not re-checked`),
+    ...confirmRuns.filter(c => c.skipped).map(c => `repro-confirmation of "${c.title}" — not started, because a cleanup agent left the test's application running, so it was not re-checked`),
     ...failedCleanups,
   ]
 }
@@ -790,6 +793,10 @@ if (typeof agent === 'function') {
   // environment — ports held, connections open, possibly writing. Nothing else in the run
   // will clean that up, and the next run would launch a second instance on top of it.
   const failedCleanups = []   // a janitor that died never stopped what it was sent to stop
+  // Once a janitor leaves the test's application running, a later run would launch on top of
+  // it: a held port fails the launch, and a second instance writes to the same store.
+  let leftRunning = false
+  const LEFT_RUNNING = 'a cleanup agent left the test\'s application running, so a further run would launch on top of it'
   const janitor = async (who, why, label, phaseName, leftBehind = '') => {
     const j = await agent(
       `You are the cleanup agent of an exploratory application test of ${repoRoot}. ` +
@@ -812,10 +819,16 @@ if (typeof agent === 'function') {
     if (!j || j.still_running) {
       const outcome = j ? 'the cleanup agent could not stop it, or could not tell it apart from the user\'s own instance, so it may still be running' : 'the cleanup agent died, so it may still be running'
       failedCleanups.push(`that the application was stopped after ${who.toLowerCase()} ${why} — ${outcome}`)
+      leftRunning = true
     }
   }
 
   for (let i = 1; i <= dial.ceiling; i++) {
+    if (leftRunning) {
+      stopReason = `abort:${LEFT_RUNNING}`
+      log(`Iteration ${i}: not started — ${LEFT_RUNNING}.`)
+      break
+    }
     const batch = composeBatch(inventory, ledger.attempted, dial.flows)
     if (batch.length === 0) {
       stopReason = 'exhausted'
@@ -845,7 +858,8 @@ if (typeof agent === 'function') {
       `\nSTAY ON THE PLAN. If you notice something odd outside your assigned flows, RECORD it in anomalies_noted and move on — ` +
       `do not chase it. An analyst turns anomalies into work for a later iteration; an unplanned detour here would leave the run unable to say what it covered.\n\n` +
       `NO CONSTRAINTS ON THE APPLICATION ITSELF: you are testing it for real, against whatever environment it is configured for. ` +
-      `This run is the test-app skill, whose documented contract is to use the application for real: where an assigned flow creates, changes, deletes or sends real data, do it for real. ` +
+      `This run is the test-app skill, whose documented contract is to use the application for real: where an assigned flow creates, changes, deletes or sends real data, do it for real` +
+      `${launch.isolation ? ' — under the isolation above, which is what "for real" means here' : ''}. ` +
       `List every mutating action you performed in mutating_actions, so the report can tell the user what happened to their data.\n\n` +
       `PROCEDURE:\n` +
       `1. mkdir -p ${iterDir}\n` +
@@ -1003,6 +1017,11 @@ if (typeof agent === 'function') {
     // another agent touching the application at the same time would confirm nothing.
     for (let n = 0; n < ledger.findings.length; n++) {
       const f = ledger.findings[n]
+      if (leftRunning) {
+        confirmRuns.push({ run: n + 1, title: f.title, died: false, not_launched: false, skipped: true, build_identity: '' })
+        confirmed.push({ ...f, repro_confirmed: 'not-run', confirm_evidence: `not started — ${LEFT_RUNNING}; the finding was not re-checked`, confirm_notes: '' })
+        continue
+      }
       const verdict = await agent(
         `You are the repro-confirmation agent of an exploratory application test of ${repoRoot}. ` +
         `Your only job is to establish whether ONE reported finding happens again when nothing else is touching the application.\n\n` +
@@ -1014,7 +1033,7 @@ if (typeof agent === 'function') {
         `If the application will not start or does not pass the ready check for a reason the finding does not describe (a port already in use, a missing dependency), ` +
         `set launched=false, explain in notes, tear down whatever started, and return: do not follow the repro and do not improvise another way in. ` +
         `A run that could not launch is not a failed reproduction. Where the start failure IS the finding's \`actual\` behaviour, it reproduced: set launched=true and reproduced=true.\n` +
-        `Launch the application, follow the repro exactly as written — do not improve it, do not substitute a similar action — observe, and tear down.\n` +
+        `Launch the application, follow the repro exactly as written${launch.isolation ? ', under the isolation above' : ''} — do not improve it, do not substitute a similar action — observe, and tear down.\n` +
         `This runs the application for real and may mutate data, exactly as the original run did.\n` +
         `reproduced=true only if you observed the reported \`actual\` behaviour yourself. If the repro steps are too vague to follow, ` +
         `set reproduced=false and say so in notes — that is a fact about the finding's quality, and the report will show it.\n` +
@@ -1023,7 +1042,7 @@ if (typeof agent === 'function') {
       )
       const launched = !!verdict && verdict.launched
       // A build is only exercised by a run that launched, as in the drive loop.
-      confirmRuns.push({ run: n + 1, title: f.title, died: !verdict, not_launched: !!verdict && !launched, build_identity: (launched && verdict.build_identity) || '' })
+      confirmRuns.push({ run: n + 1, title: f.title, died: !verdict, not_launched: !!verdict && !launched, skipped: false, build_identity: (launched && verdict.build_identity) || '' })
       if (!launched || !verdict.teardown_ok) {
         const why = !verdict ? 'died mid-run' : !launched ? 'could not launch the application' : 'reported an incomplete teardown'
         await janitor(`The confirmation agent of run ${n + 1}`, why, `janitor-confirm-${n + 1}`, 'Confirm', verdict && verdict.teardown_notes)
@@ -1060,10 +1079,10 @@ if (typeof agent === 'function') {
     notChecked.push(`a single consistent build — ${drift}`)
   }
 
-  // A confirm run that died or could not launch never reported a reproduction: the prompt
-  // names those findings, so synthesis cannot present one as checked.
-  const notRerun = confirmRuns.filter(c => c.died || c.not_launched)
-    .map(c => `"${c.title}" (${c.died ? 'its confirmation agent died' : 'its confirmation agent could not launch the application'})`)
+  // A confirm run that died, could not launch or was skipped never reported a reproduction:
+  // the prompt names those findings, so synthesis cannot present one as checked.
+  const notRerun = confirmRuns.filter(c => c.died || c.not_launched || c.skipped)
+    .map(c => `"${c.title}" (${c.died ? 'its confirmation agent died' : c.not_launched ? 'its confirmation agent could not launch the application' : 'not started, because a cleanup agent left the test\'s application running'})`)
   const confirmStatus = !dial.confirm ? 'not run'
     : confirmRuns.length === 0 ? 'not run — no findings to confirm'
     : notRerun.length && notRerun.length === confirmRuns.length ? 'attempted, but no confirmation run re-checked its finding'
