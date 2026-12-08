@@ -8,7 +8,7 @@ argument-hint: "[tools|lint|tests|ci|all]"
 
 **Bring the project to the standard.** Area: $ARGUMENTS
 
-For the files this run writes, the rules file named below takes the place of a project route to `ts-dev:ts-standard`; each other tooling edit, also later in this session, takes that route. Write only after the user agrees to the plan. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement.
+For the files this run writes, the rules file named below takes the place of a project route to `ts-dev:ts-standard`. For each other tooling edit, also later in this session, call the Skill tool with `ts-dev:ts-standard`, even where it loaded earlier in this session. Write only after the user agrees to the plan. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement.
 
 With no argument, the area is `all`. With a word that is not `tools`, `lint`, `tests`, `ci` or `all`, ask the user which area.
 
@@ -81,7 +81,7 @@ Any other doc edit is an optional item.
 
 Name each check that the plan turns on for code it did not check before, such as a lint rule, linted or type-checked tests, or a strict compiler option: it can fail on the project's existing code, and step 5 reports each such finding. Offer any change that no failed rule requires as an optional item, marked recommended or not, with the reason; the removal of each departure that is no longer needed is recommended. A change to a pin that this step kept is never recommended. The plan holds no change to the project's code: a finding in it is fixed only after the report of step 7, where the user asks for it. Plan a `.gitignore` entry for each output that the written files make and the project does not ignore (`node_modules/`, the build output such as `dist/`).
 
-With the area `all`, where `ts-arch` fails, offer as optional items the edits its evidence names: each rule `comment` that does not state what it bans and why, with its new text drawn from what the coding doc and the code of that layer say; the coding-doc entry of the docs delta; and the removal of each import rule that a doc `AGENTS.md` routes to states, recommended only where `.dependency-cruiser.cjs` holds the same rule (else the removal drops the rule). Name each dependency-cruiser rule or path that the evidence finds at fault, such as a path that matches no file.
+With the area `all`, where `ts-arch` fails, offer as optional items the edits its evidence names: each rule `comment` that does not state what it bans and why, with its new text drawn from what the coding doc and the code of that layer say; and the removal of each import rule that a doc `AGENTS.md` routes to states, recommended only where `.dependency-cruiser.cjs` holds the same rule (else the removal drops the rule). Name each dependency-cruiser rule or path that the evidence finds at fault, such as a path that matches no file.
 
 In a git repository, name where the change starts: the earlier setup change that step 1 continued, else, where `<checked>` is empty, a new branch on the unborn `HEAD`; else a new branch from `<base>` where `git diff --name-only <checked> <base>` lists no template target, so that the check holds there too; else ask the user whether the change builds on `<checked>` or starts from `<base>`, which step 4 then reads again.
 
