@@ -58,9 +58,11 @@ else
 fi
 ```
 
+Where the fast-forward stops because untracked files of the main checkout would be overwritten, compare each file git names with `git show <remote>/<default>:<path>`: remove each one that is the same, then run the fast-forward again; leave each one that differs, name it, and ask the user whether to move it aside.
+
 `ExitWorktree` with `remove` can have deleted the PR's local branch with the worktree: delete it where `git branch --list <branch>` still prints it, with the name the worktree's branch had, which can differ from the PR's head branch (`-D` after a squash or rebase merge). Delete its remote branch where it still exists. The dependencies were installed in the removed worktree only: where the fast-forward ran and the PR's files or `git diff --name-only <recorded> HEAD` hold a dependency manifest, lockfile or tool-version pin, run the project's install step, and nothing else of its setup, in the main checkout. `<recorded>` is the commit the `fast-forward from` line printed.
 
-Done when `<default>` is at `<remote>/<default>` or git refused, the merged branches are deleted, and the install ran, is not needed, or is left to the user.
+Done when `<default>` is at `<remote>/<default>` or git refused with each blocking file named, the merged branches are deleted, and the install ran, is not needed, or is left to the user.
 
 ## 5. Close the resolved issues
 
