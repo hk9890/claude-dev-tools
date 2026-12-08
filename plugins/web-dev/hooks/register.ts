@@ -10,7 +10,7 @@ const LIGHTHOUSE_HEADED =
   'This Lighthouse run opens a visible Chrome on the user\'s screen. Run it with `--chrome-flags="--headless=new"` (with `=`) and without `--view`.'
 const TEST_WINDOW_OPENS = "This Playwright Test command opens a browser window or its report on the user's screen."
 const TEST_WINDOW_FLAGS = 'Run them without `--ui`, `--headed` or `--debug`, and read a report or a trace from its files.'
-const TEST_WINDOW_LINUX = `${TEST_WINDOW_OPENS} On Linux (not WSL), run tests as \`DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test\`, where a headed browser then fails instead of opening; elsewhere as \`CI=1 npx playwright test\`, which can change retries, timeouts and projects. ${TEST_WINDOW_FLAGS}`
+const TEST_WINDOW_LINUX = `${TEST_WINDOW_OPENS} Where the project's scripts or docs run the tests with \`CI=1\`, or its Playwright config reads \`process.env.CI\`, run them as \`CI=1 DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test\`: without CI the config takes the local timeouts and workers, and tests fail that pass under CI. Say in the report that CI can change the retries and projects of the config. Else, on Linux (not WSL), run them as \`DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test\`, where a headed browser then fails instead of opening. ${TEST_WINDOW_FLAGS}`
 const TEST_WINDOW_ELSEWHERE = `${TEST_WINDOW_OPENS} Run tests as \`CI=1 npx playwright test\`, which can change retries, timeouts and projects; on Linux (not WSL), as \`DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test\`, where a headed browser then fails instead of opening. ${TEST_WINDOW_FLAGS}`
 const LIGHTHOUSE_ATTACH =
   'This Lighthouse run attaches to a Chrome that already runs, which may be the user\'s own. Drop `--port` and `--hostname`, so Lighthouse starts its own headless Chrome.'
@@ -20,6 +20,11 @@ const CLOSES_OTHERS =
   'This command stops the browsers of every session on this machine, not only the ones of this session. Close your own browser with `playwright-cli -s=<your session> close`.'
 const NO_SESSION =
   'This playwright-cli command names no session, so it acts on the shared default browser, which another session or the user may own. Add `-s=<your session>`.'
+
+// A dev server loads hundreds of modules: in a real session 200 requests came to 51,772
+// characters and overflowed the tool result, 100 came to 26,605 and fit.
+const MAX_NETWORK_PAGE = 100
+const NETWORK_FLOOD = `This call lists every request since the page loaded, and a dev server loads hundreds of modules, so the result overflows. Pass a \`pageSize\` of at most ${MAX_NETWORK_PAGE}, and \`resourceTypes: ["fetch", "xhr", "document"]\` for the app's own requests.`
 
 // The guard is best effort, not complete: it reads the command line as written. A command that
 // another program runs passes, such as `bash -c '...'`, `sh -c '...'`, `eval`, `env -S '...'`, a
@@ -371,6 +376,18 @@ export const register: Register = on => {
     }
 
     return next(e)
+  })
+
+  on('tool.call', { tool: 'mcp__plugin_web-dev_chrome-devtools__list_network_requests' }, async ($, e, next) => {
+    const { pageSize } = e as { pageSize?: unknown }
+
+    if (typeof pageSize === 'number' && pageSize <= MAX_NETWORK_PAGE) {
+      return next(e)
+    }
+
+    $.ui.toast('web-dev blocked a network list that overflows')
+
+    return { deny: NETWORK_FLOOD }
   })
 
   // The skill's allowed-tools make the engine ask before it loads the skill, and in the default

@@ -33,7 +33,7 @@ These rules win over the guide above, and over a project skill or doc that drive
 - **Snapshots** — read only the part you need, with `find <text>` or a read of the snapshot file, not the full tree. Keep the stderr of `snapshot` and `screenshot`: it holds the error where no file was written.
 - **Code** — put code of more than one line in a file under `<scratch>` and run it with `run-code --filename=<file>`.
 - **Wait for the page, not the network** — before the first input on a page, wait until an element the step needs is in the snapshot. Never wait for network idle: a dev server's live reload, a WebSocket or a stream keeps the network busy. Where the app streams its answer, it is settled when its busy indicator is gone and two snapshots a second apart are the same. Where the app runs in an iframe, aim each locator into that frame.
-- **Playwright tests** — read a test script before you run it, and run none that passes `--ui`, `--headed` or `--debug` (`--debug=cli` opens nothing). On Linux (not WSL), run them as `DISPLAY= WAYLAND_DISPLAY= PLAYWRIGHT_HTML_OPEN=never npx playwright test …`: a headed config then fails instead of opening a window. Elsewhere, run them as `CI=1 npx playwright test …`, and say in the report that `CI` can change the retries, timeouts and projects of the config.
+- **Playwright tests** — read a test script before you run it. web-dev refuses a test run that can open a window, and the refusal says how to run it.
 
 ## Start the app
 
