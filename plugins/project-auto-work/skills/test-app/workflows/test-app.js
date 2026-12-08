@@ -241,14 +241,20 @@ function isUsableMarkdown(md, report) {
   return md.trim().length >= floor
 }
 
+// What the report says after a cleanup agent died, could not stop the test's application, or
+// could not tell it apart from the user's own instance: whether it still runs is unknown.
+const CLEANUP_UNCONFIRMED = 'a cleanup agent could not confirm that the test\'s application stopped'
+
 // One line per confirm run: one that launched replayed a finding's repro against the user's
-// data, one that died may have, and one that could not launch did not. The
+// data, one that died may have, and one that could not launch or was skipped did not. The
 // finding is named by title, because the run number counts findings before synthesis merges them.
 function confirmRunLine(c) {
   return c.died
     ? `confirm run ${c.run} ("${c.title}"): mutations unknown (confirmation agent died)`
     : c.not_launched
     ? `confirm run ${c.run} ("${c.title}"): could not launch the application, so the repro did not run again`
+    : c.skipped
+    ? `confirm run ${c.run} ("${c.title}"): not started, because ${CLEANUP_UNCONFIRMED}, so the repro did not run again`
     : `confirm run ${c.run} ("${c.title}"): re-ran this repro, so its changes to the data happened again`
 }
 
@@ -332,6 +338,7 @@ function notCheckedList({ level, dial, focus, monitoring, inventory, exercisedId
     ...failedIterations.map(n => `iteration ${n} — the agent did not complete, so its assigned flows produced no evidence`),
     ...confirmRuns.filter(c => c.died).map(c => `repro-confirmation of "${c.title}" — its confirmation agent died, so it was not re-checked`),
     ...confirmRuns.filter(c => c.not_launched).map(c => `repro-confirmation of "${c.title}" — its confirmation agent could not launch the application, so it was not re-checked`),
+    ...confirmRuns.filter(c => c.skipped).map(c => `repro-confirmation of "${c.title}" — not started, because ${CLEANUP_UNCONFIRMED}, so it was not re-checked`),
     ...failedCleanups,
   ]
 }
@@ -785,28 +792,46 @@ if (typeof agent === 'function') {
   const deadDriverIterations = []   // a driver that died never reported what it did to the data
   let stopReason = 'ceiling'
   let dryStreak = 0
+  let failedStreak = 0   // iterations in a row whose driver died or could not launch
+
+  // How every agent that stops the application does it. A documented teardown such as
+  // `pkill -f app` or `docker compose down` also stops an instance the user runs themselves.
+  const SCOPED_TEARDOWN = `The user may run the same application outside this test: stop only the test's processes. ` +
+    `Where the documented teardown stops only those, run it${launch.isolation ? ' under the same isolation' : ''}; otherwise stop the test's own processes directly.`
+  const failedCleanups = []   // a janitor that died never stopped what it was sent to stop
+  // Once a janitor cannot confirm the test's application stopped, a later run could launch on
+  // top of it: a held port fails the launch, and a second instance writes to the same store.
+  let leftRunning = false
+  const LEFT_RUNNING = `${CLEANUP_UNCONFIRMED}, so a further run could launch on top of it`
 
   // An agent that dies while it runs the application leaves it running against the user's
   // environment — ports held, connections open, possibly writing. Nothing else in the run
   // will clean that up, and the next run would launch a second instance on top of it.
-  const failedCleanups = []   // a janitor that died never stopped what it was sent to stop
   const janitor = async (who, why, label, phaseName, leftBehind = '') => {
     const j = await agent(
       `You are the cleanup agent of an exploratory application test of ${repoRoot}. ` +
       `${who} ${why}, so the application may still be running.\n` +
       (leftBehind ? `What it reported left behind: ${leftBehind}\n` : '') +
+      `Started with: ${launch.start_cmd}\n` +
+      (launch.isolation ? `Isolation: ${launch.isolation}\n` : '') +
       `Documented teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
-      `Check whether the application is still running and stop it using the documented teardown. ` +
-      `If nothing is running, do nothing. Do not kill unrelated processes, and do not touch the project's files.\n` +
-      `Report in one short paragraph what you found and what you stopped. Set still_running=true if the application, or anything it started, is still running when you finish.`,
+      `Stop everything this test left running: ` +
+      `the instance launched with the start command above${launch.isolation ? ' under that isolation' : ''}, anything it started, ` +
+      `anything the test's own commands started, and anything reported left behind. ` +
+      (launch.isolation ? `Where the isolation leaves a location to choose, the test chose one under ${scratchDir}: a process that uses a location there is the test's, and one that uses a location elsewhere is not. ` : '') +
+      `First check what is running: where nothing of the test's is, stop nothing. ${SCOPED_TEARDOWN} ` +
+      `If you cannot tell the test's processes apart from the user's, stop nothing, say so, and set still_running=true. ` +
+      `Leave the project's files as they are.\n` +
+      `Report in one short paragraph what you found and what you stopped. Set still_running=true if anything this test started is still running when you finish.`,
       { label, phase: phaseName, schema: {
           type: 'object', properties: { summary: { type: 'string' }, still_running: { type: 'boolean' } }, required: ['summary', 'still_running'] } }
     )
     if (j) log(`${label}: ${j.summary}`)
     else log(`${label}: the cleanup agent died — the application may still be running.`)
     if (!j || j.still_running) {
-      const outcome = j ? 'the cleanup agent could not stop it, so it is still running' : 'the cleanup agent died, so it may still be running'
+      const outcome = j ? 'the cleanup agent could not stop it, or could not tell it apart from the user\'s own instance, so it may still be running' : 'the cleanup agent died, so it may still be running'
       failedCleanups.push(`that the application was stopped after ${who.toLowerCase()} ${why} — ${outcome}`)
+      leftRunning = true
     }
   }
 
@@ -815,6 +840,11 @@ if (typeof agent === 'function') {
     if (batch.length === 0) {
       stopReason = 'exhausted'
       log(`Iteration ${i}: every planned flow has been exercised — stopping.`)
+      break
+    }
+    if (leftRunning) {
+      stopReason = `abort:${LEFT_RUNNING}`
+      log(`Iteration ${i}: not started — ${LEFT_RUNNING}.`)
       break
     }
 
@@ -832,7 +862,7 @@ if (typeof agent === 'function') {
       (launch.version_check ? `  version:  ${launch.version_check}   ← run this and put the output in build_identity\n` : '') +
       `  ready:    ${launch.ready_check || '(none documented — treat a clean start as ready)'}\n` +
       `  teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
-      (launch.isolation ? `  isolation: ${launch.isolation}\n` : '') + `\n` +
+      (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command that runs the application or reads or writes its data; where it leaves a location to choose, choose one under ${iterDir}\n` : '') + `\n` +
       `${monitoringBrief}\n\n` +
       `YOUR ASSIGNED FLOWS this iteration — exercise exactly these, in order:\n${batchBrief}\n\n` +
       `AGGRESSION (level=${level}): ${AGGRESSION_BRIEF[dial.aggression]}\n` +
@@ -840,7 +870,8 @@ if (typeof agent === 'function') {
       `\nSTAY ON THE PLAN. If you notice something odd outside your assigned flows, RECORD it in anomalies_noted and move on — ` +
       `do not chase it. An analyst turns anomalies into work for a later iteration; an unplanned detour here would leave the run unable to say what it covered.\n\n` +
       `NO CONSTRAINTS ON THE APPLICATION ITSELF: you are testing it for real, against whatever environment it is configured for. ` +
-      `This run is the test-app skill, whose documented contract is to use the application for real: where an assigned flow creates, changes, deletes or sends real data, do it for real. ` +
+      `This run is the test-app skill, whose documented contract is to use the application for real: where an assigned flow creates, changes, deletes or sends real data, do it for real` +
+      `${launch.isolation ? ' — under the isolation above, which is what "for real" means here' : ''}. ` +
       `List every mutating action you performed in mutating_actions, so the report can tell the user what happened to their data.\n\n` +
       `PROCEDURE:\n` +
       `1. mkdir -p ${iterDir}\n` +
@@ -851,7 +882,7 @@ if (typeof agent === 'function') {
       `   If a flow's real interface is one you cannot operate from a shell, say so in blocked_reason rather than substituting a different interface. Do not pretend to have used it.\n` +
       `4. CAPTURE EVIDENCE before shutting anything down: write every monitoring source marked LIVE ONLY into ${iterDir}/, ` +
       `and list the files you wrote in each flow's evidence_files. Sources that persist after shutdown do not need capturing — the analyst reads those itself.\n` +
-      `5. Tear down per the contract. Set teardown_ok and describe anything left behind in teardown_notes.\n\n` +
+      `5. Tear down. ${SCOPED_TEARDOWN} Set teardown_ok and describe anything left behind in teardown_notes.\n\n` +
       `Report what you saw. No verdicts, no severities, no conclusions — those are the analyst's, and yours would bias them.`,
       { label: `driver-${i}`, phase: 'Loop', schema: OBSERVATIONS_SCHEMA }
     )
@@ -864,10 +895,16 @@ if (typeof agent === 'function') {
       failedIterations.push(i)
       ledger.iterations.push(`iteration ${i}: ${why}${observations && observations.launch_notes ? ` — ${observations.launch_notes}` : ''}`)
       log(`Iteration ${i}: driver ${why}.`)
-      // A launch that fails on the first iteration will fail on every one; the contract is
-      // the same each time. Stop rather than burning the ceiling on the same failure.
-      if (i === 1) {
+      // A launch that fails before any iteration has launched will fail on every one; the
+      // contract is the same each time. Stop rather than burning the ceiling on the same
+      // failure. After a driver died, a failed launch can be its leftover (a held port), not
+      // the contract, so only a run of failures stops the loop then.
+      if (observations && ledger.builds.length === 0 && deadDriverIterations.length === 0) {
         stopReason = 'abort:the documented launch command did not start the application'
+        break
+      }
+      if (++failedStreak >= 2) {
+        stopReason = 'abort:two iterations in a row did not complete — a driver died or could not launch the application'
         break
       }
       // An iteration that produced no evidence is not evidence of quiet, so it must not
@@ -881,6 +918,7 @@ if (typeof agent === 'function') {
     // than only what completed — is what stops a flow the driver cannot finish from being
     // re-assigned every remaining iteration.
     ledger.attempted.push(...batch.map(f => f.id))
+    failedStreak = 0
     ledger.builds.push({ iteration: i, build_identity: observations.build_identity || '' })
     ;(observations.mutating_actions || []).forEach(a => ledger.mutations.push({ iteration: i, action: a }))
 
@@ -897,7 +935,7 @@ if (typeof agent === 'function') {
       `WHAT THE DRIVER DID AND SAW:\n${JSON.stringify(observations, null, 2)}\n\n` +
       `${monitoringBrief}\n` +
       (monitoring.available
-        ? `Read the monitoring data now: the driver captured the live-only sources into ${iterDir}/ (see evidence_files); read the persisting sources yourself using the commands above. ` +
+        ? `Read the monitoring data now: the driver captured the live-only sources into ${iterDir}/ (see evidence_files); read the persisting sources yourself using the commands above${launch.isolation ? `, under the isolation the driver ran with (${launch.isolation}; a location it chose is under ${iterDir}), wherever it moves them` : ''}. ` +
           `Correlate what the user saw with what the system recorded. A clean screen over an error in the log is a finding — it is the most valuable kind this run can produce.\n`
         : `There is no monitoring to read. Judge the surface behaviour only, and do not speculate about internal causes you have no evidence for.\n`) +
       `\nWHAT THE APPLICATION IS SUPPOSED TO DO — your yardstick, in this order of authority:\n` +
@@ -998,17 +1036,23 @@ if (typeof agent === 'function') {
     // another agent touching the application at the same time would confirm nothing.
     for (let n = 0; n < ledger.findings.length; n++) {
       const f = ledger.findings[n]
+      if (leftRunning) {
+        confirmRuns.push({ run: n + 1, title: f.title, died: false, not_launched: false, skipped: true, build_identity: '' })
+        confirmed.push({ ...f, repro_confirmed: 'not-run', confirm_evidence: `not started — ${LEFT_RUNNING}; the finding was not re-checked`, confirm_notes: '' })
+        continue
+      }
       const verdict = await agent(
         `You are the repro-confirmation agent of an exploratory application test of ${repoRoot}. ` +
         `Your only job is to establish whether ONE reported finding happens again when nothing else is touching the application.\n\n` +
         `LAUNCH CONTRACT (follow verbatim):\n  start: ${launch.start_cmd}\n` +
         (launch.version_check ? `  version: ${launch.version_check}   ← run this after launch and record the output verbatim in build_identity\n` : '') +
-        `  ready: ${launch.ready_check || '(none documented — treat a clean start as ready)'}\n  teardown: ${launch.teardown_cmd || '(none documented)'}\n\n` +
+        `  ready: ${launch.ready_check || '(none documented — treat a clean start as ready)'}\n  teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
+        (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command that runs the application or reads or writes its data; where it leaves a location to choose, choose one under ${scratchDir}/confirm-${n + 1}\n` : '') + `\n` +
         `THE FINDING\n  title: ${f.title}\n  what was done: ${f.what_was_done}\n  expected: ${f.expected} (source: ${f.expected_source})\n  actual: ${f.actual}\n  repro: ${f.repro}\n\n` +
         `If the application will not start or does not pass the ready check for a reason the finding does not describe (a port already in use, a missing dependency), ` +
         `set launched=false, explain in notes, tear down whatever started, and return: do not follow the repro and do not improvise another way in. ` +
         `A run that could not launch is not a failed reproduction. Where the start failure IS the finding's \`actual\` behaviour, it reproduced: set launched=true and reproduced=true.\n` +
-        `Launch the application, follow the repro exactly as written — do not improve it, do not substitute a similar action — observe, and tear down.\n` +
+        `Launch the application, follow the repro exactly as written${launch.isolation ? ', under the isolation above even where the repro leaves it out' : ''} — do not improve it, do not substitute a similar action — observe, and tear down. ${SCOPED_TEARDOWN}\n` +
         `This runs the application for real and may mutate data, exactly as the original run did.\n` +
         `reproduced=true only if you observed the reported \`actual\` behaviour yourself. If the repro steps are too vague to follow, ` +
         `set reproduced=false and say so in notes — that is a fact about the finding's quality, and the report will show it.\n` +
@@ -1017,7 +1061,7 @@ if (typeof agent === 'function') {
       )
       const launched = !!verdict && verdict.launched
       // A build is only exercised by a run that launched, as in the drive loop.
-      confirmRuns.push({ run: n + 1, title: f.title, died: !verdict, not_launched: !!verdict && !launched, build_identity: (launched && verdict.build_identity) || '' })
+      confirmRuns.push({ run: n + 1, title: f.title, died: !verdict, not_launched: !!verdict && !launched, skipped: false, build_identity: (launched && verdict.build_identity) || '' })
       if (!launched || !verdict.teardown_ok) {
         const why = !verdict ? 'died mid-run' : !launched ? 'could not launch the application' : 'reported an incomplete teardown'
         await janitor(`The confirmation agent of run ${n + 1}`, why, `janitor-confirm-${n + 1}`, 'Confirm', verdict && verdict.teardown_notes)
@@ -1054,12 +1098,13 @@ if (typeof agent === 'function') {
     notChecked.push(`a single consistent build — ${drift}`)
   }
 
-  // A confirm run that died or could not launch never reported a reproduction: the prompt
-  // names those findings, so synthesis cannot present one as checked.
-  const notRerun = confirmRuns.filter(c => c.died || c.not_launched)
-    .map(c => `"${c.title}" (${c.died ? 'its confirmation agent died' : 'its confirmation agent could not launch the application'})`)
+  // A confirm run that died, could not launch or was skipped never reported a reproduction:
+  // the prompt names those findings, so synthesis cannot present one as checked.
+  const notRerun = confirmRuns.filter(c => c.died || c.not_launched || c.skipped)
+    .map(c => `"${c.title}" (${c.died ? 'its confirmation agent died' : c.not_launched ? 'its confirmation agent could not launch the application' : `not started, because ${CLEANUP_UNCONFIRMED}`})`)
   const confirmStatus = !dial.confirm ? 'not run'
     : confirmRuns.length === 0 ? 'not run — no findings to confirm'
+    : confirmRuns.every(c => c.skipped) ? `not run — ${CLEANUP_UNCONFIRMED} before the confirm pass`
     : notRerun.length && notRerun.length === confirmRuns.length ? 'attempted, but no confirmation run re-checked its finding'
     : notRerun.length ? `ran, but ${notRerun.length} of ${confirmRuns.length} confirmation run(s) did not re-check their finding`
     : 'ran'
@@ -1080,7 +1125,7 @@ if (typeof agent === 'function') {
     `EVIDENCE BASIS: ${basis}${basis === 'surface-only' ? ' — no monitoring contract; only externally visible behaviour was observed' : ''}\n\n` +
     `ITERATION LOG:\n${ledger.iterations.map(l => `  ${l}`).join('\n') || '  (no iteration completed)'}\n` +
     `BUILD EXERCISED PER ITERATION: ${ledger.builds.map(b => `${b.iteration}="${b.build_identity || 'not reported'}"`).join(', ') || 'none reported'}\n` +
-    (confirmRuns.length ? `BUILD EXERCISED PER CONFIRM RUN: ${confirmRuns.map(c => `${c.run} ("${c.title}")="${c.build_identity || 'not reported'}"`).join(', ')}\n` : '') +
+    (confirmRuns.length ? `BUILD EXERCISED PER CONFIRM RUN: ${confirmRuns.map(c => `${c.run} ("${c.title}")="${c.skipped ? 'not started' : c.build_identity || 'not reported'}"`).join(', ')}\n` : '') +
     (drift ? `BUILD DRIFT — say this plainly in the headline: ${drift}\n` : '') + `\n` +
     `FINDINGS${findingsNote}:\n${JSON.stringify(confirmed, null, 2)}\n\n` +
     `QUESTIONS:\n${JSON.stringify(ledger.questions, null, 2)}\n\n` +

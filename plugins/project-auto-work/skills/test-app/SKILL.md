@@ -69,8 +69,11 @@ know what the app reaches. Point it at an environment whose data you can afford 
    the app and reports only what it saw, and a second agent reads that plus the monitoring
    data and decides what it means. It stops at the level's iteration ceiling, or early
    after two iterations that turn up nothing new, or once the findings reach the cap the
-   workflow's `FINDINGS_CAP` sets — whichever comes first. Every flow a stop left unreached
-   lands in `not_checked`.
+   workflow's `FINDINGS_CAP` sets — whichever comes first. It aborts when the launch
+   command fails before any iteration has launched, or when two iterations in a row do not
+   complete. Once a cleanup agent cannot confirm the test's application stopped, no later
+   iteration or confirm run starts. Every flow or finding left unchecked, and every cleanup
+   that failed, lands in `not_checked`.
 
 5. Relay the report. The workflow returns
    `{ report: { verdict, evidence_basis, headline, findings[], questions[], checked[], not_checked[], proposals[], stop_reason, report_markdown }, raw, … }`,
