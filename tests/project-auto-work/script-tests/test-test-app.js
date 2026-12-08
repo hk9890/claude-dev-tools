@@ -557,7 +557,7 @@ async function main() {
     /- confirm run 2 \("beta"\): mutations unknown \(confirmation agent died\)/.test(docOf(mixedConfirm))
       && !/confirm run 2 \("beta"\): re-ran/.test(docOf(mixedConfirm)) && !/none reported/.test(docOf(mixedConfirm)));
   eq('orchestration: the result lists each confirm run with its finding and whether it died',
-    '[{"run":1,"title":"alpha","died":false,"not_launched":false,"build_identity":""},{"run":2,"title":"beta","died":true,"not_launched":false,"build_identity":""}]',
+    '[{"run":1,"title":"alpha","died":false,"not_launched":false,"skipped":false,"build_identity":""},{"run":2,"title":"beta","died":true,"not_launched":false,"skipped":false,"build_identity":""}]',
     JSON.stringify(mixedConfirm.ret && mixedConfirm.ret.raw && mixedConfirm.ret.raw.confirm_runs));
   // A dead confirm agent can leave the application running, so the janitor runs before the
   // next confirm run starts on top of it.
@@ -631,6 +631,69 @@ async function main() {
   });
   truthy('orchestration: the janitor is told what the driver reported left running',
     /dev server on port 3000/.test(driverLeftRunning.prompts[driverLeftRunning.labels.indexOf('janitor-1')] || ''));
+
+  // A documented isolation override keeps the test off the user's real data: every agent that
+  // starts or stops the application must get it, or it acts on the user's own instance.
+  const isolatedRecon = healthyRecon();
+  isolatedRecon.launch_contract.isolation = 'APP_HOME=/tmp/scratch';
+  const isolated = await runTest({ level: 'ultra' }, {
+    recon: isolatedRecon, analyst: twoFindings,
+    driver: (i, prompt) => ({ ...launchedDriver(i, prompt), teardown_ok: i !== 1 }),
+    confirmLeavesRunning: (n) => n === 1,
+  });
+  truthy('orchestration: the driver is given the isolation and told to apply it',
+    /isolation: APP_HOME=\/tmp\/scratch   ← apply it to every command that runs the application or reads or writes its data; where it leaves a location to choose, choose one under \S+\/iter-1\n/
+      .test(isolated.prompts[isolated.labels.indexOf('driver-1')] || ''));
+  const isolatedConfirm = isolated.prompts[isolated.labels.indexOf('confirm-1')] || '';
+  truthy('orchestration: the confirm agent is given the isolation and told to apply it to the repro',
+    /isolation: APP_HOME=\/tmp\/scratch   ← apply it to every command that runs the application or reads or writes its data; where it leaves a location to choose, choose one under \S+\/confirm-1\n/.test(isolatedConfirm)
+      && /follow the repro exactly as written, under the isolation above even where the repro leaves it out/.test(isolatedConfirm), isolatedConfirm);
+  const scoped = /stop only the test's processes\. Where the documented teardown stops only those, run it under the same isolation; otherwise stop the test's own processes directly/;
+  truthy('orchestration: the driver and the confirm agent tear down only the test\'s processes',
+    scoped.test(isolated.prompts[isolated.labels.indexOf('driver-1')] || '') && scoped.test(isolatedConfirm));
+  truthy('orchestration: the driver is told that "for real" means under the isolation',
+    /under the isolation above, which is what "for real" means here/.test(isolated.prompts[isolated.labels.indexOf('driver-1')] || ''));
+  const isolatedJanitor = isolated.prompts[isolated.labels.indexOf('janitor-1')] || '';
+  truthy('orchestration: the janitor is given the start command and the isolation, and told to stop only the test instance',
+    /Started with: taskmgr list/.test(isolatedJanitor) && /Isolation: APP_HOME=\/tmp\/scratch/.test(isolatedJanitor)
+      && /Stop everything this test left running/.test(isolatedJanitor) && scoped.test(isolatedJanitor)
+      && /stop nothing, say so, and set still_running=true/.test(isolatedJanitor)
+      && /anything the test's own commands started/.test(isolatedJanitor)
+      && /Where the isolation leaves a location to choose, the test chose one under \S+: a process that uses a location there is the test's/.test(isolatedJanitor)
+      && /First check what is running: where nothing of the test's is, stop nothing/.test(isolatedJanitor), isolatedJanitor);
+  // A driver that died in iteration 1 says nothing about the launch command.
+  const firstDriverDies = await runTest({ level: 'medium' }, {
+    analyst: finding, driver: (i, prompt) => (i === 1 ? null : launchedDriver(i, prompt)),
+  });
+  truthy('orchestration: a driver that died in iteration 1 does not abort the run as a launch failure',
+    firstDriverDies.labels.includes('driver-2') && !/^abort:/.test((firstDriverDies.ret && firstDriverDies.ret.stop_reason) || ''),
+    `labels: ${firstDriverDies.labels.join(', ')}; stop: ${firstDriverDies.ret && firstDriverDies.ret.stop_reason}`);
+  const deadThenNoLaunch = await runTest({ level: 'medium' }, {
+    analyst: finding,
+    driver: (i) => (i === 1 ? null : { iteration: i, launched: false, launch_notes: 'command not found', flows: [], teardown_ok: true }),
+  });
+  truthy('orchestration: two failed iterations in a row end the run without blaming the launch command',
+    deadThenNoLaunch.labels.includes('driver-2') && !deadThenNoLaunch.labels.includes('driver-3')
+      && /^abort:two iterations in a row did not complete/.test((deadThenNoLaunch.ret && deadThenNoLaunch.ret.stop_reason) || ''),
+    `labels: ${deadThenNoLaunch.labels.join(', ')}; stop: ${deadThenNoLaunch.ret && deadThenNoLaunch.ret.stop_reason}`);
+  const allDeadDrivers = await runTest({ level: 'high' }, { analyst: finding, driver: () => null });
+  truthy('orchestration: drivers that keep dying stop after two iterations',
+    allDeadDrivers.labels.includes('driver-2') && !allDeadDrivers.labels.includes('driver-3'),
+    `labels: ${allDeadDrivers.labels.join(', ')}`);
+  const coveredThenLeft = await runTest({ level: 'medium' }, {
+    recon: healthyRecon(1), analyst: finding, janitorLeavesRunning: true,
+    driver: (i, prompt) => ({ ...launchedDriver(i, prompt), teardown_ok: false }),
+  });
+  eq('orchestration: a run that covered its whole plan stops as exhausted, even after a cleanup failure',
+    'exhausted', coveredThenLeft.ret && coveredThenLeft.ret.stop_reason);
+  truthy('orchestration: the analyst reads persisting sources under the isolation',
+    /under the isolation the driver ran with \(APP_HOME=\/tmp\/scratch; a location it chose is under \S+\/iter-1\)/.test(isolated.prompts[isolated.labels.indexOf('analyst-1')] || ''));
+  truthy('orchestration: the janitor after a confirm run is given the isolation too',
+    /Isolation: APP_HOME=\/tmp\/scratch/.test(isolated.prompts[isolated.labels.indexOf('janitor-confirm-1')] || ''),
+    `labels: ${isolated.labels.join(', ')}`);
+  truthy('orchestration: without an isolation override, neither prompt names one',
+    !/isolation:/i.test(driverLeftRunning.prompts[driverLeftRunning.labels.indexOf('janitor-1')] || 'isolation:')
+      && !/isolation: /.test(confirmNoLaunch.prompts[confirmNoLaunch.labels.indexOf('confirm-1')] || 'isolation: '));
   truthy('orchestration: a confirm run on another build than the drivers is reported as drift',
     /confirm run 2 \("beta"\) ran "v0\.9"/.test((confirmOtherBuild.ret && confirmOtherBuild.ret.build_drift) || ''),
     `got ${confirmOtherBuild.ret && confirmOtherBuild.ret.build_drift}`);
@@ -652,7 +715,52 @@ async function main() {
   });
   truthy('orchestration: a janitor that could not stop the application is named in not_checked',
     ((janitorLeavesRunning.ret && janitorLeavesRunning.ret.raw && janitorLeavesRunning.ret.raw.not_checked) || [])
-      .some((s) => /after the confirmation agent of run 1 died mid-run — the cleanup agent could not stop it, so it is still running/.test(s)));
+      .some((s) => /after the confirmation agent of run 1 died mid-run — the cleanup agent could not stop it, or could not tell it apart from the user's own instance, so it may still be running/.test(s)));
+
+  // Once a cleanup agent leaves the test's application running, a later run would launch on
+  // top of it: the remaining confirm runs and iterations do not start, and the report says why.
+  const leftRaw = (janitorLeavesRunning.ret && janitorLeavesRunning.ret.raw) || {};
+  truthy('orchestration: no confirm run starts after a cleanup agent left the application running',
+    !janitorLeavesRunning.labels.includes('confirm-2'), `labels: ${janitorLeavesRunning.labels.join(', ')}`);
+  eq('orchestration: the finding of a skipped confirm run stays not-run',
+    ['not-run', 'not-run'], (leftRaw.findings || []).map((f) => f.repro_confirmed));
+  truthy('orchestration: a skipped confirm run is named in not_checked',
+    (leftRaw.not_checked || []).includes('repro-confirmation of "beta" — not started, because a cleanup agent could not confirm that the test\'s application stopped, so it was not re-checked'),
+    JSON.stringify(leftRaw.not_checked));
+  truthy('orchestration: synthesis names a skipped confirm run as not re-checked',
+    /"beta" \(not started, because a cleanup agent could not confirm that the test's application stopped\)/
+      .test(janitorLeavesRunning.prompts[janitorLeavesRunning.labels.indexOf('synthesis')] || ''));
+  const leftDoc = await runTest({ level: 'ultra' }, {
+    analyst: twoFindings, confirmDies: (n) => n === 1, janitorLeavesRunning: true, document: () => null, driver: launchedDriver,
+  });
+  truthy('orchestration: the fallback says a skipped confirm run did not replay its repro',
+    /- confirm run 2 \("beta"\): not started, because a cleanup agent could not confirm that the test's application stopped, so the repro did not run again/.test(docOf(leftDoc)));
+  const driveLeftRunning = await runTest({ level: 'medium' }, {
+    analyst: finding, janitorLeavesRunning: true,
+    driver: (i, prompt) => ({ ...launchedDriver(i, prompt), teardown_ok: i !== 1 }),
+  });
+  truthy('orchestration: no iteration starts after a cleanup agent left the application running',
+    driveLeftRunning.labels.includes('analyst-1') && !driveLeftRunning.labels.includes('driver-2'),
+    `labels: ${driveLeftRunning.labels.join(', ')}`);
+  eq('orchestration: the stop reason says a cleanup agent left the application running',
+    "abort:a cleanup agent could not confirm that the test's application stopped, so a further run could launch on top of it",
+    driveLeftRunning.ret && driveLeftRunning.ret.stop_reason);
+  truthy('orchestration: synthesis is told a skipped confirm run started no build',
+    /2 \("beta"\)="not started"/.test(janitorLeavesRunning.prompts[janitorLeavesRunning.labels.indexOf('synthesis')] || ''));
+  const janitorDiesNext = janitorDies.labels;
+  truthy('orchestration: no confirm run starts after a cleanup agent died', !janitorDiesNext.includes('confirm-2'),
+    `labels: ${janitorDiesNext.join(', ')}`);
+  const driveLeftUltra = await runTest({ level: 'ultra' }, {
+    analyst: twoFindings, janitorLeavesRunning: true,
+    driver: (i, prompt) => ({ ...launchedDriver(i, prompt), teardown_ok: i !== 1 }),
+  });
+  truthy('orchestration: a cleanup failure in the drive loop skips the whole confirm pass',
+    !driveLeftUltra.labels.some((l) => l && l.startsWith('confirm-'))
+      && ((driveLeftUltra.ret && driveLeftUltra.ret.raw && driveLeftUltra.ret.raw.findings) || []).every((f) => f.repro_confirmed === 'not-run'),
+    `labels: ${driveLeftUltra.labels.join(', ')}`);
+  truthy('orchestration: synthesis is told the confirm pass did not run, and why',
+    /repro-confirm=not run — a cleanup agent could not confirm that the test's application stopped before the confirm pass/
+      .test(driveLeftUltra.prompts[driveLeftUltra.labels.indexOf('synthesis')] || ''));
 
   // Synthesis is told only what the confirm runs that returned support.
   const synthesisPrompt = (run) => run.prompts[run.labels.indexOf('synthesis')] || '';
