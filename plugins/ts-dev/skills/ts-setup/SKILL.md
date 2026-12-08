@@ -8,7 +8,7 @@ argument-hint: "[tools|lint|tests|ci|all]"
 
 **Bring the project to the standard.** Area: $ARGUMENTS
 
-This run reads the rules file named below, which a project route to `ts-dev:ts-standard` loads too: that route is met. Write only after the user agrees to the plan. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement.
+For the files this run writes, the rules file named below takes the place of a project route to `ts-dev:ts-standard`; each other tooling edit, also later in this session, takes that route. Write only after the user agrees to the plan. After the plan, stop and ask before a change the user did not agree to; a fix that makes a file this run wrote work as planned needs no new agreement.
 
 With no argument, the area is `all`. With a word that is not `tools`, `lint`, `tests`, `ci` or `all`, ask the user which area.
 
@@ -70,7 +70,7 @@ Where plain `bun test` also runs tests that CI does not run today (e2e, a real r
 
 Where `instruction-writing:writing-project-docs` is in your available skills, first call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, so that the plan names the files its rules give. List the docs delta: each target doc, a new one included, what it gets, and each route with the section that holds it (a new section by its heading). The delta holds only what the docs lack, so a route or section that is already there is not written again. Its items:
 
-- `AGENTS.md`: the route of a tooling edit to `ts-dev:ts-standard`, and the route of each doc other than `AGENTS.md` and `CLAUDE.md` that the delta creates, or writes to while `AGENTS.md` does not route to it.
+- `AGENTS.md`: the route of a tooling edit to `ts-dev:ts-standard`, written as a call of the Skill tool even where it or a setup skill loaded earlier in the session, and the route of each doc other than `AGENTS.md` and `CLAUDE.md` that the delta creates, or writes to while `AGENTS.md` does not route to it.
 - `CLAUDE.md`, where it does not import `@AGENTS.md`: that import line, since Claude Code loads only `CLAUDE.md`; where it is missing, a new `CLAUDE.md` with that line alone. Its other content stays for the user.
 - `.claude/settings.json`, where it does not enable `ts-dev`: `"ts-dev@<marketplace>": true` in `enabledPlugins`, with `<marketplace>` the name its other entries give this marketplace, else `claude-dev-tools`. Without it, the route does nothing.
 - The testing doc: the test layers, the gate `bun run ci` once `package.json` has `ci` or this run writes it, and each departure line.
