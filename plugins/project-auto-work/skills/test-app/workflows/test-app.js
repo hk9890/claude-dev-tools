@@ -862,7 +862,7 @@ if (typeof agent === 'function') {
       (launch.version_check ? `  version:  ${launch.version_check}   ← run this and put the output in build_identity\n` : '') +
       `  ready:    ${launch.ready_check || '(none documented — treat a clean start as ready)'}\n` +
       `  teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
-      (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command that runs the application or reads its data; where it leaves a location to choose, choose one under ${iterDir}\n` : '') + `\n` +
+      (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command that runs the application or reads or writes its data; where it leaves a location to choose, choose one under ${iterDir}\n` : '') + `\n` +
       `${monitoringBrief}\n\n` +
       `YOUR ASSIGNED FLOWS this iteration — exercise exactly these, in order:\n${batchBrief}\n\n` +
       `AGGRESSION (level=${level}): ${AGGRESSION_BRIEF[dial.aggression]}\n` +
@@ -1047,7 +1047,7 @@ if (typeof agent === 'function') {
         `LAUNCH CONTRACT (follow verbatim):\n  start: ${launch.start_cmd}\n` +
         (launch.version_check ? `  version: ${launch.version_check}   ← run this after launch and record the output verbatim in build_identity\n` : '') +
         `  ready: ${launch.ready_check || '(none documented — treat a clean start as ready)'}\n  teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
-        (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command that runs the application or reads its data; where it leaves a location to choose, choose one under ${scratchDir}/confirm-${n + 1}\n` : '') + `\n` +
+        (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command that runs the application or reads or writes its data; where it leaves a location to choose, choose one under ${scratchDir}/confirm-${n + 1}\n` : '') + `\n` +
         `THE FINDING\n  title: ${f.title}\n  what was done: ${f.what_was_done}\n  expected: ${f.expected} (source: ${f.expected_source})\n  actual: ${f.actual}\n  repro: ${f.repro}\n\n` +
         `If the application will not start or does not pass the ready check for a reason the finding does not describe (a port already in use, a missing dependency), ` +
         `set launched=false, explain in notes, tear down whatever started, and return: do not follow the repro and do not improvise another way in. ` +

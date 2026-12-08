@@ -642,11 +642,11 @@ async function main() {
     confirmLeavesRunning: (n) => n === 1,
   });
   truthy('orchestration: the driver is given the isolation and told to apply it',
-    /isolation: APP_HOME=\/tmp\/scratch   ← apply it to every command that runs the application or reads its data; where it leaves a location to choose, choose one under \S+\/iter-1\n/
+    /isolation: APP_HOME=\/tmp\/scratch   ← apply it to every command that runs the application or reads or writes its data; where it leaves a location to choose, choose one under \S+\/iter-1\n/
       .test(isolated.prompts[isolated.labels.indexOf('driver-1')] || ''));
   const isolatedConfirm = isolated.prompts[isolated.labels.indexOf('confirm-1')] || '';
   truthy('orchestration: the confirm agent is given the isolation and told to apply it to the repro',
-    /isolation: APP_HOME=\/tmp\/scratch   ← apply it to every command that runs the application or reads its data; where it leaves a location to choose, choose one under \S+\/confirm-1\n/.test(isolatedConfirm)
+    /isolation: APP_HOME=\/tmp\/scratch   ← apply it to every command that runs the application or reads or writes its data; where it leaves a location to choose, choose one under \S+\/confirm-1\n/.test(isolatedConfirm)
       && /follow the repro exactly as written, under the isolation above even where the repro leaves it out/.test(isolatedConfirm), isolatedConfirm);
   const scoped = /stop only the test's processes\. Where the documented teardown stops only those, run it under the same isolation; otherwise stop the test's own processes directly/;
   truthy('orchestration: the driver and the confirm agent tear down only the test\'s processes',
