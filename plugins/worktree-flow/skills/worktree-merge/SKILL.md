@@ -24,7 +24,7 @@ Stop and report at the first failure:
 - For an `OPEN` PR whose body has no **Review** line, report that no review is recorded, name `worktree-flow:worktree-review <pr>` as the way to review it, and ask the user whether to merge without one: the check holds on their yes.
 - For an `OPEN` PR, `mergeStateStatus` is not `DIRTY`, and not `UNKNOWN` a minute later. On `BEHIND`, run `gh pr update-branch <pr>`, then `git pull --ff-only` in the worktree.
 - For an `OPEN` PR, `gh pr checks <pr> --watch` shows no failed check. Where it prints `no checks reported` for a minute, the project has none. Then read `mergeStateStatus` again, because the base can move while the checks run. Apply the check above to it, and after an update watch the checks again. Stop where it is still `BLOCKED` a minute later: GitHub reports `BLOCKED` for a short time after the required checks finish, and a `BLOCKED` that lasts is a branch rule the PR does not meet.
-- For an `OPEN` PR whose body has a **Review** line, the review covers `headRefOid`. With `<through>` the commit after `through` in that line, in the worktree after `git fetch <remote> <base>`: `git merge-base --is-ancestor <through> <headRefOid>` exits 0, and each commit that `git log --format=%H <through>..<headRefOid> ^<remote>/<base>` prints is a merge whose `git show --remerge-diff --format= <commit>` prints nothing. Any other commit, or a non-zero exit, went in after the review: report it, and name `worktree-flow:worktree-review <pr>` as the way to review it.
+- For an `OPEN` PR whose body has a **Review** line, the review covers `headRefOid`. With `<through>` the commit after `through` in that line, in the worktree after `git fetch <remote> <base>`: `git merge-base --is-ancestor <through> <headRefOid>` exits 0, and each commit that `git log --format=%H <through>..<headRefOid> ^<remote>/<base>` prints is a merge whose `git show --remerge-diff --format= <commit>` prints nothing. Any other commit, or a non-zero exit, went in after the review: report it, and name `worktree-flow:worktree-review <pr>` as the way to review it. The **Review** line changes only through a run of that skill: leave it as it is.
 
 Done when each check holds.
 
@@ -52,17 +52,17 @@ Below, `<default>` is the PR's base branch and `<remote>` its remote. Another se
 git fetch --prune <remote> &&
 current=$(git branch --show-current) && changes=$(git status --porcelain --untracked-files=no) &&
 if [ "$current" = "<default>" ] && [ -z "$changes" ]; then
-  old=$(git rev-parse HEAD) && git merge --ff-only <remote>/<default> && echo "fast-forward from $old"
+  old=$(git rev-parse HEAD) && git merge --ff-only --no-overwrite-ignore <remote>/<default> && echo "fast-forward from $old"
 else
   echo "leave that checkout as it is" && git fetch . <remote>/<default>:<default>
 fi
 ```
 
-Where the fast-forward stops because untracked files of the main checkout would be overwritten, compare each file git names with `git show <remote>/<default>:<path>`: remove each one that is the same, then run the fast-forward again; leave each one that differs, name it, and ask the user whether to move it aside.
+Where the fast-forward stops because untracked or ignored files of the main checkout would be overwritten, compare each file git names: it is the same where `git hash-object <path>` prints what `git rev-parse <remote>/<default>:<path>` prints. Remove each one that is the same. For each one that differs, name it and ask the user whether to move it to `<path>.orig`; move it on a yes. Once no named file is left, run the whole block above again, so that it prints the `fast-forward from` line; where one is left, `<default>` stays behind.
 
 `ExitWorktree` with `remove` can have deleted the PR's local branch with the worktree: delete it where `git branch --list <branch>` still prints it, with the name the worktree's branch had, which can differ from the PR's head branch (`-D` after a squash or rebase merge). Delete its remote branch where it still exists. The dependencies were installed in the removed worktree only: where the fast-forward ran and the PR's files or `git diff --name-only <recorded> HEAD` hold a dependency manifest, lockfile or tool-version pin, run the project's install step, and nothing else of its setup, in the main checkout. `<recorded>` is the commit the `fast-forward from` line printed.
 
-Done when `<default>` is at `<remote>/<default>` or git refused with each blocking file named, the merged branches are deleted, and the install ran, is not needed, or is left to the user.
+Done when `<default>` is at `<remote>/<default>`, or git refused with its reason and each file it names, the merged branches are deleted, and the install ran, is not needed, or is left to the user.
 
 ## 5. Close the resolved issues
 
@@ -74,6 +74,6 @@ Done when each issue is closed with a close text that names each criterion with 
 
 ## 6. Report
 
-Report how the PR merged (by this run with its method, or already), what was removed, a worktree kept with its lock reason, where each of the user's files went, whether `<default>` is current, else git's refusal, the install with its result, or the install that the user must run, and each issue by its id and title: closed, or open with the reason. Print `git worktree list` and `git branch -vv`, and name each worktree or branch whose upstream is gone. Remove them only when the user says so.
+Report how the PR merged (by this run with its method, or already), what was removed, a worktree kept with its lock reason, where each of the user's files went, whether `<default>` is current, else git's refusal, each file that step 4 removed or moved to `<path>.orig` and each one it left, the install with its result, or the install that the user must run, and each issue by its id and title: closed, or open with the reason. Print `git worktree list` and `git branch -vv`, and name each worktree or branch whose upstream is gone. Remove them only when the user says so.
 
 Done when the report holds each item, or says that it does not apply.
