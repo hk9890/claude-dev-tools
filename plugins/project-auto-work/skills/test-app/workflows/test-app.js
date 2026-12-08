@@ -241,8 +241,8 @@ function isUsableMarkdown(md, report) {
   return md.trim().length >= floor
 }
 
-// Set when a cleanup agent died, could not stop the test's application, or could not tell it
-// apart from the user's own instance: whether it still runs is unknown.
+// What the report says after a cleanup agent died, could not stop the test's application, or
+// could not tell it apart from the user's own instance: whether it still runs is unknown.
 const CLEANUP_UNCONFIRMED = 'a cleanup agent could not confirm that the test\'s application stopped'
 
 // One line per confirm run: one that launched replayed a finding's repro against the user's
@@ -792,6 +792,7 @@ if (typeof agent === 'function') {
   const deadDriverIterations = []   // a driver that died never reported what it did to the data
   let stopReason = 'ceiling'
   let dryStreak = 0
+  let failedStreak = 0   // iterations in a row whose driver died or could not launch
 
   // How every agent that stops the application does it. A documented teardown such as
   // `pkill -f app` or `docker compose down` also stops an instance the user runs themselves.
@@ -817,7 +818,7 @@ if (typeof agent === 'function') {
       `Stop everything this test left running: ` +
       `the instance launched with the start command above${launch.isolation ? ' under that isolation' : ''}, anything it started, ` +
       `anything the test's own commands started, and anything reported left behind. ` +
-      (launch.isolation ? `The isolation can be a rule rather than one value (a scratch directory of the agent's choosing): a process whose environment or arguments follow it is the test's. ` : '') +
+      (launch.isolation ? `Where the isolation leaves a location to choose, the test chose one under ${scratchDir}: a process that uses a location there is the test's, and one that uses a location elsewhere is not. ` : '') +
       `First check what is running: where nothing of the test's is, stop nothing. ${SCOPED_TEARDOWN} ` +
       `If you cannot tell the test's processes apart from the user's, stop nothing, say so, and set still_running=true. ` +
       `Leave the project's files as they are.\n` +
@@ -835,15 +836,15 @@ if (typeof agent === 'function') {
   }
 
   for (let i = 1; i <= dial.ceiling; i++) {
-    if (leftRunning) {
-      stopReason = `abort:${LEFT_RUNNING}`
-      log(`Iteration ${i}: not started — ${LEFT_RUNNING}.`)
-      break
-    }
     const batch = composeBatch(inventory, ledger.attempted, dial.flows)
     if (batch.length === 0) {
       stopReason = 'exhausted'
       log(`Iteration ${i}: every planned flow has been exercised — stopping.`)
+      break
+    }
+    if (leftRunning) {
+      stopReason = `abort:${LEFT_RUNNING}`
+      log(`Iteration ${i}: not started — ${LEFT_RUNNING}.`)
       break
     }
 
@@ -861,7 +862,7 @@ if (typeof agent === 'function') {
       (launch.version_check ? `  version:  ${launch.version_check}   ← run this and put the output in build_identity\n` : '') +
       `  ready:    ${launch.ready_check || '(none documented — treat a clean start as ready)'}\n` +
       `  teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
-      (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command you run\n` : '') + `\n` +
+      (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command that runs the application or reads its data; where it leaves a location to choose, choose one under ${iterDir}\n` : '') + `\n` +
       `${monitoringBrief}\n\n` +
       `YOUR ASSIGNED FLOWS this iteration — exercise exactly these, in order:\n${batchBrief}\n\n` +
       `AGGRESSION (level=${level}): ${AGGRESSION_BRIEF[dial.aggression]}\n` +
@@ -896,9 +897,14 @@ if (typeof agent === 'function') {
       log(`Iteration ${i}: driver ${why}.`)
       // A launch that fails before any iteration has launched will fail on every one; the
       // contract is the same each time. Stop rather than burning the ceiling on the same
-      // failure. A driver that died says nothing about the launch, so the next one tries again.
-      if (observations && ledger.builds.length === 0) {
+      // failure. After a driver died, a failed launch can be its leftover (a held port), not
+      // the contract, so only a run of failures stops the loop then.
+      if (observations && ledger.builds.length === 0 && deadDriverIterations.length === 0) {
         stopReason = 'abort:the documented launch command did not start the application'
+        break
+      }
+      if (++failedStreak >= 2) {
+        stopReason = 'abort:two iterations in a row did not complete — a driver died or could not launch the application'
         break
       }
       // An iteration that produced no evidence is not evidence of quiet, so it must not
@@ -912,6 +918,7 @@ if (typeof agent === 'function') {
     // than only what completed — is what stops a flow the driver cannot finish from being
     // re-assigned every remaining iteration.
     ledger.attempted.push(...batch.map(f => f.id))
+    failedStreak = 0
     ledger.builds.push({ iteration: i, build_identity: observations.build_identity || '' })
     ;(observations.mutating_actions || []).forEach(a => ledger.mutations.push({ iteration: i, action: a }))
 
@@ -928,7 +935,7 @@ if (typeof agent === 'function') {
       `WHAT THE DRIVER DID AND SAW:\n${JSON.stringify(observations, null, 2)}\n\n` +
       `${monitoringBrief}\n` +
       (monitoring.available
-        ? `Read the monitoring data now: the driver captured the live-only sources into ${iterDir}/ (see evidence_files); read the persisting sources yourself using the commands above${launch.isolation ? `, under the isolation the driver ran with (${launch.isolation}), wherever it moves them` : ''}. ` +
+        ? `Read the monitoring data now: the driver captured the live-only sources into ${iterDir}/ (see evidence_files); read the persisting sources yourself using the commands above${launch.isolation ? `, under the isolation the driver ran with (${launch.isolation}; a location it chose is under ${iterDir}), wherever it moves them` : ''}. ` +
           `Correlate what the user saw with what the system recorded. A clean screen over an error in the log is a finding — it is the most valuable kind this run can produce.\n`
         : `There is no monitoring to read. Judge the surface behaviour only, and do not speculate about internal causes you have no evidence for.\n`) +
       `\nWHAT THE APPLICATION IS SUPPOSED TO DO — your yardstick, in this order of authority:\n` +
@@ -1040,7 +1047,7 @@ if (typeof agent === 'function') {
         `LAUNCH CONTRACT (follow verbatim):\n  start: ${launch.start_cmd}\n` +
         (launch.version_check ? `  version: ${launch.version_check}   ← run this after launch and record the output verbatim in build_identity\n` : '') +
         `  ready: ${launch.ready_check || '(none documented — treat a clean start as ready)'}\n  teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
-        (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command\n` : '') + `\n` +
+        (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command that runs the application or reads its data; where it leaves a location to choose, choose one under ${scratchDir}/confirm-${n + 1}\n` : '') + `\n` +
         `THE FINDING\n  title: ${f.title}\n  what was done: ${f.what_was_done}\n  expected: ${f.expected} (source: ${f.expected_source})\n  actual: ${f.actual}\n  repro: ${f.repro}\n\n` +
         `If the application will not start or does not pass the ready check for a reason the finding does not describe (a port already in use, a missing dependency), ` +
         `set launched=false, explain in notes, tear down whatever started, and return: do not follow the repro and do not improvise another way in. ` +

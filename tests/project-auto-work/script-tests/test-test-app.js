@@ -642,10 +642,11 @@ async function main() {
     confirmLeavesRunning: (n) => n === 1,
   });
   truthy('orchestration: the driver is given the isolation and told to apply it',
-    /isolation: APP_HOME=\/tmp\/scratch   ← apply it to every command you run/.test(isolated.prompts[isolated.labels.indexOf('driver-1')] || ''));
+    /isolation: APP_HOME=\/tmp\/scratch   ← apply it to every command that runs the application or reads its data; where it leaves a location to choose, choose one under \S+\/iter-1\n/
+      .test(isolated.prompts[isolated.labels.indexOf('driver-1')] || ''));
   const isolatedConfirm = isolated.prompts[isolated.labels.indexOf('confirm-1')] || '';
   truthy('orchestration: the confirm agent is given the isolation and told to apply it to the repro',
-    /isolation: APP_HOME=\/tmp\/scratch   ← apply it to every command\n/.test(isolatedConfirm)
+    /isolation: APP_HOME=\/tmp\/scratch   ← apply it to every command that runs the application or reads its data; where it leaves a location to choose, choose one under \S+\/confirm-1\n/.test(isolatedConfirm)
       && /follow the repro exactly as written, under the isolation above even where the repro leaves it out/.test(isolatedConfirm), isolatedConfirm);
   const scoped = /stop only the test's processes\. Where the documented teardown stops only those, run it under the same isolation; otherwise stop the test's own processes directly/;
   truthy('orchestration: the driver and the confirm agent tear down only the test\'s processes',
@@ -658,7 +659,7 @@ async function main() {
       && /Stop everything this test left running/.test(isolatedJanitor) && scoped.test(isolatedJanitor)
       && /stop nothing, say so, and set still_running=true/.test(isolatedJanitor)
       && /anything the test's own commands started/.test(isolatedJanitor)
-      && /The isolation can be a rule rather than one value/.test(isolatedJanitor)
+      && /Where the isolation leaves a location to choose, the test chose one under \S+: a process that uses a location there is the test's/.test(isolatedJanitor)
       && /First check what is running: where nothing of the test's is, stop nothing/.test(isolatedJanitor), isolatedJanitor);
   // A driver that died in iteration 1 says nothing about the launch command.
   const firstDriverDies = await runTest({ level: 'medium' }, {
@@ -671,12 +672,22 @@ async function main() {
     analyst: finding,
     driver: (i) => (i === 1 ? null : { iteration: i, launched: false, launch_notes: 'command not found', flows: [], teardown_ok: true }),
   });
-  truthy('orchestration: after a dead first driver, the first driver that cannot launch aborts the run',
+  truthy('orchestration: two failed iterations in a row end the run without blaming the launch command',
     deadThenNoLaunch.labels.includes('driver-2') && !deadThenNoLaunch.labels.includes('driver-3')
-      && /^abort:the documented launch command did not start the application/.test((deadThenNoLaunch.ret && deadThenNoLaunch.ret.stop_reason) || ''),
+      && /^abort:two iterations in a row did not complete/.test((deadThenNoLaunch.ret && deadThenNoLaunch.ret.stop_reason) || ''),
     `labels: ${deadThenNoLaunch.labels.join(', ')}; stop: ${deadThenNoLaunch.ret && deadThenNoLaunch.ret.stop_reason}`);
+  const allDeadDrivers = await runTest({ level: 'high' }, { analyst: finding, driver: () => null });
+  truthy('orchestration: drivers that keep dying stop after two iterations',
+    allDeadDrivers.labels.includes('driver-2') && !allDeadDrivers.labels.includes('driver-3'),
+    `labels: ${allDeadDrivers.labels.join(', ')}`);
+  const coveredThenLeft = await runTest({ level: 'medium' }, {
+    recon: healthyRecon(1), analyst: finding, janitorLeavesRunning: true,
+    driver: (i, prompt) => ({ ...launchedDriver(i, prompt), teardown_ok: false }),
+  });
+  eq('orchestration: a run that covered its whole plan stops as exhausted, even after a cleanup failure',
+    'exhausted', coveredThenLeft.ret && coveredThenLeft.ret.stop_reason);
   truthy('orchestration: the analyst reads persisting sources under the isolation',
-    /under the isolation the driver ran with \(APP_HOME=\/tmp\/scratch\)/.test(isolated.prompts[isolated.labels.indexOf('analyst-1')] || ''));
+    /under the isolation the driver ran with \(APP_HOME=\/tmp\/scratch; a location it chose is under \S+\/iter-1\)/.test(isolated.prompts[isolated.labels.indexOf('analyst-1')] || ''));
   truthy('orchestration: the janitor after a confirm run is given the isolation too',
     /Isolation: APP_HOME=\/tmp\/scratch/.test(isolated.prompts[isolated.labels.indexOf('janitor-confirm-1')] || ''),
     `labels: ${isolated.labels.join(', ')}`);
