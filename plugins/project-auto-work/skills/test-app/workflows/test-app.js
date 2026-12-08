@@ -798,11 +798,12 @@ if (typeof agent === 'function') {
       `Started with: ${launch.start_cmd}\n` +
       (launch.isolation ? `Isolation: ${launch.isolation}\n` : '') +
       `Documented teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
-      `The user may run the same application outside this test. Stop only the instance this test started: the one launched with the start command above` +
-      `${launch.isolation ? ', under that isolation' : ''}. Run the documented teardown${launch.isolation ? ' under the same isolation' : ''}. ` +
+      `The user may run the same application outside this test. Check whether the instance this test started is still running: the one launched with the start command above` +
+      `${launch.isolation ? ', under that isolation' : ''}. If it is not, stop nothing. If it is, stop it and only it: ` +
+      (launch.teardown_cmd ? `run the documented teardown${launch.isolation ? ' under the same isolation' : ''}. ` : `stop its own processes. `) +
       `If you cannot tell the test's instance apart from another one, stop nothing and set still_running=true. ` +
       `Do not kill unrelated processes, and do not touch the project's files.\n` +
-      `Report in one short paragraph what you found and what you stopped. Set still_running=true if the application, or anything it started, is still running when you finish.`,
+      `Report in one short paragraph what you found and what you stopped. Set still_running=true if the test's instance, or anything it started, is still running when you finish.`,
       { label, phase: phaseName, schema: {
           type: 'object', properties: { summary: { type: 'string' }, still_running: { type: 'boolean' } }, required: ['summary', 'still_running'] } }
     )

@@ -646,7 +646,7 @@ async function main() {
   const isolatedJanitor = isolated.prompts[isolated.labels.indexOf('janitor-1')] || '';
   truthy('orchestration: the janitor is given the start command and the isolation, and told to stop only the test instance',
     /Started with: taskmgr list/.test(isolatedJanitor) && /Isolation: APP_HOME=\/tmp\/scratch/.test(isolatedJanitor)
-      && /Stop only the instance this test started/.test(isolatedJanitor)
+      && /If it is, stop it and only it: run the documented teardown under the same isolation/.test(isolatedJanitor)
       && /stop nothing and set still_running=true/.test(isolatedJanitor), isolatedJanitor);
   truthy('orchestration: without an isolation override, neither prompt names one',
     !/isolation:/i.test(driverLeftRunning.prompts[driverLeftRunning.labels.indexOf('janitor-1')] || 'isolation:')
