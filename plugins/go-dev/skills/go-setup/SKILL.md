@@ -105,7 +105,7 @@ Done when each rule of the area passes, or each remaining failure is reported wi
 
 ## 7. Docs
 
-Write the agreed delta and each agreed optional doc item, such as the removal of a departure no longer needed: the same files, routes and content as the plan of step 4, by the docs rules that loaded there. A file, route, section or preamble the plan did not list, and a move or cut of existing doc content that the plan did not list, is left for the user. Where the docs rules did not load at step 4, list the delta and the agreed doc items for the user, and write no doc.
+Where `instruction-writing:writing-project-docs` is in your available skills, call the Skill tool with `instruction-writing:writing-project-docs`, even where it loaded earlier in this session, and write with it the agreed delta and each agreed optional doc item, such as the removal of a departure no longer needed: the same files, routes and content as the plan of step 4. A file, route, section or preamble the plan did not list, and a move or cut of existing doc content that the plan did not list, is left for the user. Where it is not in your available skills, list the delta and the agreed doc items for the user, and write no doc.
 
 Done when the agreed delta and doc items are in the docs, or listed for the user.
 
