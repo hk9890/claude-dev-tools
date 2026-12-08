@@ -43,7 +43,7 @@ Done when the rules review finished or is reported as skipped, the code review f
 
 ## 4. Record the review
 
-Edit the body as `gh pr view <pr-number> --json body` prints it now, with `gh pr edit <pr-number> --body-file` from a file outside the checkout. Put the **Review** line in the list under `## Evidence`, else as the last line, in place of an older one; where the code review did not run again, keep its part of the older line. Bring each **Gate** and **Driven** line that this run ran again up to date.
+Edit the body as `gh pr view <pr-number> --json body` prints it now, with `gh pr edit <pr-number> --body-file` from a file outside the checkout. Put the **Review** line in place of an older one that stands above the trailer lines; else, removing an older one below them, in the list under `## Evidence`, else under the section of the project's PR template that holds the tests or the verification, else in a new `## Evidence` section above the trailer lines (`Co-Authored-By:`, `Refs:`); where the code review did not run again, keep its part of the older line. Bring each **Gate** and **Driven** line that this run ran again up to date. Only this step writes the commit after `through`: for the reviews that step 3 ran, and for a change the user decided at step 5. A commit pushed later (a CI fix, a rebase, a conflict fix) leaves the line as it is, and the next run of this skill reviews it.
 
 ```markdown
 - **Review:** `project-review-change --fix`: <fixes applied, fixes not applied and open questions, or no written rules, or skipped and why>; rule proposals: <each as `<document>`: <the rule in one sentence>, or none>; `code-review <effort>`: <findings applied, dropped, and kept as open questions>, through `<head commit>`
