@@ -85,16 +85,14 @@ is `open`: building it is the user's call.
 
 ## What is not a finding
 
-**A problem no document states.** You will see them, and they are real. Route a wrong
-fact in a document to `project-review-docs`, and any other problem the way the next
-paragraph routes a defect. Leave the documents as they are: every line a document
-gains is read by every later session.
-
-**A defect that only a general rule covers.** A finding rests on a rule that names the
-thing the subject got wrong. A rule that names no specific thing — "code must be
-correct", "keep it simple" — backs no finding. Name the bug, the duplicate or the
-simpler form reached through it in one line, as routed to the general code review. It
-never changes the verdict.
+**A problem no rule names.** A finding rests on a rule that names the thing the subject
+got wrong. A problem no document states, or one that only a rule naming no specific
+thing covers — "code must be correct", "keep it simple" — is real, but it backs no
+finding: it never changes the verdict and gets no recommended action. Name the bug, the
+missing test, the duplicate or the simpler form in one line, as routed to the general
+code review; name a wrong fact in a document as routed to `project-review-docs`, which
+the user starts with `/project-review:project-review-docs`. Propose no new rule for a
+document: every line a document gains is read by every later session.
 
 **A stale rule.** Where a document describes a convention the project clearly moved past,
 the subject is not at fault. Route the finding to `project-review-docs`, the docs review,

@@ -96,7 +96,7 @@ modes are actually exercised.
 If the Workflow tool is unavailable or the workflow cannot launch, run the dimension
 procedures inline yourself. Consistency, structure and architecture are embedded in
 `workflows/review-codebase.js`, along with the artifact format; the rules procedure is
-the `rulesFile` from step 3, and the workflow's `rulesProcedure()` carries the two
+the `rulesFile` from step 3, and the workflow's `rulesProcedure()` carries the three
 adjustments that turn it from a change review into a tree review. Read all of them from
 there, produce the same Markdown file, and state that the workflow did not run.
 

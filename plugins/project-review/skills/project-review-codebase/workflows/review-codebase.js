@@ -454,11 +454,14 @@ function rulesProcedure(rulesFile) {
   return `Dimension: RULES — does the codebase do what the project's own documents say it must?\n\n` +
     `Read the procedure at ${rulesFile} and follow it exactly. It names the documents that form the standard, what ` +
     `counts as a finding, what does not, and which commands you may run. It is written for a review of one CHANGE; ` +
-    `here the subject is THE WHOLE TREE. Two things that scope changes:\n` +
+    `here the subject is THE WHOLE TREE. Three things that scope changes:\n` +
     `1. UNFINISHED DUTIES BECOME STANDING ONES. You are not diffing anything, so you cannot find them by looking for ` +
     `recent edits. Walk each document's stated requirements against the tree instead: a plugin the marketplace file ` +
     `never registered, a rename the alias table never recorded, a committed helper no suite covers.\n` +
-    `2. EVERY DECISION RECORD BEARS. Over one change the procedure reads the records that bear on what the change ` +
+    `2. REPORT VIOLATIONS ONLY. Drop the one-line items the procedure routes to the general code review or to ` +
+    `project-review-docs: over a whole tree they are unbounded, and the other dimensions and the docs review own them. ` +
+    `A gap worth naming goes in cross_dimension_notes at most.\n` +
+    `3. EVERY DECISION RECORD BEARS. Over one change the procedure reads the records that bear on what the change ` +
     `touches; over the tree, read every record. Your findings carry no settled-or-open tag, so start the finding of a ` +
     `tree that goes against a record with "AGAINST A DECISION RECORD": the stage that tags the actions reads that mark.\n\n` +
     `SEVERITY: weight by what the violation costs today, not by the fact that a rule was broken. Old, load-bearing ` +
