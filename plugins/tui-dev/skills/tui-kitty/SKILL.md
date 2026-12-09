@@ -24,7 +24,7 @@ With no argument, ask the user which screen or flow to show. This route is for w
 
 ## 3. Start the app in kitty
 
-Read `<base directory for this skill>/../../references/start-tui.md` and follow it. The `../..` is the plugin-root layout: `tui-drive` reads the same file. Build a binary with no system library links where the build allows it (`CGO_ENABLED=0` for Go): the container is Debian.
+Read `<base directory for this skill>/../../references/start-tui.md` and follow it. The `../..` is the plugin-root layout: `tui-drive` and `tui-live` read the same file. Build a binary with no system library links where the build allows it (`CGO_ENABLED=0` for Go): the container is Debian.
 
 The start command line is:
 
@@ -34,17 +34,17 @@ The start command line is:
 
 - `<user>` is `--userns keep-id` for podman, `--user <uid>:<gid>` for docker, with the numbers `id -u` and `id -g` print.
 - `<cols>` and `<rows>` are the contract's size, else 120 and 40.
-- Write every value out, each mount source as an absolute path or with `~`, and add no flag the line does not show: the guard refuses a shell variable or substitution before the image, and any other flag.
+- Write every value out, each mount source as an absolute path or with `~`, and add no flag the line does not show: the plugin's hook puts a shell variable or substitution before the image to the user.
 - Mount read-only, at the same path, the app's directory and each directory its start command runs from: a language runtime, a virtual environment and its base interpreter. Mount read-write, at the same path, each directory the contract says the app writes.
-- The container runs with no network. Where the contract says the app needs one, tell the user that this route cannot show it, and stop.
+- The container runs with no network. Where the contract says the app needs one, tell the user that this route cannot show it and that `/tui-dev:tui-live` can, and stop.
 
 This step replaces step 4 of `start-tui.md`. Wait until `<engine> exec tui-dev-${CLAUDE_SESSION_ID} test -S /tmp/k.sock` passes, at most 30 s. Then wait until the ready text shows in `<engine> exec tui-dev-${CLAUDE_SESSION_ID} /kitty.app/bin/kitten @ --to unix:/tmp/k.sock get-text`, and after it, where the contract names a loading text, until it is gone there, each wait at most 30 s or the contract's first-start time. Where the container exits, the ready text does not show in time, or the loading text still shows after its wait: report `<scratch>/out/xvfb.log`, `<scratch>/out/kitty.log` where it exists, and the screen, remove the container, and stop.
 
 ## 4. Drive and capture
 
-Every kitty command runs as `<engine> exec tui-dev-${CLAUDE_SESSION_ID} /kitty.app/bin/kitten @ --to unix:/tmp/k.sock <command>`. Write the container name out in each `<engine>` command: the guard refuses a name held in a shell variable.
+Every kitty command runs as `<engine> exec -i tui-dev-${CLAUDE_SESSION_ID} /kitty.app/bin/kitten @ --to unix:/tmp/k.sock <command>`. Write the container name out in each `<engine>` command: the plugin's hook puts a name held in a shell variable to the user.
 
-- **Keys** — read `<base directory for this skill>/../../references/keys.md` and follow it for every key, with these kitty commands in place of its tui-test ones: `key press` is `send-key <key>`; `type` is `send-text --stdin` with the text on stdin (`printf '%s' '<text>' | <engine> exec -i ...`), which sends it as it is; `text` is `get-text`; `expect text` is `get-text` once a second until the text shows (with `--not`, until it goes) or the timeout ends; `cells` is a compare of the region in two `get-text --ansi` dumps. `send-key` drops Shift on letters: send a capital letter as `type`.
+- **Keys** — read `<base directory for this skill>/../../references/keys.md` and follow it for every key, with its kitty commands.
 - **Screen** — `get-text --ansi --extent=screen --add-cursor > <scratch>/out/<name>.ansi`, read with `cat -v`.
 - **Picture** — `screenshot /out/<name>.png`, then Read `<scratch>/out/<name>.png` before you describe it.
 

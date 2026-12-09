@@ -1,6 +1,6 @@
 # Send keys and check each one
 
-How `tui-drive` and `tui-kitty` send keys. Both skills read this file.
+How `tui-drive`, `tui-kitty` and `tui-live` send keys. All three skills read this file.
 
 ## Name the key
 
@@ -17,7 +17,11 @@ Send one chord per call where its effect matters. Between two Escapes, wait for 
 3. **Where only "something changes" is known**, take a control sample before the key: `text`, wait 1 s, `text` again. Where the two differ, the screen moves on its own (a spinner, a clock, a stream): check a named region with `cells`, or report "cannot decide". Where they are the same, send the key, wait 1 s, and compare: the same screen means no visible effect.
 4. **A key with no effect is a finding.** Report it with the mode the app asked for; resend it once at most.
 
+## In kitty
+
+`tui-kitty` and `tui-live` send keys through kitty's remote control, in the command form their skill gives. These kitty commands stand in for the tui-test ones above: `key press` is `send-key <key>`; `type` is `send-text --stdin` with the text on stdin (`printf '%s' '<text>' | <kitty command> send-text --stdin`), which sends it as it is; `text` is `get-text`; `expect text` is `get-text` once a second until the text shows (with `--not`, until it goes) or the timeout ends; `cells` is a compare of the region in two `get-text --ansi` dumps. `send-key` drops Shift on letters: send a capital letter as `type`.
+
 ## Keys no terminal of this plugin can test
 
 - A key the window manager or a global hotkey takes never reaches the app's terminal. Report it as not testable here.
-- In the user's own kitty, its `map` lines act on a key before the app sees it. Neither route shows that: the headless terminal is not kitty, and the kitty of `tui-kitty` starts with its maps cleared. A key the user's kitty maps is tested for the app only.
+- In the user's own kitty, its `map` lines act on a key before the app sees it. No route shows that: the headless terminal is not kitty, the kitty of `tui-kitty` starts with its maps cleared, and `send-key` hands a key to the app past kitty's maps. A key the user's kitty maps is tested for the app only; in the `tui-live` window, the user can press it.
