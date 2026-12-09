@@ -9,8 +9,8 @@ The following files in this plugin are derived from
   rounds and the frontier, and the split between facts and decisions all trace there. The
   prose shape for complex questions grows from upstream's chat-prose question template, and the
   rule that "yes" accepts the recommendation comes from
-  [v1.3.2](https://github.com/mattpocock/skills/releases/tag/v1.3.2). The "every fact looked
-  up" clause of the done criterion comes from commit
+  [v1.3.2](https://github.com/mattpocock/skills/releases/tag/v1.3.2). The done criterion's
+  condition that every fact is checked comes from commit
   [`1fffdf0`](https://github.com/mattpocock/skills/commit/1fffdf0). The cold
   reader, the split between simple and complex questions, the `AskUserQuestion` format for
   simple ones, and the rule that a request for more is not an answer are locally authored

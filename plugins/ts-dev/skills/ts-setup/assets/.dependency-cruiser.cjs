@@ -12,9 +12,9 @@ module.exports = {
     {
       name: "no-circular",
       severity: "error",
-      comment: "Circular dependency: the load order then decides which module sees the other half-built. Break the cycle (often a barrel that imports a file that imports the barrel). A cycle of `import type` edges only is allowed: the build erases it, so it has no load order.",
+      comment: "Circular dependency: the load order then decides which module sees the other half-built. Break the cycle (often a barrel that imports a file that imports the barrel).",
       from: { path: "^src/" },
-      to: { circular: true, viaOnly: { dependencyTypesNot: ["type-only"] } },
+      to: { circular: true },
     },
 
     // Example layer rule. Copy it once per layer rule.
