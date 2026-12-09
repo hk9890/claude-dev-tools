@@ -17,7 +17,7 @@ With no argument, ask the user which screen or flow to show. This route is for w
 - **Platform** — on any OS but Linux (`uname -s`), stop and tell the user that tui-dev runs on Linux only.
 - **Desktop** — where neither `DISPLAY` nor `WAYLAND_DISPLAY` is set, or `XDG_RUNTIME_DIR` is not, stop and tell the user: the window needs their desktop session.
 - **kitty** — where `kitty` is not on `PATH` or `kitty --version` is older than 0.49.0, stop and tell the user why.
-- **Scratch dir** — make `<scratch>` once with `mkdir -p -m 700 $XDG_RUNTIME_DIR/tui-live`, and print it. `<sock>` is `unix:<scratch>/tui-live-${CLAUDE_SESSION_ID}.sock`. The plugin's hook lets remote control reach only a socket of that name, and the user's own runtime directory keeps it private and under the 108-byte limit of a socket path.
+- **Scratch dir** — make `<scratch>` once with `mkdir -p -m 700 $XDG_RUNTIME_DIR/tui-live`, and print it. `<sock>` is `unix:<scratch>/tui-live-${CLAUDE_SESSION_ID}.sock`. The plugin's hook asks nothing for remote control of a socket of that name, and asks the user before any other. The user's own runtime directory keeps it private and under the 108-byte limit of a socket path.
 
 ## 2. Start the app in its own kitty
 
@@ -33,11 +33,11 @@ kitty --detach --detached-log <scratch>/kitty.log --listen-on <sock> -o allow_re
 - The app is the window's only program, so the window closes when the app exits. Add no `--hold` and no shell around the app: either leaves a shell that takes the keys sent after the exit.
 - Write every value out: the plugin's hook reads the socket name in the line, and puts any other kitty start to the user.
 
-This step replaces steps 3 and 4 of `start-tui.md`. Wait until `test -S <scratch>/tui-live-${CLAUDE_SESSION_ID}.sock` passes, at most 10 s. Then wait until the ready text shows in `kitten @ --to <sock> get-text`, and after it, where the contract names a loading text, until it is gone there, each wait at most 30 s or the contract's first-start time. Where the socket does not show, the window closes, the ready text does not show in time, or the loading text still shows after its wait: report `<scratch>/kitty.log` and the last screen you read, close the window as step 4 says, and stop.
+This step replaces steps 3 and 4 of `start-tui.md`. Wait until `test -S <scratch>/tui-live-${CLAUDE_SESSION_ID}.sock` passes, at most 10 s. Then wait until the ready text shows in `kitten @ --to <sock> get-text`, and after it, where the contract names a loading text, until it is gone there, each wait at most the contract's first-start time where it names one, else 30 s. Where the socket does not show, the window has closed (`kitten @ --to <sock> ls` fails), the ready text does not show in time, or the loading text still shows after its wait: report `<scratch>/kitty.log` and the last screen you read, close the window as step 4 says, and stop.
 
 ## 3. Drive and capture
 
-Every kitty command runs as `kitten @ --to <sock> <command>`, with `<sock>` written out.
+Every kitty command runs as `kitten @ --to <sock> <command>`.
 
 - **Keys** — read `<base directory for this skill>/../../references/keys.md` and follow it for every key, with its kitty commands.
 - **Screen** — `get-text --ansi --extent=screen --add-cursor > <scratch>/<name>.ansi`, read with `cat -v`.
