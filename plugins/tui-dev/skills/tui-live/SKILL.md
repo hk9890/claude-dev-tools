@@ -1,6 +1,6 @@
 ---
 name: tui-live
-description: "Run a terminal UI in a kitty window on the user's screen, with their own login, network and config, and drive it while they watch."
+description: "Run a terminal UI in a kitty window on the user's screen, in their own environment, and drive it while they watch."
 user-invocable: true
 disable-model-invocation: true
 argument-hint: "[screen-or-flow-to-show]"
@@ -8,7 +8,9 @@ argument-hint: "[screen-or-flow-to-show]"
 
 **Run the TUI in a kitty window the user watches.** Screen: $ARGUMENTS
 
-With no argument, ask the user which screen or flow to show. This route is for what needs the user's own machine: their kitty, config and fonts, their sign-in, keyring and network, and a run they watch live. The app runs as the user, with no sandbox, in a kitty of its own: this session's other terminals stay out of its reach. For a picture in real kitty off the user's desktop, the route is `/tui-dev:tui-kitty`.
+With no argument, ask the user which screen or flow to show. This route is for what needs the user's own machine: their kitty, config and fonts, their sign-in, keyring and network, and a run they watch live. For a sandboxed run the route is `tui-drive`, and for a picture in real kitty off the user's desktop `/tui-dev:tui-kitty`.
+
+**The cost** — the app runs as the user, with no sandbox, in their own environment. It reads and writes their real config and data, signs in with their real credentials, acts on real services over their network, and gets this shell's environment: their display, session bus and SSH agent, and this Claude session's sockets. That is what the route shows, and what it can break. Send only the keys the task needs, and ask the user before a key that changes or deletes their data, sends something, or spends money.
 
 ## 1. Check the tools
 
@@ -19,7 +21,7 @@ With no argument, ask the user which screen or flow to show. This route is for w
 
 ## 2. Start the app in its own kitty
 
-Read `<base directory for this skill>/../../references/start-tui.md` and follow it. The `../..` is the plugin-root layout: `tui-drive` and `tui-kitty` read the same file. Give the app the contract's environment and scratch copies as they are.
+Read `<base directory for this skill>/../../references/start-tui.md`, and follow its steps 1 and 2: the launch contract and the build. The `../..` is the plugin-root layout: `tui-drive` and `tui-kitty` read the same file. Leave out the contract's scratch environment, its config and state copies, sign-in skip, keyring switch and test credential: the app runs in the user's own environment. Give it only the variables the task needs, such as a feature switch, and keep the contract's keys and actions never to send.
 
 The start command line is:
 
@@ -29,9 +31,9 @@ kitty --detach --detached-log <scratch>/kitty.log --listen-on <sock> -o allow_re
 
 - `<cols>` and `<rows>` are the contract's size, else 120 and 40, and only a request: a tiling or maximizing window manager sets its own. After the start, read the real size as `columns` and `lines` in `kitten @ --to <sock> ls`, and report that one. `<dir>` is the directory the contract starts the app from.
 - The app is the window's only program, so the window closes when the app exits. Add no `--hold` and no shell around the app: either leaves a shell that takes the keys sent after the exit.
-- Write every value out: the hook reads the socket name in the line.
+- Write every value out: the plugin's hook reads the socket name in the line, and puts any other kitty start to the user.
 
-This step replaces step 4 of `start-tui.md`. Wait until `test -S <scratch>/tui-live-${CLAUDE_SESSION_ID}.sock` passes, at most 10 s. Then wait until the ready text shows in `kitten @ --to <sock> get-text`, and after it, where the contract names a loading text, until it is gone there, each wait at most 30 s or the contract's first-start time. Where the socket does not show, the window closes, the ready text does not show in time, or the loading text still shows after its wait: report `<scratch>/kitty.log` and the last screen you read, close the window as step 4 says, and stop.
+This step replaces steps 3 and 4 of `start-tui.md`. Wait until `test -S <scratch>/tui-live-${CLAUDE_SESSION_ID}.sock` passes, at most 10 s. Then wait until the ready text shows in `kitten @ --to <sock> get-text`, and after it, where the contract names a loading text, until it is gone there, each wait at most 30 s or the contract's first-start time. Where the socket does not show, the window closes, the ready text does not show in time, or the loading text still shows after its wait: report `<scratch>/kitty.log` and the last screen you read, close the window as step 4 says, and stop.
 
 ## 3. Drive and capture
 

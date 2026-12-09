@@ -1,17 +1,12 @@
 import { expect, test } from 'claude-code/testing'
 import type { On, ToolCheckResult } from 'claude-code'
 
-// Stands for the host: the session id is s1, the mode allows every tool, and it records the toasts
-// shown and the tool calls that reached the engine.
+// Stands for the host: the session id is s1, the mode allows every tool, and it records the tool
+// calls that reached the engine.
 function host(on: On) {
-  const seen = { toasts: [] as string[], ran: [] as string[] }
+  const seen = { ran: [] as string[] }
 
   on('session.id', () => ({ value: 's1' }))
-  on('ui.toast', ($, e) => {
-    seen.toasts.push(e.text)
-
-    return { value: undefined }
-  })
   on('tool.check', () => ({ decision: 'allow' }))
   on('tool.call', ($, e) => {
     seen.ran.push(String(e.tool))
@@ -28,8 +23,13 @@ const INPUT = 'types or clicks'
 const UNSAFE = "would reach the user's desktop"
 const FOREIGN = 'another Claude session'
 const EVERY = 'every container'
+const AROUND_WRAPPER = 'runs outside tui-dev'
+const HOST_ENV = 'hands the app'
+const WINDOW = 'opens a window'
+const DISPLAY = 'display server'
+const UNREAD = 'cannot read this container command'
 
-const DENIED: Array<[string, string]> = [
+const ASKED: Array<[string, string]> = [
   ['tui-dev-tt --session claude-other run -- ./app', OTHER_SESSION],
   ['tui-dev-tt run -- ./app', OTHER_SESSION],
   ['tui-dev-tt --session claude-s10 text', OTHER_SESSION],
@@ -155,15 +155,6 @@ const DENIED: Array<[string, string]> = [
   ['podman exec -l sh -c id', EVERY],
   ['podman kill --latest', EVERY],
   ['docker kill --all', EVERY],
-]
-
-const AROUND_WRAPPER = 'runs around tui-dev'
-const HOST_ENV = 'hands the app'
-const WINDOW = 'opens a window'
-const DISPLAY = 'display server'
-const UNREAD = 'cannot read this container command'
-
-const ASKED: Array<[string, string]> = [
   ['tui-test --session x run -- ./app', AROUND_WRAPPER],
   ['tui-test run -- ./app', AROUND_WRAPPER],
   ['tui-test --session claude-s1 text', AROUND_WRAPPER],
@@ -289,21 +280,6 @@ const ALLOWED = [
   'command -v tui-test kitty bwrap',
 ]
 
-for (const [command, reason] of DENIED) {
-  test(`denies: ${command}`, async ($, on) => {
-    const seen = host(on)
-
-    const verdict = await $.tool.check({ tool: 'Bash', input: { command } })
-    const answer = await $.tool.call({ tool: 'Bash', command })
-
-    expect(verdict.decision).toBe('deny')
-    expect(verdict.reason).toContain(reason)
-    expect(answer.deny).toContain(reason)
-    expect(seen.ran).toEqual([])
-    expect(seen.toasts.length).toBe(1)
-  })
-}
-
 for (const [command, reason] of ASKED) {
   test(`asks: ${command}`, async ($, on) => {
     const seen = host(on)
@@ -312,7 +288,6 @@ for (const [command, reason] of ASKED) {
 
     expect(verdict.decision).toBe('ask')
     expect(verdict.reason).toContain(reason)
-    expect(seen.toasts).toEqual([])
   })
 }
 
@@ -326,26 +301,26 @@ for (const command of ALLOWED) {
     expect(verdict.decision).toBe('allow')
     expect(answer.deny).toBeUndefined()
     expect(seen.ran).toEqual(['Bash'])
-    expect(seen.toasts).toEqual([])
   })
 }
 
-test('denies a live-kitty command run through Monitor', async ($, on) => {
-  const seen = host(on)
-
-  const answer = await $.tool.call({ tool: 'Monitor', description: 'watch', timeout_ms: 60_000, command: 'kitten @ ls' })
-
-  expect(answer.deny).toContain(OWN_KITTY)
-  expect(seen.ran).toEqual([])
-})
-
-test('a deny of one command wins over an ask of another', async ($, on) => {
+test('asks before a live-kitty command run through Monitor', async ($, on) => {
   host(on)
 
-  const verdict = await $.tool.check({ tool: 'Bash', input: { command: 'Xvfb :99 & kitten @ ls' } })
+  const verdict = await $.tool.check({ tool: 'Monitor', input: { description: 'watch', timeout_ms: 60_000, command: 'kitten @ ls' } })
 
-  expect(verdict.decision).toBe('deny')
+  expect(verdict.decision).toBe('ask')
   expect(verdict.reason).toContain(OWN_KITTY)
+})
+
+test('the question names every risk of the command, each once', async ($, on) => {
+  host(on)
+
+  const verdict = await $.tool.check({ tool: 'Bash', input: { command: 'Xvfb :99 & kitten @ ls; kitten @ ls' } })
+
+  expect(verdict.decision).toBe('ask')
+  expect(verdict.reason).toContain(DISPLAY)
+  expect(verdict.reason?.split(OWN_KITTY).length).toBe(2)
 })
 
 test('an ask keeps a deny the mode or a rule gave', async ($, on) => {
