@@ -24,6 +24,7 @@ The mise config is `.mise.toml`, `mise.toml`, `.config/mise.toml` or `.tool-vers
 
 - A `forbidden` rule sees direct imports only. To ban a module that a layer reaches through other modules, use a `reachable` rule.
 - Without `tsPreCompilationDeps: true`, depcruise does not see an `import type` edge, so a type import passes every rule.
+- With `tsPreCompilationDeps: true`, a `circular` rule also fails on a cycle of `import type` edges only, which the build erases. Add `viaOnly: { dependencyTypesNot: ["type-only"] }` to its `to`.
 - Where depcruise reports `0 modules` cruised, the rules checked nothing, and it still exits 0.
 - List `bun` and the `bun:*` modules under `options.builtInModules.add`, or `no-unresolvable` fails on `import ... from "bun"`.
 - A built-in module has the dependency type `core`, not a `node_modules` path. A rule that bans every package by `to.path` (`node_modules`) does not see `bun` or a `node:` module: add `to.dependencyTypes: ["core"]` in a second rule, or ban them by name.

@@ -11,5 +11,6 @@ argument-hint: "[what-to-cover]"
 Call the Skill tool with `tasks:tasks-core`, even where it loaded earlier in this session.
 
 Record this session's state in the tracker as a handover document: what was done, what is in
-flight, and what whoever picks it up next needs to know. $ARGUMENTS names what to cover — with no
-argument, the whole session.
+flight, and what whoever picks it up next needs to know. Tell that reader that each claim held
+when the document was filed and may have changed since: check branches, PRs and issues before
+acting on one. $ARGUMENTS names what to cover — with no argument, the whole session.
