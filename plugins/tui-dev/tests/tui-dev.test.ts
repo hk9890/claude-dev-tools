@@ -38,9 +38,21 @@ const ASKED: Array<[string, string]> = [
   ['tui-dev-tt --session claude-other type -v', OTHER_SESSION],
   ['bash /p/skills/tui-drive/scripts/tui-dev-tt.sh --session claude-other text', OTHER_SESSION],
   ['kitten @ ls', OWN_KITTY],
+  ['kitty @ --to unix:@tui-live-s1.sock ls', OWN_KITTY],
+  ['kitten @ --to unix:/tmp/tui-live/tui-live-s1.sock ls', OWN_KITTY],
+  ['kitten @ --to unix:/run/user/1000/tui-live/tui-live-s1.sock --to unix:/run/user/1000/kitty-1 send-text x', OWN_KITTY],
+  ['kitty --listen-on unix:/run/user/1000/tui-live/tui-live-s1.sock --listen-on unix:@k ./app', WINDOW],
+  ['kitty -1 --listen-on unix:/run/user/1000/tui-live/tui-live-s1.sock ./app', WINDOW],
+  ['kitty --single-instance --listen-on unix:/run/user/1000/tui-live/tui-live-s1.sock ./app', WINDOW],
+  ['podman run --rm --name tui-dev-s1 --network pasta:-T,6000 tui-dev-kitty', UNSAFE],
+  ['podman run --rm --name tui-dev-s1 --network pasta:--tcp-ns=6000 tui-dev-kitty', UNSAFE],
+  ['podman run --rm --name tui-dev-s1 $(cat flags) tui-dev-kitty', UNREAD],
+  ['podman run --rm --name tui-dev-s1 $FLAGS tui-dev-kitty', UNREAD],
+  ['docker run --rm --name tui-dev-s1 --net${X}work=host tui-dev-kitty', UNREAD],
+  ['podman run --rm -d tui-dev-kitty ./app', UNREAD],
   ['kitten @ --to unix:/run/user/1000/kitty-1 send-text x', OWN_KITTY],
-  ['kitten @ --to unix:/tmp/x/tui-live-s2.sock send-text x', OWN_KITTY],
-  ['kitten @ --to unix:/tmp/x/tui-live-s1.sock.bak ls', OWN_KITTY],
+  ['kitten @ --to unix:/run/user/1000/tui-live/tui-live-s2.sock send-text x', OWN_KITTY],
+  ['kitten @ --to unix:/run/user/1000/tui-live/tui-live-s1.sock.bak ls', OWN_KITTY],
   ['kitty @ send-key alt+space', OWN_KITTY],
   ['env -u DISPLAY kitty @ ls', OWN_KITTY],
   ['timeout -s KILL 5 kitty @ ls', OWN_KITTY],
@@ -49,8 +61,8 @@ const ASKED: Array<[string, string]> = [
   ['~/.local/kitty.app/bin/kitten @ ls', OWN_KITTY],
   ['KITTY_LISTEN_ON=unix:/tmp/k kitten @ ls', OWN_KITTY],
   ['kitty +kitten @ ls', OWN_KITTY],
-  ['kitten @ send-text -- --to unix:/tmp/x/tui-live-s1.sock', OWN_KITTY],
-  ['kitten @ send-text hi --to unix:/tmp/x/tui-live-s1.sock', OWN_KITTY],
+  ['kitten @ send-text -- --to unix:/run/user/1000/tui-live/tui-live-s1.sock', OWN_KITTY],
+  ['kitten @ send-text hi --to unix:/run/user/1000/tui-live/tui-live-s1.sock', OWN_KITTY],
   ['tui-dev-tt --network --session claude-s1 run --env DISPLAY=:0 -- kitten @ ls', "user's display"],
   ['tui-dev-tt --network --session claude-s1 run --env HOME=/x -- kitten @ ls', OWN_KITTY],
   ['tui-dev-tt --network --session claude-s1 run --env KITTY_LISTEN_ON=unix:@k -- ./app', "user's display"],
@@ -176,7 +188,7 @@ const ASKED: Array<[string, string]> = [
   ['kitten icat x.png', WINDOW],
   ['kitten notify hi', WINDOW],
   ['kitten clipboard < x', WINDOW],
-  ['kitty ./app --listen-on unix:/tmp/x/tui-live-s1.sock', WINDOW],
+  ['kitty ./app --listen-on unix:/run/user/1000/tui-live/tui-live-s1.sock', WINDOW],
   ['Xephyr :2', DISPLAY],
   ['Xvfb :99 &', DISPLAY],
   ['xvfb-run ./app', DISPLAY],
@@ -229,20 +241,20 @@ const ALLOWED = [
   'kitten show-key -m kitty',
   'kitty --version',
   'kitty +kitten show-key',
-  'kitten @ --to unix:/tmp/claude-1000/s/x/tui-live/tui-live-s1.sock send-text hi',
-  'kitten @ --to=unix:/tmp/x/tui-live-s1-2.sock get-text --ansi',
-  '~/.local/kitty.app/bin/kitten @ --to unix:/tmp/x/tui-live-s1.sock screenshot /tmp/x/a.png',
-  'kitty @ --to unix:@tui-live-s1.sock ls',
-  'kitty --detach --listen-on unix:/tmp/x/tui-live-s1.sock -o allow_remote_control=socket-only --hold ./app',
-  'kitty --listen-on=unix:/tmp/x/tui-live-s1-2.sock ./app',
+  'kitten @ --to unix:/run/user/1000/tui-live/tui-live-s1.sock send-text hi',
+  'kitten @ --to=unix:/run/user/1000/tui-live/tui-live-s1-2.sock get-text --ansi',
+  '~/.local/kitty.app/bin/kitten @ --to unix:/run/user/1000/tui-live/tui-live-s1.sock screenshot /tmp/x/a.png',
+  'kitty --detach --listen-on unix:/run/user/1000/tui-live/tui-live-s1.sock -o allow_remote_control=socket-only --hold ./app',
+  'kitty --listen-on=unix:/run/user/1000/tui-live/tui-live-s1-2.sock ./app',
   'Xvfb --help',
   'xdotool --version',
   'podman cp tui-dev-s1:/out/x.png /tmp/x.png',
   'podman run --rm --name tui-dev-s1 tui-dev-kitty',
   'podman run --rm --name tui-dev-s1 --network pasta tui-dev-kitty',
+  'podman run --rm --name tui-dev-s1 --network pasta:-T,none,-U,none tui-dev-kitty',
   'podman run --rm --name tui-dev-s1 tui-dev-kitty ./app --name bob',
   'podman exec -iu 1000 tui-dev-s1 sh',
-  'kitty --detach --detached-log /tmp/x/kitty.log --listen-on unix:/tmp/x/tui-live-s1.sock -o allow_remote_control=socket-only --title tui-live --directory /etc env A=1 less /etc/os-release',
+  'kitty --detach --detached-log /tmp/x/kitty.log --listen-on unix:/run/user/1000/tui-live/tui-live-s1.sock -o allow_remote_control=socket-only --title tui-live --directory /etc env A=1 less /etc/os-release',
   'docker run --rm --name tui-dev-s1 --network=bridge tui-dev-kitty',
   'podman run --rm --name tui-dev-s1 --privileged=false tui-dev-kitty',
   'podman run --rm --name tui-dev-s1 --security-opt no-new-privileges --cap-drop ALL tui-dev-kitty',
@@ -331,6 +343,20 @@ test('an ask keeps a deny the mode or a rule gave', async ($, on) => {
 
   expect(verdict.decision).toBe('deny')
   expect(verdict.reason).toBe('a rule of the user')
+})
+
+test('where the guard fails, it asks, and a deny of the user\'s rules stands', async ($, on) => {
+  on('session.id', () => {
+    throw new Error('no session')
+  })
+  on('tool.check', ($, e) => ((e.input as { command?: string }).command === 'Xvfb :99' ? { decision: 'deny', reason: 'a rule of the user' } : { decision: 'allow' }))
+
+  const failed = await $.tool.check({ tool: 'Bash', input: { command: 'kitten @ ls' } })
+  const denied = await $.tool.check({ tool: 'Bash', input: { command: 'Xvfb :99' } })
+
+  expect(failed.decision).toBe('ask')
+  expect(failed.reason).toContain('failed to read')
+  expect(denied.decision).toBe('deny')
 })
 
 test('a command it does not watch runs without asking for the session id', async ($, on) => {

@@ -24,9 +24,9 @@ const INPUT_INJECTOR =
 const DISPLAY_SERVER =
   "This command starts a display server or a compositor on the user's machine, where it can open a window on their screen. Keys reach the app alone through `key press` of the tui-drive skill's wrapper; real kitty runs through /tui-dev:tui-kitty or /tui-dev:tui-live."
 const CONTAINER_UNSAFE =
-  "This tui-dev container would reach the user's desktop, devices or host through one of these: `--privileged`; `--network`, `--net`, `--pid`, `--ipc`, `--uts` or `--cgroupns` set to host, `container:` or `ns:`; a `--network` option that maps the host loopback; `--cap-add`; `--device`, `--device-cgroup-rule` or `--gpus`; `--rootfs`; an unconfined, unmasked or `spc_t` `--security-opt`; `--env-host`; an `-e` of DISPLAY, WAYLAND_DISPLAY, DBUS_SESSION_BUS_ADDRESS, XAUTHORITY, SSH_AUTH_SOCK, KITTY_LISTEN_ON, KITTY_WINDOW_ID, CLAUDE_CODE_MESSAGING_SOCKET or a `*`; a mount of /, /tmp, /run, /var, /home, /root, /proc, /dev, /sys, the home directory itself, its .ssh, .gnupg or .password-store, a display or bus socket, or the docker socket. Without that flag the container stays off the host."
+  "This tui-dev container would reach the user's desktop, devices or host through one of these: `--privileged`; `--network`, `--net`, `--pid`, `--ipc`, `--uts` or `--cgroupns` set to host, `container:` or `ns:`; a `--network` option that maps the host loopback or forwards ports to it (pasta's `-T`, `-U`); `--cap-add`; `--device`, `--device-cgroup-rule` or `--gpus`; `--rootfs`; an unconfined, unmasked or `spc_t` `--security-opt`; `--env-host`; an `-e` of DISPLAY, WAYLAND_DISPLAY, DBUS_SESSION_BUS_ADDRESS, XAUTHORITY, SSH_AUTH_SOCK, KITTY_LISTEN_ON, KITTY_WINDOW_ID, CLAUDE_CODE_MESSAGING_SOCKET or a `*`; a mount of /, /tmp, /run, /var, /home, /root, /proc, /dev, /sys, the home directory itself, its .ssh, .gnupg or .password-store, a display or bus socket, or the docker socket. Each gives the container the host's root, devices, display, loopback services or private files."
 const CONTAINER_UNREAD =
-  'This guard cannot read this container command, and it may name a tui-dev container or reach the user\'s desktop: a computed name or value, an `--env-file`, `--volumes-from`, a mount from a relative path, or a tui-dev-kitty container named other than `tui-dev-<this session id>`. With the container name and each value written out, the guard can read it.'
+  'This guard cannot read this container command, and it may name a tui-dev container or reach the user\'s desktop: a computed name or value, an `--env-file`, `--volumes-from`, a mount from a relative path, a word the shell computes before the image, or a tui-dev-kitty container with no name or one other than `tui-dev-<this session id>`. With the container name and each value written out, the guard can read it.'
 const FOREIGN_CONTAINER =
   'This container belongs to another Claude session: a change to it can break that session\'s run. This session\'s own is `tui-dev-<this session id>`.'
 const ALL_CONTAINERS =
@@ -166,12 +166,13 @@ function scan(args: string[], valueFlags: Set<string>) {
 const ownSession = (name: string, id: string) => name === `claude-${id}` || name.startsWith(`claude-${id}-`)
 const ownContainer = (name: string, id: string) => name === `tui-dev-${id}` || name.startsWith(`tui-dev-${id}-`)
 
-// The tui-live kitty's socket: `unix:<dir>/tui-live-<id>.sock`, or `-<word>` after the id for a
-// second one, on a path or abstract.
+// The tui-live kitty's socket: `unix:/run/user/<uid>/tui-live/tui-live-<id>.sock`, or `-<word>`
+// after the id for a second one. An abstract socket, or one in a shared directory, is open to other
+// local users.
 function ownSocket(value: string, id: string) {
-  const name = value.replace(/^unix:/, '').split(/[/@]/).pop() ?? ''
+  const name = /^unix:\/run\/user\/\d+\/tui-live\/tui-live-([^/]+)\.sock$/.exec(value)?.[1]
 
-  return name === `tui-live-${id}.sock` || (name.startsWith(`tui-live-${id}-`) && name.endsWith('.sock'))
+  return name === id || (name?.startsWith(`${id}-`) ?? false)
 }
 
 // Help or version, asked before any subcommand, starts nothing.
@@ -228,7 +229,15 @@ const KITTY_VALUE_FLAGS = new Set([
 ])
 const KITTENS_ON_USER_KITTY = new Set(['themes', 'broadcast'])
 
-const firstValue = (args: string[], valueFlags: Set<string>, flag: string) => scan(args, valueFlags).values.get(flag)?.[0] ?? ''
+// kitty takes the last of a repeated option, so every value must be this session's socket.
+function allOwnSockets(args: string[], valueFlags: Set<string>, flag: string, id: string) {
+  const values = scan(args, valueFlags).values.get(flag) ?? []
+
+  return values.length > 0 && values.every(value => ownSocket(value, id))
+}
+
+// `--single-instance` hands the program to a kitty that already runs, the user's own among them.
+const SINGLE_INSTANCE = /^(?:-1|--single-instance(?:=.*)?)$/
 
 // kitty may print its version or help, and kitten may show the keys it reads: neither reaches a
 // window or another kitty. Remote control reaches only this session's tui-live kitty, and a kitty
@@ -245,14 +254,16 @@ function kittyVerdict(words: string, id: string) {
   if (kitten === '@' || (!isKitten && args[0] === '@')) {
     const remote = args.slice(args.indexOf('@') + 1)
 
-    return ownSocket(firstValue(remote, REMOTE_VALUE_FLAGS, '--to'), id) ? undefined : LIVE_KITTY
+    return allOwnSockets(remote, REMOTE_VALUE_FLAGS, '--to', id) ? undefined : LIVE_KITTY
   }
 
   if (kitten !== undefined && KITTENS_ON_USER_KITTY.has(kitten)) {
     return KITTY_CONFIG
   }
 
-  return kitten === undefined && ownSocket(firstValue(args, KITTY_VALUE_FLAGS, '--listen-on'), id) ? undefined : KITTY_WINDOW
+  const options = args.slice(0, scan(args, KITTY_VALUE_FLAGS).at)
+
+  return kitten === undefined && allOwnSockets(args, KITTY_VALUE_FLAGS, '--listen-on', id) && !options.some(option => SINGLE_INSTANCE.test(option)) ? undefined : KITTY_WINDOW
 }
 
 // The options of `docker` and `podman` themselves that take a value.
@@ -345,8 +356,9 @@ const safeEnv = (value: string) => !HOST_ENV.test(value.trimStart()) && !value.i
 const isOn = (value: string | undefined) => value === undefined || !/^(?:false|0|f)$/i.test(value)
 const NAMESPACE_FLAGS = new Set(['--network', '--net', '--pid', '--ipc', '--uts', '--cgroupns'])
 const SHARED_NAMESPACE = /^(?:host|container:|ns:)/
-// A user-mode network that maps the host's loopback services into the container.
-const HOST_LOOPBACK = /allow_host_loopback=true|map-host-loopback|--map-gw/
+// A user-mode network that maps the host's loopback services into the container, or forwards its
+// ports to them.
+const HOST_LOOPBACK = /allow_host_loopback=true|map-host-loopback|--map-gw|(?:^|[:,])(?:-[TU]|--(?:tcp|udp)-ns)(?![,=]none\b)/
 // Short run flags that take a value; the rest of a group (`-itv`) are switches.
 const SHORT_VALUE = new Set(['a', 'c', 'e', 'h', 'l', 'm', 'p', 'u', 'v', 'w'])
 const LONG_VALUE = new Set([
@@ -449,7 +461,7 @@ function runVerdict(words: string[], id: string) {
   }
 
   return together([
-    unread ? CONTAINER_UNREAD : undefined,
+    own.some(word => EXPANDED.test(word)) || names.length === 0 ? CONTAINER_UNREAD : undefined,
     ...names.filter(name => !EXPANDED.test(name) && !ownContainer(name, id)).map(name => (name.startsWith('tui-dev-') ? FOREIGN_CONTAINER : CONTAINER_UNREAD)),
     ...runOptions(words).map(([flag, value]) => optionVerdict(flag, value)),
   ])
@@ -619,7 +631,11 @@ export const register: Register = on => {
     const below = await next(e)
 
     return below.decision === 'deny' ? below : { decision: 'ask', reason }
-  }).catch(() => ({ decision: 'ask', reason: GUARD_FAILED }))
+  }).catch(async ($, e, next) => {
+    const below = await next(e)
+
+    return below.decision === 'deny' ? below : { decision: 'ask', reason: GUARD_FAILED }
+  })
 
   // The skill's allowed-tools make the engine ask before it loads the skill, and in the default
   // mode of a headless run nobody can answer, so the skill never loads.
