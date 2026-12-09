@@ -108,7 +108,8 @@ an option in that question rests on a fact it can change. When it reports while 
 open, put again in full each open question its facts change, with them inside, and add the
 questions they unblock. The *decisions* are the user's — put each one to them and wait.
 
-The session is done when the frontier is empty: every branch of the design tree visited, nothing
-left silently assumed. Act on the plan once the user confirms you have reached a shared
-understanding. Where a step of the plan is a skill that is not in your available skills, such as
-a user-only one, print its slash command for the user to type, and name the plugin it needs.
+The session is done when the frontier is empty, every fact a question rests on is checked, and
+nothing is left silently assumed. Act on the plan once the user confirms you have reached a shared
+understanding. Where a step of the plan is a skill that is not in your available
+skills, such as a user-only one, print its slash command for the user to type, and name the plugin
+it needs.
