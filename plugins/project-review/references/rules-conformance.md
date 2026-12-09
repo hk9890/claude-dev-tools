@@ -86,10 +86,10 @@ is `open`: building it is the user's call.
 ## What is not a finding
 
 **A problem no document states.** You will see them, and they are real. They are not
-violations, and they never change the verdict. Do not propose a sentence for a document
-to cover one: every line a document gains is read by every later session. A bug or a
-missing test goes to the general code review, a wrong fact in a document to
-`project-review-docs`.
+violations, and they never change the verdict. Name a bug, a missing test or a broken
+convention in one line, as routed to the general code review, and a wrong fact in a
+document as routed to `project-review-docs`. Leave the documents as they are: every
+line a document gains is read by every later session.
 
 **A defect that only a general rule covers.** A finding rests on a rule that names the
 thing the subject got wrong. A rule that names no specific thing — "code must be
