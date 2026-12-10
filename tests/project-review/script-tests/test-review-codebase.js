@@ -216,8 +216,8 @@ async function main() {
   // either one and the dimension silently reviews the tree as though it were a diff.
   truthy('buildDimensions: unfinished duties are re-scoped to standing ones',
     /UNFINISHED DUTIES BECOME STANDING ONES/.test(rules));
-  truthy('buildDimensions: the suggested-rule-additions list is skipped tree-wide',
-    /SKIP THE "SUGGESTED RULE ADDITIONS" LIST/.test(rules));
+  truthy('buildDimensions: the routed one-line items are dropped tree-wide',
+    /REPORT VIOLATIONS ONLY/.test(rules));
   // The rules agent returns no settled-or-open tag, and the stage that tags never reads the
   // shared procedure: the mark is how "a subject against a record is the user's call" gets there.
   truthy('buildDimensions: over the tree every decision record bears, and a finding against one is marked',

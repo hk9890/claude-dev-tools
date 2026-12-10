@@ -85,31 +85,14 @@ is `open`: building it is the user's call.
 
 ## What is not a finding
 
-**A problem no document states.** You will see them, and they are real. They are not
-violations, and they never change the verdict. Every line a document gains is read by
-every later session, so a problem becomes a **suggested rule addition** only where it
-passes all four tests:
-
-- **Recurring** — it binds a kind of change this project makes again: a kind of file,
-  call, message or duty. A rule that only the subject's own symbol, file or line can
-  break binds no later change.
-- **Local** — it names this project's own mechanism. A principle any code review
-  applies, or a rule a document already states, is no addition.
-- **A rule** — a later change can break it. A bug or a missing test goes to the general
-  code review, a wrong fact in a document to `project-review-docs`.
-- **Ready** — it names the document, the section and the exact sentence to add, with its
-  answer chosen. Where its answer is still open, leave it out; where it bears on a
-  finding, ask it in that finding's `open` action.
-
-List two at most, the one that binds the most later changes first, and say plainly that
-these are proposals for the documents rather than defects in the subject. An empty list
-is the usual result.
-
-**A defect that only a general rule covers.** A finding rests on a rule that names the
-thing the subject got wrong. A rule that names no specific thing — "code must be
-correct", "keep it simple" — backs no finding. Name the bug, the duplicate or the
-simpler form reached through it in one line, as routed to the general code review. It
-never changes the verdict.
+**A problem no rule names.** A finding rests on a rule that names the thing the subject
+got wrong. A problem no document states, or one that only a rule naming no specific
+thing covers — "code must be correct", "keep it simple" — is real, but it backs no
+finding: it never changes the verdict and gets no recommended action. Name the bug, the
+missing test, the duplicate or the simpler form in one line, as routed to the general
+code review; name a wrong fact in a document as routed to `project-review-docs`, which
+the user starts with `/project-review:project-review-docs`. Propose no new rule for a
+document: every line a document gains is read by every later session.
 
 **A stale rule.** Where a document describes a convention the project clearly moved past,
 the subject is not at fault. Route the finding to `project-review-docs`, the docs review,
