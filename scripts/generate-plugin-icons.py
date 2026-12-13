@@ -34,7 +34,6 @@ MONOGRAMS = {
     'github-releases': 'GR',
     'catppuccin-themes': 'CT',
     'keep-awake-linux': 'KA',
-    'html-visualization': 'HV',
     'project-auto-work': 'PA',
     'instruction-writing': 'IW',
     'plain-english-output-style': 'PE',

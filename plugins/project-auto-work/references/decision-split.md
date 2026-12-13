@@ -30,19 +30,3 @@ asks whether to apply it as stated, and a `questions[]` entry asks its `title`, 
 
 The relay acts on neither group. The report names the work; what happens next is
 the user's to say, in the same way they would answer any other message.
-
-## The browser form
-
-With no open item, skip this section.
-
-After the relay and the saved report, state the count of open items and give this
-command for the user to type, to answer them on a browser form; it needs the separate
-`html-visualization` plugin. Never call that skill yourself, nor build its form by other
-means: it is the user's to type.
-Keep the filter in its argument, so it survives into a fresh turn:
-
-```
-/html-visualization:html-visualize-ask the <N> open decisions from <the test-app run|the test-suite audit> — leave out the settled proposals
-```
-
-Then say that the form holds only the open items, not the settled batch.

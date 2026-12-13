@@ -57,7 +57,7 @@ A call of another plugin's skill says in plain words what the caller wants, and 
 The harness auto-installs every plugin listed in `plugin.json`'s `dependencies` at the parent's scope, and chains enable/disable ([full behavior](https://code.claude.com/docs/en/plugin-dependencies)).
 
 - **Bare names only** — `"dependencies": ["instruction-writing"]`, with no version constraint ([decision 0001](decisions/0001-all-plugins-ship-under-one-version-and-one-repo-tag.md)). No test, script or CI job rejects a version constraint.
-- **A CLI tool is not a dependency** — `tasks` → `taskmgr`, `html-visualization` → `node`. The harness installs no binaries: check at skill load (Phase 0) and stop with guidance when absent.
+- **A CLI tool is not a dependency** — `tasks` → `taskmgr`, `tui-dev` → `kitty`. The harness installs no binaries: check at skill load (Phase 0) and stop with guidance when absent.
 
 ## Locating a plugin's own files at runtime
 
@@ -71,7 +71,7 @@ Every skill is loaded with a `Base directory for this skill: <absolute path>` li
 - Say in the skill that the plugin-root layout applies, or the `../..` reads as a mistake.
 - A workflow two skills launch sits in the plugin-root `references/`, as `project-auto-work`'s `triage.js` does. A plugin-root `workflows/` holds only a workflow launched by name ([decision 0003](decisions/0003-files-that-skills-of-one-plugin-share-live-at-the-plugin-root.md)).
 - An executable that two or more skills run sits in the plugin-root `libexec/` and runs by its path, never from `bin/` on PATH ([decision 0003](decisions/0003-files-that-skills-of-one-plugin-share-live-at-the-plugin-root.md)).
-- `html-visualization` is the worked example: its three mode skills climb `../..` to `references/` and `libexec/server.js`.
+- `project-auto-work` is the worked example: `test-app` and `test-tests` climb `../..` to `references/triage.md`, which runs `libexec/triage-plan.py`.
 - Never `find` the plugin: it can select a stale cached version. Print the path you build ([State across `Bash` calls](#state-across-bash-calls)).
 - `${CLAUDE_PLUGIN_ROOT}` is substituted in hook commands, `settings.json`, and a skill's `` !`…` `` lines and `allowed-tools`, and so is `${CLAUDE_SKILL_DIR}` in a skill — neither is in a `Bash` call's environment. `web-dev`'s `web-drive` runs `bash "${CLAUDE_SKILL_DIR}/scripts/playwright-guide.sh"` that way.
 - Stop and tell the user when a needed file is missing; never improvise a path.
@@ -92,7 +92,7 @@ Each `Bash` call starts a fresh shell: a variable a skill assigns in one call is
 
 - Print every value a later step needs — a path, a temp dir — and name it in later steps with one placeholder, defined at the step that prints it. `test-tests`' `<scratch>` is the worked example.
 - Make a scratch dir or temp file the file tools write to under the session scratchpad, or `${TMPDIR:-/tmp}` where the session has none: under `permissions.blockWritesOutsideWorkingDirectories` they cannot write to `/tmp`. `test-app`'s `<session-tmp>` is the worked example. A dir that a project's test suite runs in stays under `/tmp`, as `test-tests`' does: the long scratchpad path pushes a socket the suite binds past the 108-byte limit.
-- Stop a process started with `run_in_background` by calling `TaskStop` with the task id the start returned. No later shell holds its PID. `html-visualization`'s `serve.md` is the worked example.
+- Stop a process started with `run_in_background` by calling `TaskStop` with the task id the start returned. No later shell holds its PID. `web-dev`'s `references/start-app.md` is the worked example.
 
 ## Mods
 

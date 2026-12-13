@@ -34,20 +34,3 @@ open ones last, numbered continuously across two lists that the user answers in 
 An open item that misses any condition of **Done on "go"** goes to **Needs you**. The
 relay picks the list; the item stays open, and nothing in either list is applied before
 the user's reply.
-
-## The browser form
-
-With no item in **Needs you**, skip this section.
-
-After the relay and any saved report, state the count of items in **Needs you** and give this
-command for the user to type, to answer them on a browser form; it needs the separate
-`html-visualization` plugin. Never call that skill yourself, nor build its form by other
-means: it is the user's to type.
-Keep the filter in its argument, so it survives into a fresh turn:
-
-```
-/html-visualization:html-visualize-ask the <N> decisions that need me from <what was reviewed> — leave out the settled fixes and the items done on "go"
-```
-
-Then say that the form holds only the **Needs you** items, and that a reply in chat
-stops any settled or "go" one.

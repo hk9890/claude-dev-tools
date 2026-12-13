@@ -250,9 +250,8 @@ async function main() {
   truthy('dimensionPrompt: architecture is asked for candidates',
     dimensionPrompt(dims[2], cfg).includes('Also return candidates'));
 
-  // The classDef names are a cross-plugin contract with html-visualization's
-  // visualize-template.html, which colours each one. A rename here silently degrades
-  // every rendered report to structure-only marks.
+  // The procedures mark each diagram node with these names, and the report's Layout
+  // legend describes the structure marks. A rename must reach both.
   const marks = ['misplaced', 'dead', 'god', 'leak', 'deep'];
   const allProcedures = dims.map((d) => d.procedure).join('\n');
   const missingMarks = marks.filter((m) => !allProcedures.includes(`classDef ${m} `));

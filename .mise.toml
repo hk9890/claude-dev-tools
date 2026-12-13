@@ -9,12 +9,6 @@ description = "Run the full test suite (all plugins)"
 dir = "{{config_root}}"
 run = "bash tests/run-all.sh"
 
-[tasks.test-html]
-description = "Run html-visualization browser/server tests only"
-dir = "{{config_root}}"
-# Skipped suites (e.g. Playwright absent) are reported in the summary, not failures.
-run = "bash tests/run-all.sh html-visualization"
-
 [tasks.check-consistency]
 description = "Validate internal cross-references and version mirrors"
 dir = "{{config_root}}"
