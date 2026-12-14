@@ -71,9 +71,9 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    Done when you can name the subject in one sentence, list the files it touches, and say
    whether it is checked out here and whether `--fix` still holds.
 
-2. **Build the two absolute paths** from `SKILL_DIR`, the **base directory for this
-   skill** given when the skill loads. Both files sit at the plugin root, so the `../..`
-   climb is correct here:
+2. **Build the reference paths.** Build two absolute paths from `SKILL_DIR`, the **base
+   directory for this skill** given when the skill loads. Both files sit at the plugin
+   root, so the `../..` climb is correct here:
 
    - the procedure: `<SKILL_DIR>/../../references/rules-conformance.md`
    - the settled-or-open vocabulary: `<SKILL_DIR>/../../references/decision-split.md`
@@ -89,7 +89,9 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    the standard, each relative path joined as given to the "Base directory for this
    skill" line of that load. Run `ls` on each. Take every path from the load: where the
    skill is not installed, or a file is missing, stop and say the install is broken,
-   because `project-review` declares `instruction-writing` as a dependency.
+   because `project-review` declares `instruction-writing` as a dependency. Where the
+   load names no file as the standard, stop and say the installed `instruction-writing`
+   is older than this skill: update it.
 
    Done when `ls` printed both paths, and, where the subject has a doc file, each path of
    the doc standard.
@@ -112,9 +114,9 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    > --name-only <head>; report each command a document says to run as could not run:
    > the working tree is not the subject>`.
    >
-   > `<where step 2 took the doc standard:>` The subject changes doc files. The doc
-   > standard is `<each doc-standard path>`: read each in full, and apply it as the
-   > procedure's doc-standard item says.
+   > `<where step 2 took the doc standard, this paragraph; else leave it out:>` The
+   > subject changes doc files. The doc standard is `<each doc-standard path>`: read
+   > each in full, and apply it as the procedure's doc-standard item says.
    >
    > Verdict labels: `clean`, `minor issues`, `significant issues`, `broken`. `clean`
    > requires a genuine attempt to find a broken rule, not the absence of one.
@@ -138,7 +140,7 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    > recommendation.
 
    If the **Agent** tool is unavailable, run the procedure yourself — read the step-2
-   procedure path in full, apply it to the subject, produce the same sections, and state
+   procedure path in full, and each doc-standard path where step 2 took them, apply it to the subject, produce the same sections, and state
    that the review ran inline rather than on the reviewer agent.
 
    Done when the review carries one of the four verdict labels, every finding a grade, and
