@@ -3,7 +3,7 @@
 #
 # `mise run lint` and the CI shellcheck job both depend on this list. It must keep
 # catching extensionless shell scripts under a plugin's libexec/ without pulling in non-shell
-# libexec/ scripts (html-visualization's libexec/server.js, a Node script).
+# libexec/ scripts, such as a Node script.
 # The fixture case runs against a throwaway repository.
 set -uo pipefail
 
@@ -33,13 +33,6 @@ if [[ "$fixture_output" == "plugins/demo/libexec/tool" ]]; then
 else
   fail "fixture: expected plugins/demo/libexec/tool alone, got: $fixture_output"
 fi
-
-if grep -qF "plugins/html-visualization/libexec/server.js" <<<"$output"; then
-  fail "plugins/html-visualization/libexec/server.js (a Node script) should not be included"
-else
-  ok "non-shell libexec/ script is excluded"
-fi
-
 
 if grep -qF "tests/run-all.sh" <<<"$output"; then
   ok "an ordinary tracked *.sh file is still included"

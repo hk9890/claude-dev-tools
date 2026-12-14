@@ -185,7 +185,7 @@ const VERIFY_SCHEMA = {
 // One recommended action, tagged settled or open — the vocabulary is defined once in
 // references/decision-split.md at the plugin root. The split is the point: a developer
 // handed 14 undifferentiated actions has to re-derive which ones were ever in question,
-// and a form built from the flat list asks about settled bugs.
+// and questions built from the flat list ask about settled bugs.
 const ACTION_ITEMS = {
   type: 'object',
   properties: {
@@ -242,7 +242,7 @@ const REPORT_SCHEMA = {
     // so this ordering must match the numbering in report_markdown exactly.
     architecture_candidates: { type: 'array', items: CANDIDATE_ITEMS },
     // The standalone artifact: the whole review as a Markdown document with Mermaid
-    // diagrams. Written to a temp file by the skill; also the input for an HTML render.
+    // diagrams. Written to a temp file by the skill.
     report_markdown: { type: 'string' },
   },
   required: [
@@ -510,8 +510,7 @@ function missingDimensions(reviews, keys) {
 
 // ---------------------------------------------------------------------------
 // The markdown artifact — the standalone deliverable the skill writes to a temp
-// file, and the input for an optional HTML render. Specified inline rather than
-// in a reference file for the same reason the dimension procedures are: when the
+// file. Specified inline rather than in a reference file for the same reason the dimension procedures are: when the
 // Workflow tool is unavailable, the skill falls back to reading this file and
 // following it by hand, so everything it needs must live here.
 // ---------------------------------------------------------------------------

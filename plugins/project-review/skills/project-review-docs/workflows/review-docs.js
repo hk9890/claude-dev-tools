@@ -398,7 +398,7 @@ const REPORT_SCHEMA = {
           why_it_matters: { type: 'string' },
           recommended_action: { type: 'string' },
           // Settled or open — the vocabulary is defined once in references/decision-split.md
-          // at the plugin root. Without the split, a form built from findings[] asks the
+          // at the plugin root. Without the split, questions built from findings[] ask the
           // maintainer to approve fixing a doc that contradicts the code, spending attention
           // on a question that was never open. The three fields below make an open finding
           // answerable by someone who did not run the audit; JSON Schema cannot make them

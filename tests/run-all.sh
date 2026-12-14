@@ -6,7 +6,7 @@
 #
 # Usage:
 #   tests/run-all.sh                     # every plugin
-#   tests/run-all.sh html-visualization   # one plugin
+#   tests/run-all.sh project-review      # one plugin
 #
 # A suite exits 0 on pass, 1 on failure, 77 to skip (optional prerequisite absent).
 #

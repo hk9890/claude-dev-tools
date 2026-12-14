@@ -42,7 +42,7 @@ Depend on a specific technology only where the dependency is declared:
 
 - Another plugin → `dependencies` in `plugin.json` (below).
 - Another plugin, used only where it is installed → no entry: check that its skill is in the session's available skills, and state what the caller does without it. `worktree-flow:worktree-review` is the worked example: where `project-review-change` is absent, it reports the rules review as skipped.
-- A user-only skill of another plugin, offered to the user → no entry and no check, because a user-only skill is never in the available skills: print its slash command for the user to type, and name the plugin it needs. `project-review`'s `decision-split.md` is the worked example.
+- A user-only skill of another plugin, offered to the user → no entry and no check, because a user-only skill is never in the available skills: print its slash command for the user to type, and name the plugin it needs. `project-auto-work`'s `test-tests` is the worked example: its "Not covered" section offers `/project-review:project-review-codebase`.
 - A CLI tool or runtime → a load-time check that stops with guidance when it is missing (below).
 - A CLI tool used only where it is installed → check for it at the step that uses it, name the missing tool, and state what the caller does without it. `project-auto-work`'s triage is the worked example: without `taskmgr` it relays the report instead of filing it.
 - A whole platform that is the point of the plugin → name the plugin for it, so the constraint is visible before install. `keep-awake-linux` is the worked example: logind is the point of the plugin, and where `systemd-inhibit` is absent its mod holds nothing and says so once in a toast.
@@ -57,7 +57,7 @@ A call of another plugin's skill says in plain words what the caller wants, and 
 The harness auto-installs every plugin listed in `plugin.json`'s `dependencies` at the parent's scope, and chains enable/disable ([full behavior](https://code.claude.com/docs/en/plugin-dependencies)).
 
 - **Bare names only** — `"dependencies": ["instruction-writing"]`, with no version constraint ([decision 0001](decisions/0001-all-plugins-ship-under-one-version-and-one-repo-tag.md)). No test, script or CI job rejects a version constraint.
-- **A CLI tool is not a dependency** — `tasks` → `taskmgr`, `html-visualization` → `node`. The harness installs no binaries: check at skill load (Phase 0) and stop with guidance when absent.
+- **A CLI tool is not a dependency** — `tasks` → `taskmgr`, `tui-dev` → `kitty`. The harness installs no binaries: check at skill load (Phase 0) and stop with guidance when absent.
 
 ## Locating a plugin's own files at runtime
 
@@ -71,7 +71,7 @@ Every skill is loaded with a `Base directory for this skill: <absolute path>` li
 - Say in the skill that the plugin-root layout applies, or the `../..` reads as a mistake.
 - A workflow two skills launch sits in the plugin-root `references/`, as `project-auto-work`'s `triage.js` does. A plugin-root `workflows/` holds only a workflow launched by name ([decision 0003](decisions/0003-files-that-skills-of-one-plugin-share-live-at-the-plugin-root.md)).
 - An executable that two or more skills run sits in the plugin-root `libexec/` and runs by its path, never from `bin/` on PATH ([decision 0003](decisions/0003-files-that-skills-of-one-plugin-share-live-at-the-plugin-root.md)).
-- `html-visualization` is the worked example: its three mode skills climb `../..` to `references/` and `libexec/server.js`.
+- `project-auto-work` is the worked example: `test-app` and `test-tests` climb `../..` to `references/triage.md`, which runs `libexec/triage-plan.py`.
 - Never `find` the plugin: it can select a stale cached version. Print the path you build ([State across `Bash` calls](#state-across-bash-calls)).
 - `${CLAUDE_PLUGIN_ROOT}` is substituted in hook commands, `settings.json`, and a skill's `` !`…` `` lines and `allowed-tools`, and so is `${CLAUDE_SKILL_DIR}` in a skill — neither is in a `Bash` call's environment. `web-dev`'s `web-drive` runs `bash "${CLAUDE_SKILL_DIR}/scripts/playwright-guide.sh"` that way.
 - Stop and tell the user when a needed file is missing; never improvise a path.
@@ -92,7 +92,7 @@ Each `Bash` call starts a fresh shell: a variable a skill assigns in one call is
 
 - Print every value a later step needs — a path, a temp dir — and name it in later steps with one placeholder, defined at the step that prints it. `test-tests`' `<scratch>` is the worked example.
 - Make a scratch dir or temp file the file tools write to under the session scratchpad, or `${TMPDIR:-/tmp}` where the session has none: under `permissions.blockWritesOutsideWorkingDirectories` they cannot write to `/tmp`. `test-app`'s `<session-tmp>` is the worked example. A dir that a project's test suite runs in stays under `/tmp`, as `test-tests`' does: the long scratchpad path pushes a socket the suite binds past the 108-byte limit.
-- Stop a process started with `run_in_background` by calling `TaskStop` with the task id the start returned. No later shell holds its PID. `html-visualization`'s `serve.md` is the worked example.
+- Stop a process started with `run_in_background` by calling `TaskStop` with the task id the start returned. No later shell holds its PID. `web-dev`'s `references/start-app.md` is the worked example.
 
 ## Mods
 

@@ -16,9 +16,7 @@ The following files in this plugin are derived from
   simple ones, and the rule that a request for more is not an answer are locally authored
 - `skills/what-do-you-mean/SKILL.md` — adapted from the `wait-what` skill at
   [v1.2.0](https://github.com/mattpocock/skills/releases/tag/v1.2.0): the re-pitch prompt and
-  the description trace there. The word limit, the naming rule, and the hand-off to
-  `html-visualization` are locally authored, as is
-  `skills/what-do-you-mean/references/html-explanation.md`
+  the description trace there. The word limit and the naming rule are locally authored
 
 ## MIT License (mattpocock/skills)
 
