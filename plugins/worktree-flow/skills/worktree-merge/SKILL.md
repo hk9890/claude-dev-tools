@@ -14,6 +14,8 @@ argument-hint: "[pr-number]"
 
 With no argument, the PR is the one of the current branch's upstream, without the remote name: `git for-each-ref --format='%(upstream:short)' refs/heads/<branch>`, which still answers after the remote branch is deleted. `gh` finds a PR by the local branch name, and a push can use another one. With no upstream, or the default branch as upstream, ask for the PR number.
 
+Where `$ARGUMENTS` or the user's last reply holds more than a PR number, such as answers to the review's open questions (`go`, an item number), call the Skill tool with `worktree-flow:worktree-review <pr>` and those answers before step 1, even where it loaded earlier in this session: that skill applies them, runs the gates and drives again, and records the **Review** line. Go on with step 1 once it has run.
+
 ## 1. Check
 
 Stop and report at the first failure:
@@ -24,7 +26,7 @@ Stop and report at the first failure:
 - For an `OPEN` PR whose body has no **Review** line, report that no review is recorded, name `worktree-flow:worktree-review <pr>` as the way to review it, and ask the user whether to merge without one: the check holds on their yes.
 - For an `OPEN` PR, `mergeStateStatus` is not `DIRTY`, and not `UNKNOWN` a minute later. On `BEHIND`, run `gh pr update-branch <pr>`, then `git pull --ff-only` in the worktree.
 - For an `OPEN` PR, `gh pr checks <pr> --watch` shows no failed check. Where it prints `no checks reported` for a minute, the project has none. Then read `mergeStateStatus` again, because the base can move while the checks run. Apply the check above to it, and after an update watch the checks again. Stop where it is still `BLOCKED` a minute later: GitHub reports `BLOCKED` for a short time after the required checks finish, and a `BLOCKED` that lasts is a branch rule the PR does not meet.
-- For an `OPEN` PR whose body has a **Review** line, the review covers `headRefOid`. With `<through>` the commit after `through` in that line, in the worktree after `git fetch <remote> <base>`: `git merge-base --is-ancestor <through> <headRefOid>` exits 0, and each commit that `git log --format=%H <through>..<headRefOid> ^<remote>/<base>` prints is a merge whose `git show --remerge-diff --format= <commit>` prints nothing. Any other commit, or a non-zero exit, went in after the review: report it, and name `worktree-flow:worktree-review <pr>` as the way to review it. The **Review** line changes only through a run of that skill: leave it as it is.
+- For an `OPEN` PR whose body has a **Review** line, the review covers `headRefOid`. With `<through>` the commit after `through` in that line, in the worktree after `git fetch <remote> <base>`: `git merge-base --is-ancestor <through> <headRefOid>` exits 0, and each commit that `git log --format=%H <through>..<headRefOid> ^<remote>/<base>` prints is a merge whose `git show --remerge-diff --format= <commit>` prints nothing. Any other commit, or a non-zero exit, went in after the review: report it, and name `worktree-flow:worktree-review <pr>` as the way to review it. The **Review** line changes only through a run of that skill: leave it as it is. A **Review** line this session wrote outside a run of that skill covers nothing: report it the same way.
 
 Done when each check holds.
 
