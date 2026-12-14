@@ -32,8 +32,9 @@ Read, in this order:
    its own format marks it as accepted.
 8. **The doc standard**, where the caller names its files — the generic rules for
    agent-facing docs: which file owns what, and how each is written. It binds only the
-   subject's doc files: `AGENTS.md`, `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, and the
-   Markdown files under `docs/`. The project's own documents win over it: where one of
+   lines the subject wrote in its doc files: `AGENTS.md`, `CLAUDE.md`, `README.md`,
+   `CONTRIBUTING.md`, and the Markdown files under `docs/`. An older line of a changed
+   doc file draws no finding from it. The project's own documents win over it: where one of
    them allows what the standard forbids, the subject follows the project.
 
 A rule binds from whichever of these documents states it: a quality rule that sits in
@@ -76,8 +77,8 @@ the subject goes against. Two things are particular to it:
   change, that procedure is the duty.
 
 A rule of the doc standard binds like any other, and its quote is the standard's file,
-line and words. An action that moves content from one file to another is `open` whatever
-its grade: where content lives is the user's call. A fix that stays inside the file the
+line and words. An action of such a finding that moves content from one file to another
+is `open` whatever its grade: where content lives is the user's call. A fix that stays inside the file the
 subject changed, such as a private symbol replaced by its file's path, is tagged as any
 fix is.
 

@@ -81,10 +81,12 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    Run `ls` on both. Never `find` the plugin and never improvise either path: where a
    file is missing, stop and say the install is broken.
 
-   Where the step-1 file list holds a **doc file** — a file named `AGENTS.md`,
-   `CLAUDE.md`, `README.md` or `CONTRIBUTING.md`, or a Markdown file under `docs/` —
-   call the Skill tool with `instruction-writing:writing-project-docs`, even where it
-   loaded earlier in this session; where the call answers that the skill is already
+   Where the step-1 file list, or the same list taken again with `--no-renames` so that
+   a moved file also lists its old path, holds a **doc file** — a file named
+   `AGENTS.md`, `CLAUDE.md`, `README.md` or `CONTRIBUTING.md`, or a Markdown file under
+   `docs/` — call the Skill tool with `instruction-writing:writing-project-docs` and an
+   argument that says the caller wants only the files of the standard, for a read-only
+   review, with nothing to write, even where it loaded earlier in this session; where the call answers that the skill is already
    loaded, use that earlier load. The **doc standard** is each file that load names as
    the standard, each relative path joined as given to the "Base directory for this
    skill" line of that load. Run `ls` on each. Take every path from the load: where the
@@ -135,18 +137,22 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    > untagged — read `<the decision-split.md path>` for what the two mean. An entry is
    > `settled` only where every finding it names is proven, or where its action
    > costs nothing real and changes nothing a user types or relies on: say so in the
-   > entry. Every other entry is `open`. For each `open` entry also give the question,
+   > entry. Every other entry is `open`, and so is an entry that moves content from one
+   > file to another for a finding from the doc standard. For each `open` entry also give the question,
    > the real options including "leave it as is" where that is one, and your
    > recommendation.
 
    If the **Agent** tool is unavailable, run the procedure yourself — read the step-2
-   procedure path in full, and each doc-standard path where step 2 took them, apply it to the subject, produce the same sections, and state
-   that the review ran inline rather than on the reviewer agent.
+   procedure path in full, and each doc-standard path where step 2 took them, apply it
+   to the subject, produce the same sections, and state that the review ran inline
+   rather than on the reviewer agent.
 
    Done when the review carries one of the four verdict labels, every finding a grade, and
    every action a tag. An untagged action counts as `open`, and so does a `settled` one
    that names a finding not graded `proven` without the no-cost claim the prompt asks
-   for: its question is whether to apply it as stated. Where the
+   for: its question is whether to apply it as stated. A `settled` action that moves
+   content from one file to another, for a finding from the doc standard, counts as
+   `open` too. Where the
    reviewer reports no standard to measure against, relay that and end the run.
 
 4. **Relay the review.** Surface the agent's verdict and findings as it wrote them; do not
