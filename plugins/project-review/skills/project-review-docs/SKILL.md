@@ -1,6 +1,6 @@
 ---
 name: project-review-docs
-description: "Audit of a project's docs for gaps, misplaced content, contradictions, dead links, and whether agents can and do actually use them; judges the docs as documents, and the audit never opens the code; reports fixes, applies the ones the user approves, and records each placement, size or gap finding the user declines as a decision."
+description: "Audit of a project's docs for gaps, misplaced content, contradictions, dead links, and whether agents can and do actually use them; judges the docs as documents, and never checks the docs against the code; reports fixes, applies the ones the user approves, and records each placement, size or gap finding the user declines as a decision."
 user-invocable: true
 disable-model-invocation: true
 argument-hint: "[low|medium|high|ultra] [path]"
