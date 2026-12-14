@@ -132,7 +132,11 @@ workflow returns a structured report; relay it, then apply what the user approve
 
    On either path, stop: steps 6 and 7 do not run.
 
-   Once relayed, follow `<SKILL_DIR>/../../references/decision-split.md`
+   Once relayed, take each open finding whose options turn on a fact in the code (it says to
+   check the code first, or an option holds only if the code does something): read the code,
+   and make the option the fact picks its recommendation, with the `file:line`. A finding
+   that asks which of a doc and a decision record is in force, or whose option edits a
+   record, stays the user's call. Then follow `<SKILL_DIR>/../../references/decision-split.md`
    over the open findings. "The docs audit" is what was reviewed.
 
    Done when every open item has been put to the user and the settled batch has been named.
