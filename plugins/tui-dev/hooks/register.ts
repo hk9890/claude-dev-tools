@@ -239,15 +239,26 @@ function allOwnSockets(args: string[], valueFlags: Set<string>, flag: string, id
 // `--single-instance` hands the program to a kitty that already runs, the user's own among them.
 const SINGLE_INSTANCE = /^(?:-1|--single-instance(?:=.*)?)$/
 
-// kitty may print its version or help, and kitten may show the keys it reads: neither reaches a
-// window or another kitty. Remote control reaches only this session's tui-live kitty, and a kitty
+// A redirection, such as the `2>` that a `2>&1` leaves before the `&`, is no argument.
+const REDIRECTION = /^(?:\d*|&)[<>]/
+
+const isOnlyHelp = (args: string[]) => {
+  const words = args.filter(arg => !REDIRECTION.test(arg))
+
+  return words.length === 1 && (words[0] === '--help' || words[0] === '-h')
+}
+
+// kitty may print its version or help, a kitten or remote control its help, and kitten may show
+// the keys it reads: none of them reaches a window or another kitty. Remote control reaches only this session's tui-live kitty, and a kitty
 // starts unasked only as that one.
 function kittyVerdict(words: string, id: string) {
   const args = argsOf(words, IS_KITTY)
   const isKitten = /kitten$/.test(plain(words.split(/\s+/)[0] ?? ''))
   const kitten = isKitten ? args[0] : args[0] === '+kitten' ? args[1] : undefined
+  const command = kitten ?? (args[0] === '@' ? '@' : undefined)
+  const afterCommand = command === undefined ? [] : args.slice(args.indexOf(command) + 1)
 
-  if (HELP.has(args[0] ?? '') || kitten === 'show-key') {
+  if (HELP.has(args[0] ?? '') || kitten === 'show-key' || isOnlyHelp(afterCommand)) {
     return undefined
   }
 
