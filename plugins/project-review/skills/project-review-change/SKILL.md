@@ -81,7 +81,18 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    Run `ls` on both. Never `find` the plugin and never improvise either path: where a
    file is missing, stop and say the install is broken.
 
-   Done when `ls` printed both paths.
+   Where the step-1 file list holds a **doc file** — a file named `AGENTS.md`,
+   `CLAUDE.md`, `README.md` or `CONTRIBUTING.md`, or a Markdown file under `docs/` —
+   call the Skill tool with `instruction-writing:writing-project-docs`, even where it
+   loaded earlier in this session; where the call answers that the skill is already
+   loaded, use that earlier load. The **doc standard** is each file that load names as
+   the standard, each relative path joined as given to the "Base directory for this
+   skill" line of that load. Run `ls` on each. Take every path from the load: where the
+   skill is not installed, or a file is missing, stop and say the install is broken,
+   because `project-review` declares `instruction-writing` as a dependency.
+
+   Done when `ls` printed both paths, and, where the subject has a doc file, each path of
+   the doc standard.
 
 3. **Invoke the reviewer.** Use the **Agent** tool with `subagent_type`
    `project-review:project-reviewer` — that agent carries the adversarial posture, the
@@ -100,6 +111,10 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    > else with git show <head>:<path>, git grep <pattern> <head> and git ls-tree -r
    > --name-only <head>; report each command a document says to run as could not run:
    > the working tree is not the subject>`.
+   >
+   > `<where step 2 took the doc standard:>` The subject changes doc files. The doc
+   > standard is `<each doc-standard path>`: read each in full, and apply it as the
+   > procedure's doc-standard item says.
    >
    > Verdict labels: `clean`, `minor issues`, `significant issues`, `broken`. `clean`
    > requires a genuine attempt to find a broken rule, not the absence of one.

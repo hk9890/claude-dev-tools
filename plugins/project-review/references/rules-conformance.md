@@ -30,6 +30,11 @@ Read, in this order:
    folder, and read each record whose name bears on what the subject changes. Every record
    in `docs/decisions/` is in force; in a folder under another name, a record binds where
    its own format marks it as accepted.
+8. **The doc standard**, where the caller names its files — the generic rules for
+   agent-facing docs: which file owns what, and how each is written. It binds only the
+   subject's doc files: `AGENTS.md`, `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, and the
+   Markdown files under `docs/`. The project's own documents win over it: where one of
+   them allows what the standard forbids, the subject follows the project.
 
 A rule binds from whichever of these documents states it: a quality rule that sits in
 `CODING.md` is checked like one in `REVIEWING.md`.
@@ -69,6 +74,12 @@ the subject goes against. Two things are particular to it:
   and leaves the record as it was has an unfinished duty: the folder holds the decisions
   in force, so the change replaces the record. Where the project states how its records
   change, that procedure is the duty.
+
+A rule of the doc standard binds like any other, and its quote is the standard's file,
+line and words. An action that moves content from one file to another is `open` whatever
+its grade: where content lives is the user's call. A fix that stays inside the file the
+subject changed, such as a private symbol replaced by its file's path, is tagged as any
+fix is.
 
 Walk the documents for duties deliberately. A duty is discharged somewhere the subject
 does not touch, so nothing in the code under review points at it — this is the half a
