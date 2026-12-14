@@ -118,7 +118,9 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    >
    > `<where step 2 took the doc standard, this paragraph; else leave it out:>` The
    > subject changes doc files. The doc standard is `<each doc-standard path>`: read
-   > each in full, and apply it as the procedure's doc-standard item says.
+   > each in full, and apply it as the procedure's doc-standard item says. An entry
+   > that moves content from one file to another, for a finding from the doc standard,
+   > is `open`.
    >
    > Verdict labels: `clean`, `minor issues`, `significant issues`, `broken`. `clean`
    > requires a genuine attempt to find a broken rule, not the absence of one.
@@ -137,8 +139,7 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    > untagged — read `<the decision-split.md path>` for what the two mean. An entry is
    > `settled` only where every finding it names is proven, or where its action
    > costs nothing real and changes nothing a user types or relies on: say so in the
-   > entry. Every other entry is `open`, and so is an entry that moves content from one
-   > file to another for a finding from the doc standard. For each `open` entry also give the question,
+   > entry. Every other entry is `open`. For each `open` entry also give the question,
    > the real options including "leave it as is" where that is one, and your
    > recommendation.
 

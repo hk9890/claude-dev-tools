@@ -33,9 +33,9 @@ Read, in this order:
 8. **The doc standard**, where the caller names its files — the generic rules for
    agent-facing docs: which file owns what, and how each is written. It binds only the
    lines the subject wrote in its doc files: `AGENTS.md`, `CLAUDE.md`, `README.md`,
-   `CONTRIBUTING.md`, and the Markdown files under `docs/`. An older line of a changed
-   doc file draws no finding from it. The project's own documents win over it: where one of
-   them allows what the standard forbids, the subject follows the project.
+   `CONTRIBUTING.md`, and the Markdown files under `docs/`. The project's own documents
+   win over it: where one of them allows what the standard forbids, the subject follows
+   the project.
 
 A rule binds from whichever of these documents states it: a quality rule that sits in
 `CODING.md` is checked like one in `REVIEWING.md`.
