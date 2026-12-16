@@ -666,6 +666,26 @@ async function main() {
   truthy('decisions: without the file the synthesis makes no tool calls',
     deep.prompts[deep.prompts.length - 1].includes('make no tool calls'));
 
+  // The rules review holds doc changes to the standard only where docs/REVIEWING.md carries
+  // the doc rule, so the audit asks REVIEWING.md for it and reports a missing REVIEWING.md;
+  // a private layout is a delta to a repo that may not follow the standard, and gets neither.
+  const reviewingFile = { path: 'docs/REVIEWING.md', classification: 'canonical', canonical_name: 'REVIEWING.md', metrics };
+  const synthesisOf = (run) => run.prompts[run.prompts.length - 1];
+  truthy('doc rule: a repo without docs/REVIEWING.md gets the missing-home finding',
+    synthesisOf(deep).includes('This repo has no docs/REVIEWING.md'));
+  truthy('doc rule: without the file no batch asks for the rule', !deep.prompts.some((p) => p.includes('C. DOC RULE')));
+  const withReviewing = await runAudit({ manifest: { ...manifest, files: [...manifest.files, reviewingFile] } });
+  truthy('doc rule: docs/REVIEWING.md is asked whether it carries the rule',
+    withReviewing.prompts.some((p) => p.includes('C. DOC RULE')));
+  truthy('doc rule: with docs/REVIEWING.md the synthesis raises no missing-home finding',
+    !synthesisOf(withReviewing).includes('This repo has no docs/REVIEWING.md'));
+  const privateNoReviewing = await runAudit({ manifest: { ...manifest, private: true } });
+  truthy('doc rule: a private layout without docs/REVIEWING.md gets no missing-home finding',
+    !synthesisOf(privateNoReviewing).includes('This repo has no docs/REVIEWING.md'));
+  const privateReviewing = await runAudit({ manifest: { ...manifest, private: true, files: [...manifest.files, reviewingFile] } });
+  truthy('doc rule: a private docs/REVIEWING.md is not asked for the rule',
+    !privateReviewing.prompts.some((p) => p.includes('C. DOC RULE')));
+
   const withDoc = await runAudit({
     manifest: {
       ...manifest,
