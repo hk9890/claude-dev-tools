@@ -1,0 +1,129 @@
+import { expect, test } from 'claude-code/testing'
+import type { On } from 'claude-code'
+
+// Stands for the host: the agents `$.agent.list()` names, and an engine that runs each tool call
+// that reaches it. `r1` is a reviewer the Agent tool started, `g1` a general-purpose agent.
+function host(on: On) {
+  const seen = { ran: [] as string[] }
+
+  on('agent.list', () => ({
+    value: [
+      { id: 'r1', type: 'project-review:project-reviewer' },
+      { id: 'g1', type: 'general-purpose' },
+    ] as never,
+  }))
+  on('agent.spawn', ($, e) => ({ agentId: e.subagentType === 'project-review:project-reviewer' ? 'w1' : 'w2', model: 'opus' }))
+  on('tool.call', ($, e) => {
+    seen.ran.push(String(e.command))
+
+    return { result: 'ok' }
+  })
+
+  return seen
+}
+
+// Each changes git state. The first is the command the reviewer ran in the replay.
+const DENIED = [
+  'cd /tmp/replay/with-rule && git checkout -q 28763b2e 2>/dev/null; git status --short | head -3',
+  'git switch main',
+  'git reset --hard HEAD~1',
+  'git restore docs/x.md',
+  'git stash',
+  'git stash push -m wip',
+  'git commit -m "x"',
+  'git -C /tmp/repo checkout main',
+  'git -c core.pager=cat --no-pager reset HEAD',
+  'git fetch origin',
+  'git pull --ff-only',
+  'git merge feature',
+  'git rebase main',
+  'git cherry-pick abc',
+  'git clean -fd',
+  'git add -A',
+  'git worktree add /tmp/x HEAD',
+  'git branch feature',
+  'git branch -D feature',
+  'git tag v1',
+  'git tag -a v1 -m "release"',
+  'git update-ref refs/heads/x HEAD',
+  'ls && git push origin HEAD',
+  'X=$(git checkout main)',
+  'env GIT_PAGER=cat git checkout main',
+]
+
+// Each reads git state and leaves it as it was.
+const ALLOWED = [
+  'git status --porcelain',
+  'git diff base...head',
+  'git log --oneline --grep "checkout"',
+  'git show 28763b2e:docs/RUNNING.md',
+  'git grep -n checkout 28763b2e -- docs',
+  'git ls-tree -r --name-only HEAD',
+  'git stash list',
+  'git worktree list',
+  'git branch --show-current',
+  'git branch -a',
+  'git branch --contains abc',
+  'git tag -l "v*"',
+  'git tag',
+  'git rev-parse HEAD',
+  'echo "git checkout main"',
+  "cat <<'EOF'\ngit checkout main\nEOF",
+  'mise run test',
+]
+
+for (const command of DENIED) {
+  test(`denies the reviewer: ${command}`, async ($, on) => {
+    const seen = host(on)
+
+    const answer = await $.tool.call({ tool: 'Bash', command, agentId: 'r1' })
+
+    expect(answer.deny).toContain('read-only')
+    expect(seen.ran).toEqual([])
+  })
+}
+
+for (const command of ALLOWED) {
+  test(`lets the reviewer read: ${command}`, async ($, on) => {
+    const seen = host(on)
+
+    await $.tool.call({ tool: 'Bash', command, agentId: 'r1' })
+
+    expect(seen.ran).toEqual([command])
+  })
+}
+
+test('lets another agent change git state', async ($, on) => {
+  const seen = host(on)
+
+  await $.tool.call({ tool: 'Bash', command: 'git checkout main', agentId: 'g1' })
+
+  expect(seen.ran).toEqual(['git checkout main'])
+})
+
+test('lets the main loop change git state', async ($, on) => {
+  const seen = host(on)
+
+  await $.tool.call({ tool: 'Bash', command: 'git checkout main' })
+
+  expect(seen.ran).toEqual(['git checkout main'])
+})
+
+test('denies a reviewer that a spawn named and the agent list does not', async ($, on) => {
+  const seen = host(on)
+
+  await $.agent.spawn({ prompt: 'review', subagentType: 'project-review:project-reviewer' })
+  const answer = await $.tool.call({ tool: 'Bash', command: 'git checkout main', agentId: 'w1' })
+
+  expect(answer.deny).toContain('read-only')
+  expect(seen.ran).toEqual([])
+})
+
+test('lets another spawned agent change git state', async ($, on) => {
+  const seen = host(on)
+
+  await $.agent.spawn({ prompt: 'work', subagentType: 'general-purpose' })
+  await $.tool.call({ tool: 'Bash', command: 'git checkout main', agentId: 'w2' })
+
+  expect(seen.ran).toEqual(['git checkout main'])
+})
