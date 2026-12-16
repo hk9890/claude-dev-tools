@@ -55,7 +55,8 @@ script deciding what counts as a claim, which is guessing.
      optional and never reports one missing. One exception: the rules review holds doc
      changes to the standard only where `docs/REVIEWING.md` carries the rule that asks
      for it, so `REVIEWING.md` is asked whether it has that rule, and synthesis reports
-     a missing `REVIEWING.md` as the rule's missing home.
+     a missing `REVIEWING.md` as the rule's missing home. A private layout gets neither:
+     its docs are a delta to a repository that may not follow the standard.
    - *The rest*: `README.md` and `CONTRIBUTING.md` serve humans, `AGENTS.md` is the router
      itself and is judged for trigger edges, and a non-standard doc is judged for
      canonical-topic placement. `CLAUDE.md` is excluded — the manifest checks its invariant

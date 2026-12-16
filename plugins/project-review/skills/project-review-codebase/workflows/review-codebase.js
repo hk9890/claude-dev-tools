@@ -464,8 +464,9 @@ function rulesProcedure(rulesFile) {
     `3. EVERY DECISION RECORD BEARS. Over one change the procedure reads the records that bear on what the change ` +
     `touches; over the tree, read every record. Your findings carry no settled-or-open tag, so start the finding of a ` +
     `tree that goes against a record with "AGAINST A DECISION RECORD": the stage that tags the actions reads that mark.\n` +
-    `4. SKIP A STANDARD A DOCUMENT NAMES (the procedure's item 8). It binds the lines a change wrote; over the tree ` +
-    `that is every doc, which project-review-docs audits against the same standard.\n\n` +
+    `4. SKIP THE DOC STANDARD, instruction-writing:writing-project-docs, where a document names it under the ` +
+    `procedure's item 8: over the tree it binds every doc, which project-review-docs audits against the same ` +
+    `standard. Apply any other standard a document names as the procedure says.\n\n` +
     `SEVERITY: weight by what the violation costs today, not by the fact that a rule was broken. Old, load-bearing ` +
     `code that contradicts a rule everyone has since ignored is a signal the DOCUMENT is wrong — say so and route it ` +
     `to the docs review rather than demanding the code change.\n\n` +

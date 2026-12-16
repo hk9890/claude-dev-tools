@@ -32,12 +32,14 @@ Read, in this order:
    its own format marks it as accepted.
 8. **A standard a project document names**, such as a skill that `REVIEWING.md` says to
    load for doc changes. Call the Skill tool with it and an argument that says the review
-   only reads its standard, even where it loaded earlier in this session, and read in
-   full each file the load names as its standard. It binds only
-   the kind of change the naming document states, and only the lines the subject wrote.
-   The project's own documents win over it: where one of them allows what the standard
-   forbids, the subject follows the project. Where the skill is not installed, report the
-   standard as could not load — never pass over it in silence.
+   only reads its standard, even where it loaded earlier in this session, and read in full
+   each file the load names as its standard. It binds only the kind of change the naming
+   document states, and only the lines the subject wrote and the name and place of each
+   file it created or moved. Take the naming document from the base too: where the subject
+   removes it, or its naming, apply the base's naming to the subject and report the
+   removal as a broken rule. The project's own documents win over it: where one of them
+   allows what the standard forbids, the subject follows the project. Where the skill is
+   not installed, report the standard as could not load — never pass over it in silence.
 
 A rule binds from whichever of these documents states it: a quality rule that sits in
 `CODING.md` is checked like one in `REVIEWING.md`.
