@@ -29,7 +29,7 @@ Read what the project already carries and record two lists.
 
 **Present** — which of `README.md`, `AGENTS.md`, `CLAUDE.md` exist, and every file under `docs/`. Read each one against what the standard says it holds and leaves to other files, and note each breach for step 4. Also note whether `docs/decisions/` holds a record, and any folder of decision records in another format (a MADR or Nygard ADR folder, say): steps 3 and 4 read that note, and the files of that other-format folder take part in no contract check.
 
-**Earned** — which canonical topics the repo has real local guidance for. A topic is *earned* only where the repo holds the evidence below; a topic doc for anything else would be hollow, which the standard rules out.
+**Earned** — which canonical topics the repo has real local guidance for. A topic is *earned* only where the repo holds the evidence below, or where its row says earned by default; a topic doc for anything else would be hollow, which the standard rules out.
 
 | Topic doc | Earned by |
 |---|---|
@@ -39,7 +39,7 @@ Read what the project already carries and record two lists.
 | `TESTING.md` | a test suite, a test task, a lint or format gate, or a CI job that runs one |
 | `RELEASING.md` | a release workflow, a publish or tag script, or a version manifest the project bumps |
 | `CHANGE-WORKFLOW.md` | a PR template, commit hooks, branch protection, or a stated commit/branch convention |
-| `REVIEWING.md` | always: it carries the doc rule the standard requires; beyond it, a review rule or a source-wide convention — comments, naming, error handling — where no tool checks it and a generic reviewer could not guess it |
+| `REVIEWING.md` | earned by default: it carries the doc rule the standard requires; beyond it, a review rule or a source-wide convention — comments, naming, error handling — where no tool checks it and a generic reviewer could not guess it |
 | `RUNNING.md` | an entrypoint a human starts by hand — CLI, server, app |
 | `MONITORING.md` | logs, metrics, traces, or usage data the project produces and someone reads |
 | `decisions/` | a decision the repo states together with its reason — in a code comment or a `git log` message body, or a PR description `gh` can read — that meets the standard's `docs/decisions/` contract |
@@ -88,10 +88,9 @@ Where it exits non-zero otherwise, relay its `error:` line, or the shell's messa
 
 ## Private mode
 
-Private mode changes steps 1–4 in five places. `<private>` is `<git toplevel>/<folder>`: `<git toplevel>` is what `git rev-parse --show-toplevel` prints, and `<folder>` stands on the setup's last line, `folder  <folder>`:
+Private mode changes steps 1–4 in four places. `<private>` is `<git toplevel>/<folder>`: `<git toplevel>` is what `git rev-parse --show-toplevel` prints, and `<folder>` stands on the setup's last line, `folder  <folder>`:
 
 - The standard's rules for a private doc set govern where each file goes.
-- Step 2 reads the repository's own `AGENTS.md`, `CLAUDE.md` and `docs/` as the base, and `<private>/AGENTS.md` and the files under `<private>/docs/` as **Present**, and its decision-record note reads `<private>/docs/decisions/`. A topic is earned only for what the base lacks.
+- Step 2 reads the repository's own `AGENTS.md`, `CLAUDE.md` and `docs/` as the base, and `<private>/AGENTS.md` and the files under `<private>/docs/` as **Present**, and its decision-record note reads `<private>/docs/decisions/`. A topic is earned only for what the base lacks, and a private `REVIEWING.md` only by a review rule or a source-wide convention the base lacks, which it holds with no doc rule: the repository's own docs need not follow the standard.
 - Step 3 writes topic docs and decision records into `<private>/docs/` and never `README.md` or `CLAUDE.md`. Add the route of each new doc to `<private>/AGENTS.md`, leave its other lines as they are, and commit the result in the `<private>` repository.
-- The `REVIEWING.md` row is earned as in the table but without "always", and a private `REVIEWING.md` carries no doc rule: the repository's own docs need not follow the standard.
 - Step 4 checks routes in `<private>/AGENTS.md` only, and names `/project-review:project-review-docs <private>` for the full audit.
