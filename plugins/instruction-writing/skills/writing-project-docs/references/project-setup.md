@@ -12,10 +12,12 @@ boundaries** below):
 - `docs/` topic files — durable repo-specific operating guidance; see the topic set below.
 - `CLAUDE.local.md` (optional, personal) — per-user local context; gitignored.
 
-**Every `docs/` topic file is optional** — create one only when the repository has real
-local guidance for that topic. No topic doc is ever reported missing; the canonical names
-below are the names to *use* when you document a topic, not a required set. Only the
-root steering files (`README.md`, `AGENTS.md`, `CLAUDE.md`) are required.
+**Every `docs/` topic file is optional but one** — create one only when the repository has
+real local guidance for that topic. No topic doc is ever reported missing; the canonical
+names below are the names to *use* when you document a topic, not a required set. Only the
+root steering files (`README.md`, `AGENTS.md`, `CLAUDE.md`) are required, and
+`docs/REVIEWING.md`, which carries the doc rule that holds doc changes to this standard
+(its block below).
 
 ## Canonical topic set
 
@@ -34,8 +36,8 @@ docs/
 ```
 
 - `docs/decisions/` is the one canonical tree (its block below).
-- If a reusable skill fully covers a topic with no local delta, route to that skill from `AGENTS.md` and write no topic doc for it.
-- A doc whose **content** is a canonical topic but sits under a **non-canonical name** (anywhere under `docs/` or at the repo root) is a defect: rename it to the canonical name when that slot is empty, or link it from the canonical doc when the slot is filled. Content-driven — the review never invents a doc for an absent topic.
+- If a reusable skill fully covers a topic with no local delta, route to that skill from `AGENTS.md` and write no topic doc for it. Writing docs is the exception: it gets no route to `instruction-writing:writing-project-docs`, because the doc rule in `docs/REVIEWING.md` applies the standard at review.
+- A doc whose **content** is a canonical topic but sits under a **non-canonical name** (anywhere under `docs/` or at the repo root) is a defect: rename it to the canonical name when that slot is empty, or link it from the canonical doc when the slot is filled. Content-driven — the review never invents a doc for an absent topic, `docs/REVIEWING.md` and its doc rule aside.
 
 ## File ownership boundaries
 

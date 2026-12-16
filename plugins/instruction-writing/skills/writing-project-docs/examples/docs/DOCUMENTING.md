@@ -1,8 +1,9 @@
 # Documenting
 
-How documentation is written in this repository. For the generic standard — which file owns what,
-and the authoring rules — call the Skill tool with `instruction-writing:writing-project-docs`; this
-file records only the local delta, and wins where the two conflict.
+How documentation is written in this repository. The generic standard — which file owns what,
+and the authoring rules — is `instruction-writing:writing-project-docs`, which the review applies
+([REVIEWING.md](REVIEWING.md)); this file records only the local delta, and wins where the two
+conflict.
 
 ## Gates
 

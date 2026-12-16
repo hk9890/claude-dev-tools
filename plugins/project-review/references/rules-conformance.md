@@ -36,7 +36,8 @@ Read, in this order:
    full each file the load names as its standard. It binds only
    the kind of change the naming document states, and only the lines the subject wrote.
    The project's own documents win over it: where one of them allows what the standard
-   forbids, the subject follows the project.
+   forbids, the subject follows the project. Where the skill is not installed, report the
+   standard as could not load — never pass over it in silence.
 
 A rule binds from whichever of these documents states it: a quality rule that sits in
 `CODING.md` is checked like one in `REVIEWING.md`.
