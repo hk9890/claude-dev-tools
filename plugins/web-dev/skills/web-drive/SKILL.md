@@ -37,7 +37,7 @@ These rules win over the guide above, and over a project skill or doc that drive
 
 ## Start the app
 
-Skip this where the page is a file, or a URL the user or the caller gave: that is `<url>`. Else read `<base directory for this skill>/../../references/start-app.md` and follow it.
+Where the page is a file, given as a path or a `file://` URL, its `file://` URL is `<url>`: before `open`, write `{"allowUnrestrictedFileAccess": true}` to `<scratch>/.playwright/cli.config.json`, and `close` a browser this session already has open, since the key takes effect at `open`. Without it, playwright-cli answers `Access to "file:" protocol is blocked`. Delete that file when you are done with the file page: the key lets every later page of the session read the user's files. Else, where the user or the caller gave a URL, that is `<url>`. Else read `<base directory for this skill>/../../references/start-app.md` and follow it.
 
 ## Record each feature
 

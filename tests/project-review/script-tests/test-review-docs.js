@@ -778,6 +778,8 @@ async function main() {
   truthy('records: a record set against itself, another record or a doc is open, never settled for the record',
     treeSynthesis.includes('OPEN sets a decision record against itself, another record or another doc') &&
     treeSynthesis.includes('being a record does not make it the right side'));
+  truthy('records: a fix that changes a record\'s decision is open, never settled',
+    treeSynthesis.includes("changes a decision record's decision (removes or replaces a rejected option"));
   truthy('records: a record that contradicts itself or another record stays major or above',
     treeSynthesis.includes('a record contradicts itself, another record or another doc stays at major or above'));
   eq('records: a set under the context budget is read by the doc batches, and raw says so', true, tree.ret.raw.records_as_context);

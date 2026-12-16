@@ -1,6 +1,6 @@
 ---
 name: project-review-docs
-description: "Audit of a project's docs for gaps, misplaced content, contradictions, dead links, and whether agents can and do actually use them; judges the docs as documents, and the audit never opens the code; reports fixes, applies the ones the user approves, and records each placement, size or gap finding the user declines as a decision."
+description: "Audit of a project's docs for gaps, misplaced content, contradictions, dead links, and whether agents can and do actually use them; judges the docs as documents, and never checks the docs against the code; reports fixes, applies the ones the user approves, and records each placement, size or gap finding the user declines as a decision."
 user-invocable: true
 disable-model-invocation: true
 argument-hint: "[low|medium|high|ultra] [path]"
@@ -108,7 +108,7 @@ workflow returns a structured report; relay it, then apply what the user approve
      not `HEAD`.
 
 5. Relay the report. The workflow returns `{ report: { verdict, headline, findings[], … }, raw, … }`,
-   under `result` in its task output file — surface `.report`, and do not re-derive it.
+   under `result` in its task output file — surface `.report`, and do not re-derive it beyond the code read below.
    `raw.not_reviewed` names any file no review agent reported back on; when it is
    non-empty, say which files went unreviewed, whatever the report says. Each finding is tagged `settled`
    or `open` — read `<SKILL_DIR>/../../references/decision-split.md`
@@ -132,10 +132,17 @@ workflow returns a structured report; relay it, then apply what the user approve
 
    On either path, stop: steps 6 and 7 do not run.
 
-   Once relayed, follow `<SKILL_DIR>/../../references/decision-split.md`
-   over the open findings. "The docs audit" is what was reviewed.
+   Before you put the open findings to the user, take each open finding whose options turn
+   on a fact in the code (it says to check the code first, or an option holds only if the
+   code does something): read the code, and make the option the fact picks its
+   recommendation, with the `file:line`. A finding that asks which of a doc and a decision
+   record is in force, or whose option edits a record, keeps the review's recommendation.
+   Then follow `<SKILL_DIR>/../../references/decision-split.md` over the open findings.
+   "The docs audit" is what was reviewed.
 
-   Done when every open item has been put to the user and the settled batch has been named.
+   Done when each open finding that turns on a fact in the code carries the recommendation
+   that fact picks, every open item has been put to the user, and the settled batch has been
+   named.
 
 6. Apply what the user approved. After the user's reply, call the Skill tool with
    `instruction-writing:writing-project-docs`, even where it loaded earlier in this session,
