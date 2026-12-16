@@ -22,7 +22,7 @@ Every route below is **mandatory, not advisory**. Load the document BEFORE the f
 
 ### Writing project docs
 
-**MUST call the Skill tool with `instruction-writing:writing-project-docs` before creating `AGENTS.md`, `CLAUDE.md`, `README.md`, or ANY file under `docs/`, or moving content from one of them to another.** It owns which file may carry what, and the authoring rules `/project-review-docs` audits against. An edit inside one file needs no load: the rules review checks every doc change against the standard.
+**MUST call the Skill tool with `instruction-writing:writing-project-docs` before creating `AGENTS.md`, `CLAUDE.md`, `README.md`, or ANY file under `docs/`, or moving content from one of them to another.** It owns which file may carry what, and the authoring rules `/project-review-docs` audits against.
 
 ### Writing skills
 

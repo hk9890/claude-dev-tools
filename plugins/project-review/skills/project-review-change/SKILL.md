@@ -84,19 +84,24 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    Where the step-1 file list, or the same list taken again with `--no-renames` so that
    a moved file also lists its old path, holds a **doc file** — a file named
    `AGENTS.md`, `CLAUDE.md`, `README.md` or `CONTRIBUTING.md`, or a Markdown file under
-   `docs/` — call the Skill tool with `instruction-writing:writing-project-docs` and an
-   argument that says the caller wants only the files of the standard, for a read-only
-   review, with nothing to write, even where it loaded earlier in this session; where the call answers that the skill is already
-   loaded, use that earlier load. The **doc standard** is each file that load names as
-   the standard, each relative path joined as given to the "Base directory for this
-   skill" line of that load. Run `ls` on each. Take every path from the load: where the
+   `docs/` — and the project **adopted the doc standard**, that is, the subject's tree
+   (as in step 1) has a `docs/DOCUMENTING.md`, or an `AGENTS.md` or `CLAUDE.md` that
+   names `writing-project-docs`: call the Skill tool with
+   `instruction-writing:writing-project-docs` and an argument that says the caller wants
+   only the files of the standard, for a read-only review, with nothing to write, even
+   where it loaded earlier in this session; where the call answers that the skill is
+   already loaded, use that earlier load. Where the subject has a doc file and the
+   project did not adopt the standard, take no load, and say in step 4 that the review
+   did not apply the doc standard, with that reason. The **doc standard** is each file
+   that load names as the standard, each relative path joined as given to the "Base
+   directory for this skill" line of that load. Run `ls` on each. Take every path from the load: where the
    skill is not installed, or a file is missing, stop and say the install is broken,
    because `project-review` declares `instruction-writing` as a dependency. Where the
    load names no file as the standard, stop and say the installed `instruction-writing`
    is older than this skill: update it.
 
    Done when `ls` printed both paths, and, where the subject has a doc file, each path of
-   the doc standard.
+   the doc standard or the reason it was not taken.
 
 3. **Invoke the reviewer.** Use the **Agent** tool with `subagent_type`
    `project-review:project-reviewer` — that agent carries the adversarial posture, the
