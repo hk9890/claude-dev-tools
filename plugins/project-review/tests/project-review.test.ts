@@ -98,6 +98,9 @@ const ALLOWED = [
   'git symbolic-ref HEAD',
   'git tag -v v1',
   'git hash-object x',
+  'git notes',
+  'git submodule',
+  'git bisect',
 ]
 
 for (const command of DENIED) {

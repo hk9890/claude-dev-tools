@@ -23,12 +23,14 @@ const WRITE_ACTIONS: Record<string, string[]> = {
   remote: ['add', 'remove', 'rm', 'rename', 'set-url', 'set-head', 'set-branches', 'prune', 'update'],
 }
 
-// Subcommands that write unless their first word names a read.
-const READ_ACTIONS: Record<string, string[]> = {
-  bisect: ['log', 'visualize', 'view', 'terms'],
-  notes: ['list', 'show'],
+// Subcommands that write unless their first word names a read. A bare `git notes` lists, a bare
+// `git submodule` shows the status and a bare `git bisect` prints its usage; a bare `git stash`
+// saves the work.
+const READ_ACTIONS: Record<string, (string | undefined)[]> = {
+  bisect: [undefined, 'log', 'visualize', 'view', 'terms'],
+  notes: [undefined, 'list', 'show'],
   stash: ['list', 'show'],
-  submodule: ['status', 'summary', 'foreach'],
+  submodule: [undefined, 'status', 'summary', 'foreach'],
 }
 
 // `git apply` writes unless it only reports; `git hash-object` writes only with -w;
@@ -60,7 +62,6 @@ function writes(sub: string, args: string[]) {
     return true
   }
 
-  // A bare `git stash` saves the work; a bare `git worktree` only prints its usage.
   if (sub in READ_ACTIONS) {
     return !READ_ACTIONS[sub].includes(args[0])
   }
@@ -77,6 +78,7 @@ function writes(sub: string, args: string[]) {
     return args.includes('-d') || args.includes('--delete') || args.filter(a => !a.startsWith('-')).length >= 2
   }
 
+  // A bare `git worktree` only prints its usage.
   if (sub === 'worktree') {
     return args[0] !== undefined && args[0] !== 'list'
   }
@@ -148,8 +150,10 @@ function gitWrites(command: string) {
 }
 
 export const register: Register = on => {
-  // A workflow's agents carry ids that `$.agent.list()` does not name: the spawn records them.
-  // A reload forgets them, and the list still names every reviewer the Agent tool started.
+  // A workflow agent started with the reviewer type carries an id that `$.agent.list()` does not
+  // name: the spawn records it. A reload forgets it, and the list still names every reviewer the
+  // Agent tool started. This plugin's own workflows start their agents with no type, so their
+  // prompt alone holds them to the contract.
   const reviewers = new Set<string>()
 
   on('agent.spawn', async ($, e, next) => {
