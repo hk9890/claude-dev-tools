@@ -31,7 +31,7 @@ Each is a condition to check on the diff.
 - **Command names.** A name registered with `$.command.register` leads with the plugin's domain word (`tasks-board`).
 - **Guard wording.** A change to what a plugin's guard hook asks, denies or allows updates every line under `plugins/`, in `README.md` and in `docs/` that names that verdict.
 - **Mod footprint.** A mod runs unsandboxed, so it reaches only the `$` namespaces its feature needs; the `calls:` line `claude plugin validate` prints is the footprint a user audits before installing.
-- **Minimum version of a mod.** The `README.md` row of a mod says "needs Claude Code 2.1.287+".
+- **Minimum version of a mod.** The `README.md` row of a mod says "needs Claude Code <version>+", with the oldest version whose mod API the mod uses: 2.1.287 where it uses nothing newer.
 
 ## Out of scope / non-blocking
 
