@@ -44,6 +44,7 @@ MONOGRAMS = {
     'tui-dev': 'TU',
     'go-dev': 'GO',
     'ts-dev': 'TS',
+    'status-line': 'ST',
 }
 
 GLYPHS = {
