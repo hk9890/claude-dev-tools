@@ -71,9 +71,9 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    Done when you can name the subject in one sentence, list the files it touches, and say
    whether it is checked out here and whether `--fix` still holds.
 
-2. **Build the reference paths.** Build two absolute paths from `SKILL_DIR`, the **base
-   directory for this skill** given when the skill loads. Both files sit at the plugin
-   root, so the `../..` climb is correct here:
+2. **Build the two absolute paths** from `SKILL_DIR`, the **base directory for this
+   skill** given when the skill loads. Both files sit at the plugin root, so the `../..`
+   climb is correct here:
 
    - the procedure: `<SKILL_DIR>/../../references/rules-conformance.md`
    - the settled-or-open vocabulary: `<SKILL_DIR>/../../references/decision-split.md`
@@ -81,33 +81,7 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    Run `ls` on both. Never `find` the plugin and never improvise either path: where a
    file is missing, stop and say the install is broken.
 
-   Then decide on the doc standard. A **doc file** is the root `AGENTS.md`, `CLAUDE.md`,
-   `README.md` or `CONTRIBUTING.md`, or a Markdown file under the root `docs/`. Look for
-   one in the step-1 file list, and in the same list taken again with `--no-renames`, so
-   that a moved file also lists its old path. The project **adopted the doc standard**
-   where the subject's tree (as in step 1) has a root `docs/DOCUMENTING.md`, or a root
-   `AGENTS.md` or `CLAUDE.md` that contains the text `writing-project-docs`; the private
-   `AGENTS.md` that `CLAUDE.local.md` imports, and a `docs/DOCUMENTING.md` beside it,
-   count the same way.
-
-   - **No doc file:** take no doc standard.
-   - **A doc file, not adopted:** take no doc standard, and keep the reason for step 4.
-   - **A doc file, adopted:** call the Skill tool with
-     `instruction-writing:writing-project-docs` and an argument that says the caller
-     wants only the files of the standard, for a read-only review, with nothing to
-     write, even where it loaded earlier in this session; where the call answers that
-     the skill is already loaded, use that earlier load. The **doc standard** is each
-     file that load names as the standard, each relative path joined as given to the
-     "Base directory for this skill" line of that load. Run `ls` on each.
-
-   Take every doc-standard path from the load: where the skill is not installed, or a
-   file is missing, stop and say the install is broken, because `project-review`
-   declares `instruction-writing` as a dependency. Where the load names no file as the
-   standard, stop and say the installed `instruction-writing` is older than this skill:
-   update it.
-
-   Done when `ls` printed both paths, and, where the subject has a doc file, each path of
-   the doc standard or the reason it was not taken.
+   Done when `ls` printed both paths.
 
 3. **Invoke the reviewer.** Use the **Agent** tool with `subagent_type`
    `project-review:project-reviewer` — that agent carries the adversarial posture, the
@@ -126,10 +100,6 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    > else with git show <head>:<path>, git grep <pattern> <head> and git ls-tree -r
    > --name-only <head>; report each command a document says to run as could not run:
    > the working tree is not the subject>`.
-   >
-   > `<where step 2 took the doc standard, this paragraph; else leave it out:>` The
-   > subject changes doc files. The doc standard is `<each doc-standard path>`: read
-   > each in full, and apply it as the procedure's doc-standard item says.
    >
    > Verdict labels: `clean`, `minor issues`, `significant issues`, `broken`. `clean`
    > requires a genuine attempt to find a broken rule, not the absence of one.
@@ -153,30 +123,27 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    > recommendation.
 
    If the **Agent** tool is unavailable, run the procedure yourself — read the step-2
-   procedure path in full, and each doc-standard path where step 2 took them, apply it
-   to the subject, produce the same sections, and state that the review ran inline
-   rather than on the reviewer agent.
+   procedure path in full, apply it to the subject, produce the same sections, and state
+   that the review ran inline rather than on the reviewer agent.
 
    Done when the review carries one of the four verdict labels, every finding a grade, and
    every action a tag. An untagged action counts as `open`, and so does a `settled` one
    that names a finding not graded `proven` without the no-cost claim the prompt asks
    for: its question is whether to apply it as stated. A `settled` action that moves
-   content from one file to another, for a finding from the doc standard, counts as
-   `open` too. Where the reviewer reports no standard to measure against, relay that and
-   end the run.
+   content from one file to another, for a finding from a standard that a project
+   document names, counts as `open` too. Where the reviewer reports no standard to
+   measure against, relay that and end the run.
 
 4. **Relay the review.** Surface the agent's verdict and findings as it wrote them; do not
-   re-derive or re-label them. Then follow the step-2 `decision-split.md` path
+   re-derive or re-label them. Then follow `<SKILL_DIR>/../../references/decision-split.md`
    over the actions, in the groups step 3 ended on — "this change" is what was reviewed.
    With `--fix`, say that step 5 applies the settled batch now; keep the reference's
-   words on the "go" items. Where step 2 took no doc standard for a subject with a doc
-   file, say so, with its reason.
+   words on the "go" items.
 
    For a "did you really check X?" follow-up, **re-run the skill**; never answer from the
    review text alone.
 
-   Done when every open item has been put to the user, the settled batch has been named,
-   and any doc standard step 2 did not take has been named with its reason.
+   Done when every open item has been put to the user and the settled batch has been named.
 
 5. **Apply the settled batch**, with `--fix` only. Without it the run ends at step 4.
 

@@ -52,7 +52,10 @@ script deciding what counts as a claim, which is guessing.
    - *Use case*: a canonical topic doc that exists is judged as by an agent arriving to do
      that work rather than to audit a file — can it actually code from `CODING.md`? A use
      case whose doc is absent is not reviewed, because the standard makes topic docs
-     optional and never reports one missing.
+     optional and never reports one missing. One exception: the rules review holds doc
+     changes to the standard only where `docs/REVIEWING.md` carries the rule that asks
+     for it, so `REVIEWING.md` is asked whether it has that rule, and synthesis reports
+     a missing `REVIEWING.md` as the rule's missing home.
    - *The rest*: `README.md` and `CONTRIBUTING.md` serve humans, `AGENTS.md` is the router
      itself and is judged for trigger edges, and a non-standard doc is judged for
      canonical-topic placement. `CLAUDE.md` is excluded — the manifest checks its invariant

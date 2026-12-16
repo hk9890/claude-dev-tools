@@ -30,11 +30,12 @@ Read, in this order:
    folder, and read each record whose name bears on what the subject changes. Every record
    in `docs/decisions/` is in force; in a folder under another name, a record binds where
    its own format marks it as accepted.
-8. **The doc standard**, where the caller names its files — the generic rules for
-   agent-facing docs: which file owns what, and how each is written. It binds only the
-   lines the subject wrote in its doc files: the root `AGENTS.md`, `CLAUDE.md`,
-   `README.md` or `CONTRIBUTING.md`, or a Markdown file under the root `docs/`. The
-   project's own documents win over it: where one of them allows what the standard
+8. **A standard a project document names**, such as a skill that `REVIEWING.md` says to
+   load for doc changes. Call the Skill tool with it and an argument that says the review
+   only reads its standard, even where it loaded earlier in this session, and read in
+   full each file the load names as its standard. It binds only
+   the kind of change the naming document states, and only the lines the subject wrote.
+   The project's own documents win over it: where one of them allows what the standard
    forbids, the subject follows the project.
 
 A rule binds from whichever of these documents states it: a quality rule that sits in
@@ -76,7 +77,7 @@ the subject goes against. Two things are particular to it:
   in force, so the change replaces the record. Where the project states how its records
   change, that procedure is the duty.
 
-A rule of the doc standard binds like any other, and its quote is the standard's file,
+A rule of a named standard binds like any other, and its quote is the standard's file,
 line and words. An action of such a finding that moves content from one file to another
 is `open` whatever its grade: where content lives is the user's call.
 
