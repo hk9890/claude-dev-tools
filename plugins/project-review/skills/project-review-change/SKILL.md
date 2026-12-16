@@ -91,14 +91,13 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    only the files of the standard, for a read-only review, with nothing to write, even
    where it loaded earlier in this session; where the call answers that the skill is
    already loaded, use that earlier load. Where the subject has a doc file and the
-   project did not adopt the standard, take no load, and say in step 4 that the review
-   did not apply the doc standard, with that reason. The **doc standard** is each file
-   that load names as the standard, each relative path joined as given to the "Base
-   directory for this skill" line of that load. Run `ls` on each. Take every path from the load: where the
-   skill is not installed, or a file is missing, stop and say the install is broken,
-   because `project-review` declares `instruction-writing` as a dependency. Where the
-   load names no file as the standard, stop and say the installed `instruction-writing`
-   is older than this skill: update it.
+   project did not adopt the standard, take no load, and keep the reason for step 4. The
+   **doc standard** is each file that load names as the standard, each relative path
+   joined as given to the "Base directory for this skill" line of that load. Run `ls` on
+   each. Take every path from the load: where the skill is not installed, or a file is
+   missing, stop and say the install is broken, because `project-review` declares
+   `instruction-writing` as a dependency. Where the load names no file as the standard,
+   stop and say the installed `instruction-writing` is older than this skill: update it.
 
    Done when `ls` printed both paths, and, where the subject has a doc file, each path of
    the doc standard or the reason it was not taken.
@@ -165,12 +164,14 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    re-derive or re-label them. Then follow `<SKILL_DIR>/../../references/decision-split.md`
    over the actions, in the groups step 3 ended on — "this change" is what was reviewed.
    With `--fix`, say that step 5 applies the settled batch now; keep the reference's
-   words on the "go" items.
+   words on the "go" items. Where step 2 took no doc standard for a subject with a doc
+   file, say so, with its reason.
 
    For a "did you really check X?" follow-up, **re-run the skill**; never answer from the
    review text alone.
 
-   Done when every open item has been put to the user and the settled batch has been named.
+   Done when every open item has been put to the user, the settled batch has been named,
+   and any doc standard step 2 did not take has been named with its reason.
 
 5. **Apply the settled batch**, with `--fix` only. Without it the run ends at step 4.
 

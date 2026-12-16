@@ -78,9 +78,9 @@ the subject goes against. Two things are particular to it:
 
 A rule of the doc standard binds like any other, and its quote is the standard's file,
 line and words. An action of such a finding that moves content from one file to another
-is `open` whatever its grade: where content lives is the user's call. A fix that stays inside the file the
-subject changed, such as a private symbol replaced by its file's path, is tagged as any
-fix is.
+is `open` whatever its grade: where content lives is the user's call. A fix that stays
+inside the file the subject changed, such as a private symbol replaced by its file's
+path, is tagged as any fix is.
 
 Walk the documents for duties deliberately. A duty is discharged somewhere the subject
 does not touch, so nothing in the code under review points at it — this is the half a
