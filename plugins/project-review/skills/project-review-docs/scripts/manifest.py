@@ -64,8 +64,8 @@ _RECORD_HEADING_RE = re.compile(r"^# ([0-9]{4}): \S")
 _RECORD_STATUS_RE = re.compile(r"^(?:[>*_\-\s]*(?:Status|Date)\b[*_\s]*:|#+\s*(?:Status|Date)\s*$)")
 _RECORD_REPLACES_RE = re.compile(r"^[>*_\-\s]*Replaces\b([^:]*)")
 # Canonical topics under docs/, in topic-set order: the topic files, then the tree.
-# ALL OPTIONAL: create one only when there is real local guidance; none is ever
-# reported missing. The names are canonical — use them if you document the topic —
+# ALL OPTIONAL: create one only when there is real local guidance; this script reports
+# none missing (the docs audit itself reports a missing REVIEWING.md). The names are canonical — use them if you document the topic —
 # but presence is never required.
 CANONICAL_DOCS = [
     "OVERVIEW.md", "CODING.md", "DOCUMENTING.md", "TESTING.md", "RELEASING.md",
@@ -469,7 +469,7 @@ def build(repo_root):
     claude = private_import(repo_root) if private else claude_md_invariant(repo_root)
 
     # Missing canonical: only the required root files. Every docs/ topic doc is
-    # optional (created when needed), so none is ever reported missing.
+    # optional here (created when needed); the audit reports a missing REVIEWING.md itself.
     required = PRIVATE_REQUIRED if private else CANONICAL_ROOT
     if claude["present"] and not private:
         present_canonical.add("CLAUDE.md")

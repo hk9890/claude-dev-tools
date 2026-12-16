@@ -12,10 +12,12 @@ boundaries** below):
 - `docs/` topic files — durable repo-specific operating guidance; see the topic set below.
 - `CLAUDE.local.md` (optional, personal) — per-user local context; gitignored.
 
-**Every `docs/` topic file is optional** — create one only when the repository has real
-local guidance for that topic. No topic doc is ever reported missing; the canonical names
-below are the names to *use* when you document a topic, not a required set. Only the
-root steering files (`README.md`, `AGENTS.md`, `CLAUDE.md`) are required.
+**Every `docs/` topic file is optional but one** — create one only when the repository has
+real local guidance for that topic. No topic doc but `docs/REVIEWING.md` is ever reported missing; the canonical
+names below are the names to *use* when you document a topic, not a required set. Only the
+root steering files (`README.md`, `AGENTS.md`, `CLAUDE.md`) are required, and
+`docs/REVIEWING.md`, which carries the doc rule that holds doc changes to this standard
+(its block below).
 
 ## Canonical topic set
 
@@ -34,8 +36,8 @@ docs/
 ```
 
 - `docs/decisions/` is the one canonical tree (its block below).
-- If a reusable skill fully covers a topic with no local delta, route to that skill from `AGENTS.md` and write no topic doc for it.
-- A doc whose **content** is a canonical topic but sits under a **non-canonical name** (anywhere under `docs/` or at the repo root) is a defect: rename it to the canonical name when that slot is empty, or link it from the canonical doc when the slot is filled. Content-driven — the review never invents a doc for an absent topic.
+- If a reusable skill fully covers a topic with no local delta, route to that skill from `AGENTS.md` and write no topic doc for it. Writing docs is the exception: it gets no route to `instruction-writing:writing-project-docs`, because the doc rule in `docs/REVIEWING.md` applies the standard at review.
+- A doc whose **content** is a canonical topic but sits under a **non-canonical name** (anywhere under `docs/` or at the repo root) is a defect: rename it to the canonical name when that slot is empty, or link it from the canonical doc when the slot is filled. Content-driven — the review never invents a doc for an absent topic, `docs/REVIEWING.md` and its doc rule aside.
 
 ## File ownership boundaries
 
@@ -164,6 +166,7 @@ rest (*Economy*). Two exclusions bind every `docs/` topic block below, `docs/dec
 - **Audience**: AI agents, when they review a PR or a diff — the reviewer, whose job is to make a working change clean and to check that it holds.
 - **Inside**: the repo's quality rules — how finished code must look (style no tool checks, comments, naming) and the must-check rules for what it has to withstand — each written as a condition a reviewer can check on the diff, with the correct form stated, so that a finding has one fix; plus review priorities and out-of-scope / non-blocking conventions. All of it is the **local delta** the generic `project-review-*` skills cannot know: state only what is local and link the skills (*Local delta*).
 - **Not inside**: generic review checklists (those live in the `project-review-*` skills); what a change needs in order to work — where code goes, which mechanism it uses (→`docs/CODING.md`); the text of a rule a tool checks (→ that tool's configuration).
+- **Doc rule**: a project that follows this standard states here the quality rule that holds its doc changes to it: the doc files it covers, and that the reviewer calls the Skill tool with `instruction-writing:writing-project-docs` and an argument that says the review only reads its standard, and applies the standard to the lines the change wrote and to the name and place of each doc it creates or moves. Without it the rules review does not hold doc changes to the standard.
 - **Reach**: a rule here is applied only where a review runs. When that is — before a PR, before a merge — is `docs/CHANGE-WORKFLOW.md`'s to state.
 - **Precedence**: where local policy conflicts with a skill's default lens, the local rule wins.
 - Example: [../examples/docs/REVIEWING.md](../examples/docs/REVIEWING.md)
@@ -200,5 +203,6 @@ The same set for a repository the user cannot commit to, kept in files git never
 - **A delta.** The repository's own `AGENTS.md`, `CLAUDE.md` and `docs/` load or route as they are, and stay unchanged. A private doc holds only what they lack, and links to the repository file it builds on (`[the coding rules](../../docs/CODING.md)`) rather than repeat it.
 - **Links resolve from the file that holds them.** Claude Code shows an imported file with its absolute path, so a link in `<private>/AGENTS.md` reaches the checkout's `<private>/docs/` from a worktree too. A link into the repository reaches the main checkout's copy, so in a worktree read that file in the worktree.
 - **Ignored outside the repository.** `CLAUDE.local.md` and `<private>/` are in the user's global gitignore. `.worktreeinclude` is there or in the checkout's `.git/info/exclude`, where the setup adds it. None of them goes in the repository's `.gitignore`.
+- **Review rules only.** A private `docs/REVIEWING.md` holds the review rules the repository's docs lack, and no doc rule: the repository's own docs need not follow this standard.
 - **Versioned locally.** `<private>/` is its own git repository with no remote.
 - **Scratch beside the set.** Every other file at the top of `<private>/` is outside the set.

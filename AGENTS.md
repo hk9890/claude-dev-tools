@@ -20,10 +20,6 @@ Every route below is **mandatory, not advisory**. Load the document BEFORE the f
 
 **MUST read the records in [docs/decisions/](docs/decisions/) that bear on the change before editing `.claude-plugin/marketplace.json`, a `plugins/*/.claude-plugin/plugin.json`, `scripts/check-internal-consistency.py`, `plugins/tui-dev/hooks/register.ts`, `plugins/tui-dev/skills/tui-live/SKILL.md`, or the frontmatter of a `SKILL.md`, or adding a skill, or adding or moving a file under a plugin-root `references/`, `libexec/`, `bin/` or `workflows/`.** Each holds a decision in force, and a change against one is the user's call — name the record and ask.
 
-### Writing project docs
-
-**MUST call the Skill tool with `instruction-writing:writing-project-docs` before creating or editing `AGENTS.md`, `CLAUDE.md`, `README.md`, or ANY file under `docs/`.** It owns which file may carry what, and the authoring rules `/project-review-docs` audits against.
-
 ### Writing skills
 
 **MUST call the Skill tool with `instruction-writing:writing-skills` before creating or editing a `SKILL.md`, a file it bundles or shares, or a file under a plugin's `agents/`, even where it loaded earlier in this session.** It owns the invocation choice, the listing entry, the information hierarchy, and pruning.

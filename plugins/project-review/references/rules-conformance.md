@@ -70,6 +70,11 @@ the subject goes against. Two things are particular to it:
   in force, so the change replaces the record. Where the project states how its records
   change, that procedure is the duty.
 
+A rule of a standard that a project document names, such as the doc standard a
+`REVIEWING.md` rule holds doc changes to, binds like any other; its quote is the
+standard's file, line and words. An action of such a finding that moves content from one
+file to another is `open` whatever its grade: where content lives is the user's call.
+
 Walk the documents for duties deliberately. A duty is discharged somewhere the subject
 does not touch, so nothing in the code under review points at it — this is the half a
 general code review cannot see, and it is not found by waiting to trip over it.
