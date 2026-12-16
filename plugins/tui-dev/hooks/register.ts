@@ -244,10 +244,12 @@ const SINGLE_INSTANCE = /^(?:-1|--single-instance(?:=.*)?)$/
 const REDIRECTION = /(?<=^|\s)\d*(?:<<<|<<-?|<>|>>|>\||[<>])\s*\S*/g
 
 const isOnlyHelp = (args: string[]) => args.length === 1 && (args[0] === '--help' || args[0] === '-h')
+// kitty runs a kitten named by a path or a .py file as the user's own Python, help flag or not.
+const isCustomKitten = (name: string) => name.includes('/') || name.endsWith('.py')
 
-// kitty may print its version or help, a kitten or remote control its help, and kitten may show
-// the keys it reads: none of them reaches a window or another kitty. Remote control reaches only
-// this session's tui-live kitty, and a kitty starts unasked only as that one.
+// kitty may print its version or help, a built-in kitten or remote control its help, and kitten
+// may show the keys it reads: none of them reaches a window or another kitty. Remote control
+// reaches only this session's tui-live kitty, and a kitty starts unasked only as that one.
 function kittyVerdict(words: string, id: string) {
   const args = argsOf(words, IS_KITTY)
   const isKitten = /kitten$/.test(plain(words.split(/\s+/)[0] ?? ''))
@@ -256,7 +258,8 @@ function kittyVerdict(words: string, id: string) {
   const shellArgs = argsOf(words.replace(REDIRECTION, ' '), IS_KITTY)
   const afterCommand = command === undefined ? [] : shellArgs.slice(shellArgs.indexOf(command) + 1)
 
-  if (HELP.has(args[0] ?? '') || kitten === 'show-key' || isOnlyHelp(afterCommand)) {
+  const isHelpOnly = !isCustomKitten(command ?? '') && isOnlyHelp(afterCommand)
+  if (HELP.has(args[0] ?? '') || kitten === 'show-key' || isHelpOnly) {
     return undefined
   }
 

@@ -3,7 +3,7 @@ name: worktree-merge
 description: "Merge a green PR, or take one already merged, then remove its worktree, update the default branch, delete the merged branches, and close the issues it resolved."
 user-invocable: true
 disable-model-invocation: true
-argument-hint: "[pr-number]"
+argument-hint: "[pr-number] [answers]"
 ---
 
 **Merge the PR and clean up after it:** $ARGUMENTS
@@ -14,7 +14,7 @@ argument-hint: "[pr-number]"
 
 With no argument, the PR is the one of the current branch's upstream, without the remote name: `git for-each-ref --format='%(upstream:short)' refs/heads/<branch>`, which still answers after the remote branch is deleted. `gh` finds a PR by the local branch name, and a push can use another one. With no upstream, or the default branch as upstream, ask for the PR number.
 
-Where `$ARGUMENTS` or the user's last reply holds more than a PR number, such as answers to the review's open questions (`go`, an item number), call the Skill tool with `worktree-flow:worktree-review <pr>` and those answers before step 1, even where it loaded earlier in this session: that skill applies them, runs the gates and drives again, and records the **Review** line. Go on with step 1 once it has run.
+Where `$ARGUMENTS` or the user's last reply holds more than a PR number, such as answers to the review's open questions (`go`, an item number), call the Skill tool with `worktree-flow:worktree-review <pr>` and those answers before step 1, even where it loaded earlier in this session: that skill applies them, runs the gates and drives again, and records the **Review** line. Go on with step 1 once it has run, applied the answers and kept no open question; else stop and report its items.
 
 ## 1. Check
 

@@ -68,6 +68,8 @@ const ASKED: Array<[string, string]> = [
   ['kitty @ > -h', OWN_KITTY],
   ['kitten @ < --help', OWN_KITTY],
   ["kitten panel '>' --help", WINDOW],
+  ['kitty +kitten ./x.py --help', WINDOW],
+  ['kitten ~/kittens/x.py -h', WINDOW],
   ['kitten @ send-text -- --to unix:/run/user/1000/tui-live/tui-live-s1.sock', OWN_KITTY],
   ['kitten @ send-text hi --to unix:/run/user/1000/tui-live/tui-live-s1.sock', OWN_KITTY],
   ['tui-dev-tt --network --session claude-s1 run --env DISPLAY=:0 -- kitten @ ls', "user's display"],
