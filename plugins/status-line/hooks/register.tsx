@@ -303,7 +303,7 @@ function encodeBranch(branch: string) {
 
 // The script the command status line ran; where it is missing, the render falls back to sessionWeekly.
 async function loadUsage($: EngineInterface) {
-  const configDir = (await $.env.get('CLAUDE_CONFIG_DIR')) ?? `${await $.env.get('HOME')}/.claude`
+  const configDir = (await $.env.get('CLAUDE_CONFIG_DIR')) || `${await $.env.get('HOME')}/.claude`
   const reading = await readUsageScript($, `${configDir}/scripts/usage-limits`)
   await update($, usage, () => reading)
 }
