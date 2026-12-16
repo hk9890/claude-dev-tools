@@ -74,7 +74,7 @@ const INPUT_TOOLS = String.raw`${PATH}(?:xdotool|wtype|ydotool|xte)`
 const DISPLAY_TOOLS = String.raw`${PATH}(?:Xephyr|Xnest|Xvfb|Xwayland|xvfb-run|sway|gnome-shell|mutter|weston|cage)`
 const CONTAINER = String.raw`${PATH}(?:docker|podman)`
 
-const WATCHED = new RegExp(String.raw`(?=(${LEAD}(?:${TUI_TEST}|${TUI_DEV_TT}|${KITTY}|${INPUT_TOOLS}|${DISPLAY_TOOLS}|${CONTAINER})(?![\w./-])[^;&|]*))`, 'g')
+const WATCHED = new RegExp(String.raw`(?=(${LEAD}(?:${TUI_TEST}|${TUI_DEV_TT}|${KITTY}|${INPUT_TOOLS}|${DISPLAY_TOOLS}|${CONTAINER})(?![\w./-])(?:[^;&|]|(?<=[<>])&|&(?=>))*))`, 'g')
 const anchored = (tool: string) => new RegExp(String.raw`^${tool}(?![\w./-])`)
 const IS_TUI_TEST = anchored(TUI_TEST)
 const IS_TUI_DEV_TT = anchored(TUI_DEV_TT)
@@ -239,15 +239,31 @@ function allOwnSockets(args: string[], valueFlags: Set<string>, flag: string, id
 // `--single-instance` hands the program to a kitty that already runs, the user's own among them.
 const SINGLE_INSTANCE = /^(?:-1|--single-instance(?:=.*)?)$/
 
-// kitty may print its version or help, and kitten may show the keys it reads: neither reaches a
-// window or another kitty. Remote control reaches only this session's tui-live kitty, and a kitty
-// starts unasked only as that one.
+// A redirection and its target: the shell takes them out of the arguments. One that starts a
+// quoted word is that word's text, an argument, and so is a process substitution, `<(` or `>(`.
+const REDIRECTION = /(?<=^|\s)(?:\d*|&)(?:<<<|<<-?|<>|>>|>\||[<>])(?!\()\s*\S*/g
+
+const isOnlyHelp = (args: string[]) => args.length === 1 && (args[0] === '--help' || args[0] === '-h')
+// kitty's own kittens. kitty runs any other name as the user's own Python, help flag or not.
+const BUILT_IN_KITTENS = new Set([
+  'ask', 'broadcast', 'choose_files', 'choose_fonts', 'clipboard', 'command_palette', 'desktop_ui', 'diff', 'dnd',
+  'hints', 'hyperlinked_grep', 'icat', 'notify', 'pager', 'panel', 'query_terminal', 'quick_access_terminal',
+  'remote_file', 'resize_window', 'show_key', 'ssh', 'themes', 'transfer', 'unicode_input',
+])
+const isBuiltIn = (command: string) => command === '@' || BUILT_IN_KITTENS.has(command.replaceAll('-', '_'))
+
+// kitty may print its version or help, a built-in kitten or remote control its help, and kitten
+// may show the keys it reads: none of them reaches a window or another kitty. Remote control
+// reaches only this session's tui-live kitty, and a kitty starts unasked only as that one.
 function kittyVerdict(words: string, id: string) {
-  const args = argsOf(words, IS_KITTY)
+  const args = argsOf(words.replace(REDIRECTION, ' '), IS_KITTY)
   const isKitten = /kitten$/.test(plain(words.split(/\s+/)[0] ?? ''))
   const kitten = isKitten ? args[0] : args[0] === '+kitten' ? args[1] : undefined
+  const command = kitten ?? (args[0] === '@' ? '@' : undefined)
+  const afterCommand = command === undefined ? [] : args.slice(args.indexOf(command) + 1)
 
-  if (HELP.has(args[0] ?? '') || kitten === 'show-key') {
+  const isHelpOnly = isBuiltIn(command ?? '') && isOnlyHelp(afterCommand)
+  if (HELP.has(args[0] ?? '') || kitten === 'show-key' || isHelpOnly) {
     return undefined
   }
 
