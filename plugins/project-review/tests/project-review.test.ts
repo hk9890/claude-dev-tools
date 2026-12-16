@@ -138,6 +138,10 @@ const ALLOWED = [
   'git sparse-checkout list',
   'git config --get-color color.diff.new blue',
   'gh pr view 342 --json files',
+  // A reviewer's command block that ran in a replay: `git tag | tail -3` lists tags.
+  'cd /repo; R="git grep -nE"\necho "--RULE_GREY"; $R "RULE_GREY" | cat\necho "--version"; grep -n \'"version"\' package.json; git tag | tail -3\necho "--0025"; git show abc:docs/x.md | wc -l',
+  'git branch -a | grep main',
+  'git stash list; git log -1',
 ]
 
 for (const command of DENIED) {

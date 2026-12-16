@@ -125,7 +125,9 @@ const GH = /(?:^|\/)gh$/
 // Global options that take the next word as their value.
 const GIT_VALUE_OPTION = /^(?:-C|-c|--git-dir|--work-tree|--namespace|--super-prefix|--config-env|--attr-source)$/
 const SUBSTITUTION = /\$\(([^()]*)\)|`([^`]*)`/
-const BREAK = /[\s;&|(){}<>!]+/
+// A command ends at a separator, a pipe or a newline; inside one, these split words.
+const SEPARATOR = /[;&|\n]+/
+const BREAK = /[\s(){}<>!]+/
 
 // The command lines the shell runs: the line itself, with a backslash-newline joined and each
 // command substitution in it read as a line of its own, innermost first.
@@ -149,9 +151,11 @@ function commandLines(command: string) {
 function gitWrites(command: string) {
   const found: string[] = []
 
-  for (const line of commandLines(command)) {
-    // A format atom such as `%(refname:short)` is one word, not a subshell.
-    const words = line.replace(/%\([^)]*\)/g, '%').split(BREAK).map(w => w.replace(/["'\\]/g, '')).filter(Boolean)
+  // A format atom such as `%(refname:short)` is one word, not a subshell.
+  const segments = commandLines(command).flatMap(line => line.replace(/%\([^)]*\)/g, '%').split(SEPARATOR))
+
+  for (const segment of segments) {
+    const words = segment.split(BREAK).map(w => w.replace(/["'\\]/g, '')).filter(Boolean)
 
     words.forEach((word, start) => {
       if (GH.test(word) && GH_WRITES.some(([noun, verb]) => words[start + 1] === noun && words[start + 2] === verb)) {

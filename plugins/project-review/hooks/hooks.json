@@ -1,4 +1,6 @@
 {
-  "description": "Denies the project-review reviewer agent each git command that changes git state, such as checkout, reset, stash or commit, and names the read-only form; every other agent's commands pass",
-  "modules": ["./register.ts"]
+  "description": "Denies the project-review reviewer agent, and each agent it starts, every git command that changes git state, such as checkout, reset, stash or commit, and names the read-only form; every other agent's commands pass",
+  "modules": [
+    "./register.ts"
+  ]
 }
