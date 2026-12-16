@@ -55,6 +55,14 @@ const DENIED = [
   'git remote add up https://example.com/x.git',
   'git config user.name x',
   'git config --unset user.name',
+  'git config set user.name x',
+  'git stage x',
+  'git read-tree HEAD',
+  'git hash-object -w x',
+  'git symbolic-ref HEAD refs/heads/x',
+  'git apply x.patch',
+  'git notes add -m x',
+  'git submodule update',
 ]
 
 // Each reads git state and leaves it as it was.
@@ -81,6 +89,15 @@ const ALLOWED = [
   'git remote -v',
   'git config --get user.name',
   'git config -f .gitmodules --get-regexp path',
+  'git config get user.name',
+  'git config --get-regexp a b',
+  'git notes list',
+  'git submodule status',
+  'git bisect log',
+  'git apply --check x.patch',
+  'git symbolic-ref HEAD',
+  'git tag -v v1',
+  'git hash-object x',
 ]
 
 for (const command of DENIED) {
@@ -108,6 +125,32 @@ test('lets another agent change git state', async ($, on) => {
   const seen = host(on)
 
   await $.tool.call({ tool: 'Bash', command: 'git checkout main', agentId: 'g1' })
+
+  expect(seen.ran).toEqual(['git checkout main'])
+})
+
+test('denies the reviewer a git write through Monitor', async ($, on) => {
+  const seen = host(on)
+
+  const answer = await $.tool.call({ tool: 'Monitor', command: 'git fetch --all', agentId: 'r1' } as never)
+
+  expect(answer.deny).toContain('read-only')
+  expect(seen.ran).toEqual([])
+})
+
+test('lets a command through where the agent lookup fails', async ($, on) => {
+  const seen = { ran: [] as string[] }
+
+  on('agent.list', () => {
+    throw new Error('no agent list')
+  })
+  on('tool.call', ($, e) => {
+    seen.ran.push(String(e.command))
+
+    return { result: 'ok' }
+  })
+
+  await $.tool.call({ tool: 'Bash', command: 'git checkout main', agentId: 'x1' })
 
   expect(seen.ran).toEqual(['git checkout main'])
 })

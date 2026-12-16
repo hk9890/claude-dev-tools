@@ -3,7 +3,7 @@ import type { Register } from 'claude-code'
 // The reviewer agent's read-only contract forbids a change to git state, and a replay showed the
 // agent run `git checkout` anyway to read another revision. This guard holds the git half of the
 // contract in that agent alone; its frontmatter takes Edit, Write and NotebookEdit away.
-const REVIEWER = /(?:^|:)project-reviewer$/
+const REVIEWER = /^(?:project-review:)?project-reviewer$/
 
 const DENY_REASON =
   'The project-review reviewer is read-only: it never changes git state, so it never checks out, resets, stashes, commits, fetches or moves a ref. Read another revision without moving the checkout: `git show <rev>:<path>`, `git grep <pattern> <rev>`, `git ls-tree -r --name-only <rev>`, `git diff <a>...<b>`, `git log <rev>`. Report a check that needs another checkout as could not run.'
@@ -11,10 +11,10 @@ const DENY_REASON =
 // Subcommands that change the checkout, the index, a ref or the object store, whatever their
 // arguments. A few others change state only in some forms: those are read in `writes`.
 const ALWAYS_WRITES = new Set([
-  'add', 'am', 'apply', 'bisect', 'checkout', 'cherry-pick', 'clean', 'clone', 'commit', 'fetch',
-  'gc', 'init', 'maintenance', 'merge', 'mv', 'notes', 'pack-refs', 'prune', 'pull', 'push',
-  'rebase', 'repack', 'replace', 'reset', 'restore', 'revert', 'rm', 'sparse-checkout',
-  'submodule', 'switch', 'update-index', 'update-ref', 'symbolic-ref',
+  'add', 'am', 'checkout', 'checkout-index', 'cherry-pick', 'clean', 'clone', 'commit',
+  'commit-tree', 'fetch', 'filter-branch', 'gc', 'init', 'maintenance', 'merge', 'mv', 'pack-refs',
+  'prune', 'pull', 'push', 'read-tree', 'rebase', 'repack', 'replace', 'reset', 'restore', 'revert',
+  'rm', 'sparse-checkout', 'stage', 'switch', 'update-index', 'update-ref',
 ])
 
 // Subcommands whose first word names a write.
@@ -23,8 +23,22 @@ const WRITE_ACTIONS: Record<string, string[]> = {
   remote: ['add', 'remove', 'rm', 'rename', 'set-url', 'set-head', 'set-branches', 'prune', 'update'],
 }
 
-// `git config` writes with one of these, or with a key and a value.
+// Subcommands that write unless their first word names a read.
+const READ_ACTIONS: Record<string, string[]> = {
+  bisect: ['log', 'visualize', 'view', 'terms'],
+  notes: ['list', 'show'],
+  stash: ['list', 'show'],
+  submodule: ['status', 'summary', 'foreach'],
+}
+
+// `git apply` writes unless it only reports; `git hash-object` writes only with -w;
+// `git symbolic-ref` reads a ref unless it is given a target or -d.
+const APPLY_REPORT_FLAG = /^--(?:check|stat|numstat|summary)$/
+
+// `git config` writes with one of these, with a write action, or with a key and a value.
 const CONFIG_WRITE_FLAG = /^(?:--(?:unset|unset-all|add|replace-all|rename-section|remove-section|edit)|-e)$/
+const CONFIG_READ_ACTIONS = ['get', 'list', 'get-regexp', 'get-urlmatch']
+const CONFIG_READ_FLAG = /^(?:--(?:get|get-all|get-regexp|get-urlmatch|list)|-l)$/
 const CONFIG_VALUE_OPTION = /^(?:-f|--file|--blob|--type|--default)$/
 
 // A `branch` or `tag` call that only lists: no positional name, or a list flag that makes the
@@ -37,7 +51,7 @@ const REF_FLAGS = {
   },
   tag: {
     write: /^(?:-[asumFfd]|--(?:annotate|sign|local-user|message|file|force|delete)(?:=.*)?)$/,
-    list: /^(?:-l|-n\d*|--(?:list|contains|no-contains|merged|no-merged|points-at)(?:=.*)?)$/,
+    list: /^(?:-[lv]|-n\d*|--(?:list|verify|contains|no-contains|merged|no-merged|points-at)(?:=.*)?)$/,
   },
 }
 
@@ -47,8 +61,20 @@ function writes(sub: string, args: string[]) {
   }
 
   // A bare `git stash` saves the work; a bare `git worktree` only prints its usage.
-  if (sub === 'stash') {
-    return !['list', 'show'].includes(args[0])
+  if (sub in READ_ACTIONS) {
+    return !READ_ACTIONS[sub].includes(args[0])
+  }
+
+  if (sub === 'apply') {
+    return !args.some(a => APPLY_REPORT_FLAG.test(a))
+  }
+
+  if (sub === 'hash-object') {
+    return args.includes('-w')
+  }
+
+  if (sub === 'symbolic-ref') {
+    return args.includes('-d') || args.includes('--delete') || args.filter(a => !a.startsWith('-')).length >= 2
   }
 
   if (sub === 'worktree') {
@@ -62,7 +88,9 @@ function writes(sub: string, args: string[]) {
   if (sub === 'config') {
     const positional = args.filter((a, i) => !a.startsWith('-') && !CONFIG_VALUE_OPTION.test(args[i - 1] ?? ''))
 
-    return args.some(a => CONFIG_WRITE_FLAG.test(a)) || positional.length >= 2
+    const reads = CONFIG_READ_ACTIONS.includes(positional[0]) || args.some(a => CONFIG_READ_FLAG.test(a))
+
+    return !reads && (args.some(a => CONFIG_WRITE_FLAG.test(a)) || positional.length >= 2)
   }
 
   if (sub === 'branch' || sub === 'tag') {
@@ -144,5 +172,5 @@ export const register: Register = on => {
     return isReviewer ? { deny: DENY_REASON } : next(e)
   // Where the agent lookup fails, the command passes: the guard catches a reviewer's mistake,
   // and a deny on a failed lookup would stop every other agent's git writes too.
-  }).catch(($, e, next) => next(e))
+  }).catch(($, e, next) => (next.called ? Promise.reject(next.error) : next(e)))
 }
