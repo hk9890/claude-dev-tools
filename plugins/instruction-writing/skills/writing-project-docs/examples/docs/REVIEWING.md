@@ -23,8 +23,9 @@ correct form.
   any comment that only restates the code under it.
 - **Doc text**: a new, changed or moved Markdown file under `docs/`, or `AGENTS.md`,
   `README.md` or `CONTRIBUTING.md`, meets the `instruction-writing:writing-project-docs`
-  standard. Call the Skill tool with it and apply every rule of the files it names as its
-  standard to the lines the change wrote.
+  standard. Call the Skill tool with it and an argument that says the review only reads
+  its standard, and apply every rule of the files it names as its standard to the lines
+  the change wrote and to the name and place of each doc it creates or moves.
 - **Naming**: a `Store` method is `<Verb><Noun>` with the verbs `Get`, `List`, `Create`,
   `Update`, `Delete` — `ListWidgets`, never `FetchAllWidgets`.
 

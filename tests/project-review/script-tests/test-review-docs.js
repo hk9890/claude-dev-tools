@@ -276,7 +276,7 @@ async function main() {
     !targets.residual.some((f) => f.path === 'CLAUDE.md'));
   truthy('splitReviewTargets: meta, personal-local and personal-legacy files are excluded',
     !targets.residual.some((f) => ['CHANGELOG.md', 'CLAUDE.local.md', '.claude.local.md'].includes(f.path)));
-  // The standard makes every topic doc optional and never reports one missing, so an
+  // The standard makes every topic doc but REVIEWING.md optional and never missing, so an
   // absent doc must produce no review at all rather than an empty-file finding.
   eq('splitReviewTargets: a use case whose doc does not exist is not reviewed',
     0, splitReviewTargets([{ path: 'README.md', classification: 'canonical' }]).useCases.length);

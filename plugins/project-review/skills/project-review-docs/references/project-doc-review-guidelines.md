@@ -52,8 +52,9 @@ script deciding what counts as a claim, which is guessing.
    - *Use case*: a canonical topic doc that exists is judged as by an agent arriving to do
      that work rather than to audit a file — can it actually code from `CODING.md`? A use
      case whose doc is absent is not reviewed, because the standard makes topic docs
-     optional and never reports one missing. One exception: without the doc rule in
-     `docs/REVIEWING.md` the rules review does not hold doc changes to the standard, so `REVIEWING.md` is asked whether it has that rule, and synthesis reports
+     optional and reports none missing but one. The exception: without the doc rule in
+     `docs/REVIEWING.md` the rules review does not hold doc changes to the standard, so
+     `REVIEWING.md` is asked whether it has that rule, and synthesis reports
      a missing `REVIEWING.md` as the rule's missing home. A private layout gets neither:
      its docs are a delta to a repository that may not follow the standard.
    - *The rest*: `README.md` and `CONTRIBUTING.md` serve humans, `AGENTS.md` is the router
