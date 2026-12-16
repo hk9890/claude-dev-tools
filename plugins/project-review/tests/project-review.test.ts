@@ -63,6 +63,35 @@ const DENIED = [
   'git apply x.patch',
   'git notes add -m x',
   'git submodule update',
+  // The shell's own forms around a call.
+  'git -C /repo \\\n  reset --hard HEAD~1',
+  'for r in a b; do git checkout $r; done',
+  'if true; then git checkout main; fi',
+  '{ git stash; }',
+  '! git stash',
+  'exec git checkout main',
+  'git -C $(git rev-parse --show-toplevel) checkout main',
+  'git --git-dir=$(git rev-parse --git-common-dir) stash',
+  'git -C `pwd` reset --hard',
+  'X="$(git stash)"',
+  "# compare with the base's copy\ngit checkout main -- x\necho 'done'",
+  "echo it\\'s && git checkout main && echo it\\'s",
+  // A mention in text is denied too: the guard prefers a false deny to a missed write.
+  'echo "git checkout main"',
+  "cat <<'EOF'\ngit checkout main\nEOF",
+  // Writes the tables now name.
+  'git submodule foreach git reset --hard',
+  'gh pr checkout 342',
+  'gh repo sync',
+  'git config edit',
+  'git reflog drop main',
+  'git refs migrate --ref-format=reftable',
+  'git rerere forget x',
+  'git write-tree',
+  'git --attr-source HEAD checkout main',
+  'git remote -v update',
+  'git apply --stat --apply x.patch',
+  'git replace abc def',
 ]
 
 // Each reads git state and leaves it as it was.
@@ -81,8 +110,6 @@ const ALLOWED = [
   'git tag -l "v*"',
   'git tag',
   'git rev-parse HEAD',
-  'echo "git checkout main"',
-  "cat <<'EOF'\ngit checkout main\nEOF",
   'mise run test',
   'git worktree',
   'git reflog',
@@ -101,6 +128,16 @@ const ALLOWED = [
   'git notes',
   'git submodule',
   'git bisect',
+  'git tag --sort version:refname',
+  'git branch --format "%(refname:short)"',
+  'git branch --sort committerdate',
+  'git tag -ln "v1*"',
+  'git notes --ref x list',
+  'git submodule --quiet status',
+  'git replace -l',
+  'git sparse-checkout list',
+  'git config --get-color color.diff.new blue',
+  'gh pr view 342 --json files',
 ]
 
 for (const command of DENIED) {
@@ -136,6 +173,46 @@ test('denies the reviewer a git write through Monitor', async ($, on) => {
   const seen = host(on)
 
   const answer = await $.tool.call({ tool: 'Monitor', command: 'git fetch --all', agentId: 'r1' } as never)
+
+  expect(answer.deny).toContain('read-only')
+  expect(seen.ran).toEqual([])
+})
+
+test('denies an agent the reviewer started, by the agent list', async ($, on) => {
+  const seen = { ran: [] as string[] }
+
+  on('agent.list', () => ({
+    value: [
+      { id: 'r1', type: 'project-review:project-reviewer' },
+      { id: 'c1', type: 'general-purpose', parentId: 'r1' },
+    ] as never,
+  }))
+  on('tool.call', ($, e) => {
+    seen.ran.push(String(e.command))
+
+    return { result: 'ok' }
+  })
+
+  const answer = await $.tool.call({ tool: 'Bash', command: 'git checkout main', agentId: 'c1' })
+
+  expect(answer.deny).toContain('read-only')
+  expect(seen.ran).toEqual([])
+})
+
+test('denies an agent a spawned reviewer started', async ($, on) => {
+  const seen = { ran: [] as string[] }
+
+  on('agent.list', () => ({ value: [] as never }))
+  on('agent.spawn', ($, e) => ({ agentId: e.parentAgentId === 'w1' ? 'w3' : 'w1', model: 'opus' }))
+  on('tool.call', ($, e) => {
+    seen.ran.push(String(e.command))
+
+    return { result: 'ok' }
+  })
+
+  await $.agent.spawn({ prompt: 'review', subagentType: 'project-review:project-reviewer' })
+  await $.agent.spawn({ prompt: 'help', subagentType: 'general-purpose', parentAgentId: 'w1' })
+  const answer = await $.tool.call({ tool: 'Bash', command: 'git checkout main', agentId: 'w3' })
 
   expect(answer.deny).toContain('read-only')
   expect(seen.ran).toEqual([])
