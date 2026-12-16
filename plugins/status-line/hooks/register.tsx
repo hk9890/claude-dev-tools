@@ -66,8 +66,10 @@ const PLACEHOLDER = '--'
 // The widest common value of each field: '999k', '99%', 'cold', '$99.99', '99%', '59m 59s'.
 // A value past it (100%, $100) widens the row by its extra cells.
 const WIDTH = { tokens: 4, percent: 3, cache: 4, cost: 6, usage: 3, turn: 7 } as const
-const CACHE_YELLOW_MS = 20 * 60_000
-const CACHE_RED_MS = 5 * 60_000
+// The cache turns yellow, then red, at these shares of its TTL: 20m and 5m of 1h.
+const CACHE_TTL_MS = { '5m': 5 * 60_000, '1h': 60 * 60_000 } as const
+const CACHE_YELLOW_SHARE = 1 / 3
+const CACHE_RED_SHARE = 1 / 12
 const CONTEXT_RED_PERCENT = 80
 const METER_WIDTHS = [10, 5]
 const FILE_TOOLS = new Set(['Bash', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
@@ -244,7 +246,10 @@ async function readPlace($: EngineInterface): Promise<StatusPlace> {
     readOsIcon($),
   ])
 
-  return { host, osIcon, user: user || null, path: cwd, dir: shortDir(cwd, home), git: await readGit($, cwd) }
+  return { host, osIcon, user: user || null, path: cwd, dir: shortDir(cwd, home), git: await readGit($, cwd).catch(error => {
+    $.ui.log(`status-line: git not read: ${String(error)}`, { to: 'debug' })
+    return null
+  }) }
 }
 
 async function readHost($: EngineInterface) {
@@ -593,8 +598,9 @@ function sessionLevel({ model, effort: level, live, usage: weekly, turn: last, n
       add(`${ITEM_GAP}${ICON.cache}  ${label('Cache')}${PLACEHOLDER.padEnd(WIDTH.cache)}`, COLOR.overlay0)
     } else {
       const left = cache.isWarm && cache.expiresAt !== undefined ? cache.expiresAt - now : 0
-      const isRed = left <= CACHE_RED_MS
-      const isYellow = !isRed && left <= CACHE_YELLOW_MS
+      const ttl = CACHE_TTL_MS[cache.ttl]
+      const isRed = left <= ttl * CACHE_RED_SHARE
+      const isYellow = !isRed && left <= ttl * CACHE_YELLOW_SHARE
       const time = left <= 0 ? 'cold' : `${Math.ceil(left / 60_000)}m`
       add(
         `${ITEM_GAP}${ICON.cache}  ${label('Cache')}${time.padEnd(WIDTH.cache)}`,

@@ -147,6 +147,25 @@ test('the fields stay in place while the values change', async ($, on) => {
   })
 })
 
+test('the cache colour follows the share of its TTL left, for a 5-minute cache too', async ($, on) => {
+  const values = host(on)
+  const colors: unknown[] = []
+
+  for (const left of [4 * 60_000, 60_000, 20_000]) {
+    values.live = { ...LIVE, promptCache: { isWarm: true, expiresAt: NOW + left, ttl: '5m' } }
+    const ui = await $.ui.mount(statusLine(160))
+    const field = `Cache ${Math.ceil(left / 60_000)}m`
+    // The innermost Text that holds the field is its run.
+    const [cache] = (await ui.findAll({ type: 'Text' }))
+      .filter(found => (found.text ?? '').includes(field))
+      .sort((a, b) => (a.text ?? '').length - (b.text ?? '').length)
+    colors.push(cache?.props.color)
+    await ui.unmount()
+  }
+
+  expect(colors).toEqual(['#a6adc8', '#f9e2af', '#f38ba8'])
+})
+
 test('a narrow terminal drops the session id before the other fields of row 1', async ($, on) => {
   host(on)
   const [place] = await rowTexts($, 80)
