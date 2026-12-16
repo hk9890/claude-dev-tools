@@ -12,9 +12,20 @@ const DENY_REASON =
 // arguments. A few others change state only in some forms: those are read in `writes`.
 const ALWAYS_WRITES = new Set([
   'add', 'am', 'apply', 'bisect', 'checkout', 'cherry-pick', 'clean', 'clone', 'commit', 'fetch',
-  'gc', 'init', 'merge', 'mv', 'notes', 'pull', 'push', 'rebase', 'replace', 'reset', 'restore',
-  'revert', 'rm', 'submodule', 'switch', 'update-index', 'update-ref', 'symbolic-ref',
+  'gc', 'init', 'maintenance', 'merge', 'mv', 'notes', 'pack-refs', 'prune', 'pull', 'push',
+  'rebase', 'repack', 'replace', 'reset', 'restore', 'revert', 'rm', 'sparse-checkout',
+  'submodule', 'switch', 'update-index', 'update-ref', 'symbolic-ref',
 ])
+
+// Subcommands whose first word names a write.
+const WRITE_ACTIONS: Record<string, string[]> = {
+  reflog: ['expire', 'delete'],
+  remote: ['add', 'remove', 'rm', 'rename', 'set-url', 'set-head', 'set-branches', 'prune', 'update'],
+}
+
+// `git config` writes with one of these, or with a key and a value.
+const CONFIG_WRITE_FLAG = /^(?:--(?:unset|unset-all|add|replace-all|rename-section|remove-section|edit)|-e)$/
+const CONFIG_VALUE_OPTION = /^(?:-f|--file|--blob|--type|--default)$/
 
 // A `branch` or `tag` call that only lists: no positional name, or a list flag that makes the
 // name a filter. A write flag makes it a write whatever else it holds. `-a` lists every branch
@@ -42,6 +53,16 @@ function writes(sub: string, args: string[]) {
 
   if (sub === 'worktree') {
     return args[0] !== undefined && args[0] !== 'list'
+  }
+
+  if (sub in WRITE_ACTIONS) {
+    return WRITE_ACTIONS[sub].includes(args[0])
+  }
+
+  if (sub === 'config') {
+    const positional = args.filter((a, i) => !a.startsWith('-') && !CONFIG_VALUE_OPTION.test(args[i - 1] ?? ''))
+
+    return args.some(a => CONFIG_WRITE_FLAG.test(a)) || positional.length >= 2
   }
 
   if (sub === 'branch' || sub === 'tag') {
@@ -121,5 +142,7 @@ export const register: Register = on => {
     const isReviewer = reviewers.has(e.agentId) || (await $.agent.list()).some(agent => agent.id === e.agentId && REVIEWER.test(agent.type))
 
     return isReviewer ? { deny: DENY_REASON } : next(e)
-  })
+  // Where the agent lookup fails, the command passes: the guard catches a reviewer's mistake,
+  // and a deny on a failed lookup would stop every other agent's git writes too.
+  }).catch(($, e, next) => next(e))
 }

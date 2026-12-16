@@ -49,6 +49,12 @@ const DENIED = [
   'ls && git push origin HEAD',
   'X=$(git checkout main)',
   'env GIT_PAGER=cat git checkout main',
+  'git prune',
+  'git sparse-checkout set docs',
+  'git reflog expire --all',
+  'git remote add up https://example.com/x.git',
+  'git config user.name x',
+  'git config --unset user.name',
 ]
 
 // Each reads git state and leaves it as it was.
@@ -70,6 +76,11 @@ const ALLOWED = [
   'echo "git checkout main"',
   "cat <<'EOF'\ngit checkout main\nEOF",
   'mise run test',
+  'git worktree',
+  'git reflog',
+  'git remote -v',
+  'git config --get user.name',
+  'git config -f .gitmodules --get-regexp path',
 ]
 
 for (const command of DENIED) {
