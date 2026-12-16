@@ -21,8 +21,8 @@ Read, in this order:
    never report something it declares out of scope or already covered by a checker.
 4. **`docs/TESTING.md`** — rules for writing tests, the gates, and when each applies.
 5. **`docs/DOCUMENTING.md`**, where the project has one — what `CODING.md` is to the source
-   tree, this is to the doc tree, and its local rules beat any generic doc standard. A
-   change that adds or edits Markdown is judged against it.
+   tree, this is to the doc tree. A change that adds or edits Markdown is judged against
+   it.
 6. **`docs/OVERVIEW.md`** — read it because `CODING.md` sends you there for where a file
    belongs. It is a map, not a rule set: judge placement against it, nothing else.
 7. **`docs/decisions/`**, where the project has one, or the folder of decision records
@@ -32,10 +32,10 @@ Read, in this order:
    its own format marks it as accepted.
 8. **The doc standard**, where the caller names its files — the generic rules for
    agent-facing docs: which file owns what, and how each is written. It binds only the
-   lines the subject wrote in its doc files: `AGENTS.md`, `CLAUDE.md`, `README.md`,
-   `CONTRIBUTING.md`, and the Markdown files under `docs/`. The project's own documents
-   win over it: where one of them allows what the standard forbids, the subject follows
-   the project.
+   lines the subject wrote in its doc files: the root `AGENTS.md`, `CLAUDE.md`,
+   `README.md` or `CONTRIBUTING.md`, or a Markdown file under the root `docs/`. The
+   project's own documents win over it: where one of them allows what the standard
+   forbids, the subject follows the project.
 
 A rule binds from whichever of these documents states it: a quality rule that sits in
 `CODING.md` is checked like one in `REVIEWING.md`.
@@ -78,9 +78,7 @@ the subject goes against. Two things are particular to it:
 
 A rule of the doc standard binds like any other, and its quote is the standard's file,
 line and words. An action of such a finding that moves content from one file to another
-is `open` whatever its grade: where content lives is the user's call. A fix that stays
-inside the file the subject changed, such as a private symbol replaced by its file's
-path, is tagged as any fix is.
+is `open` whatever its grade: where content lives is the user's call.
 
 Walk the documents for duties deliberately. A duty is discharged somewhere the subject
 does not touch, so nothing in the code under review points at it — this is the half a

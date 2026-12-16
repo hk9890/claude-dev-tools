@@ -81,23 +81,30 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    Run `ls` on both. Never `find` the plugin and never improvise either path: where a
    file is missing, stop and say the install is broken.
 
-   Where the step-1 file list, or the same list taken again with `--no-renames` so that
-   a moved file also lists its old path, holds a **doc file** — a file named
-   `AGENTS.md`, `CLAUDE.md`, `README.md` or `CONTRIBUTING.md`, or a Markdown file under
-   `docs/` — and the project **adopted the doc standard**, that is, the subject's tree
-   (as in step 1) has a `docs/DOCUMENTING.md`, or an `AGENTS.md` or `CLAUDE.md` that
-   names `writing-project-docs`: call the Skill tool with
-   `instruction-writing:writing-project-docs` and an argument that says the caller wants
-   only the files of the standard, for a read-only review, with nothing to write, even
-   where it loaded earlier in this session; where the call answers that the skill is
-   already loaded, use that earlier load. Where the subject has a doc file and the
-   project did not adopt the standard, take no load, and keep the reason for step 4. The
-   **doc standard** is each file that load names as the standard, each relative path
-   joined as given to the "Base directory for this skill" line of that load. Run `ls` on
-   each. Take every path from the load: where the skill is not installed, or a file is
-   missing, stop and say the install is broken, because `project-review` declares
-   `instruction-writing` as a dependency. Where the load names no file as the standard,
-   stop and say the installed `instruction-writing` is older than this skill: update it.
+   Then decide on the doc standard. A **doc file** is the root `AGENTS.md`, `CLAUDE.md`,
+   `README.md` or `CONTRIBUTING.md`, or a Markdown file under the root `docs/`. Look for
+   one in the step-1 file list, and in the same list taken again with `--no-renames`, so
+   that a moved file also lists its old path. The project **adopted the doc standard**
+   where the subject's tree (as in step 1) has a root `docs/DOCUMENTING.md`, or a root
+   `AGENTS.md` or `CLAUDE.md` that contains the text `writing-project-docs`; the private
+   `AGENTS.md` that `CLAUDE.local.md` imports, and a `docs/DOCUMENTING.md` beside it,
+   count the same way.
+
+   - **No doc file:** take no doc standard.
+   - **A doc file, not adopted:** take no doc standard, and keep the reason for step 4.
+   - **A doc file, adopted:** call the Skill tool with
+     `instruction-writing:writing-project-docs` and an argument that says the caller
+     wants only the files of the standard, for a read-only review, with nothing to
+     write, even where it loaded earlier in this session; where the call answers that
+     the skill is already loaded, use that earlier load. The **doc standard** is each
+     file that load names as the standard, each relative path joined as given to the
+     "Base directory for this skill" line of that load. Run `ls` on each.
+
+   Take every doc-standard path from the load: where the skill is not installed, or a
+   file is missing, stop and say the install is broken, because `project-review`
+   declares `instruction-writing` as a dependency. Where the load names no file as the
+   standard, stop and say the installed `instruction-writing` is older than this skill:
+   update it.
 
    Done when `ls` printed both paths, and, where the subject has a doc file, each path of
    the doc standard or the reason it was not taken.
@@ -122,9 +129,7 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    >
    > `<where step 2 took the doc standard, this paragraph; else leave it out:>` The
    > subject changes doc files. The doc standard is `<each doc-standard path>`: read
-   > each in full, and apply it as the procedure's doc-standard item says. An entry
-   > that moves content from one file to another, for a finding from the doc standard,
-   > is `open`.
+   > each in full, and apply it as the procedure's doc-standard item says.
    >
    > Verdict labels: `clean`, `minor issues`, `significant issues`, `broken`. `clean`
    > requires a genuine attempt to find a broken rule, not the absence of one.
@@ -157,8 +162,8 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    that names a finding not graded `proven` without the no-cost claim the prompt asks
    for: its question is whether to apply it as stated. A `settled` action that moves
    content from one file to another, for a finding from the doc standard, counts as
-   `open` too. Where the
-   reviewer reports no standard to measure against, relay that and end the run.
+   `open` too. Where the reviewer reports no standard to measure against, relay that and
+   end the run.
 
 4. **Relay the review.** Surface the agent's verdict and findings as it wrote them; do not
    re-derive or re-label them. Then follow the step-2 `decision-split.md` path
