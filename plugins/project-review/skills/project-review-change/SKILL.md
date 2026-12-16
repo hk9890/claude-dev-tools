@@ -129,10 +129,8 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    Done when the review carries one of the four verdict labels, every finding a grade, and
    every action a tag. An untagged action counts as `open`, and so does a `settled` one
    that names a finding not graded `proven` without the no-cost claim the prompt asks
-   for: its question is whether to apply it as stated. A `settled` action that moves
-   content from one file to another, for a finding from a standard that a project
-   document names, counts as `open` too. Where the reviewer reports no standard to
-   measure against, relay that and end the run.
+   for: its question is whether to apply it as stated. Where the
+   reviewer reports no standard to measure against, relay that and end the run.
 
 4. **Relay the review.** Surface the agent's verdict and findings as it wrote them; do not
    re-derive or re-label them. Then follow `<SKILL_DIR>/../../references/decision-split.md`

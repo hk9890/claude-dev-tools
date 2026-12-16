@@ -21,8 +21,8 @@ Read, in this order:
    never report something it declares out of scope or already covered by a checker.
 4. **`docs/TESTING.md`** — rules for writing tests, the gates, and when each applies.
 5. **`docs/DOCUMENTING.md`**, where the project has one — what `CODING.md` is to the source
-   tree, this is to the doc tree. A change that adds or edits Markdown is judged against
-   it.
+   tree, this is to the doc tree, and its local rules beat any generic doc standard. A
+   change that adds or edits Markdown is judged against it.
 6. **`docs/OVERVIEW.md`** — read it because `CODING.md` sends you there for where a file
    belongs. It is a map, not a rule set: judge placement against it, nothing else.
 7. **`docs/decisions/`**, where the project has one, or the folder of decision records
@@ -30,16 +30,6 @@ Read, in this order:
    folder, and read each record whose name bears on what the subject changes. Every record
    in `docs/decisions/` is in force; in a folder under another name, a record binds where
    its own format marks it as accepted.
-8. **A standard a project document names**, such as a skill that `REVIEWING.md` says to
-   load for doc changes. Call the Skill tool with it and an argument that says the review
-   only reads its standard, even where it loaded earlier in this session, and read in full
-   each file the load names as its standard. It binds only the kind of change the naming
-   document states, and only the lines the subject wrote and the name and place of each
-   file it created or moved. Take the naming document from the base too: where the subject
-   removes it, or its naming, apply the base's naming to the subject and report the
-   removal as a broken rule. The project's own documents win over it: where one of them
-   allows what the standard forbids, the subject follows the project. Where the skill is
-   not installed, report the standard as could not load — never pass over it in silence.
 
 A rule binds from whichever of these documents states it: a quality rule that sits in
 `CODING.md` is checked like one in `REVIEWING.md`.
@@ -80,9 +70,10 @@ the subject goes against. Two things are particular to it:
   in force, so the change replaces the record. Where the project states how its records
   change, that procedure is the duty.
 
-A rule of a named standard binds like any other, and its quote is the standard's file,
-line and words. An action of such a finding that moves content from one file to another
-is `open` whatever its grade: where content lives is the user's call.
+A rule of a standard that a project document names, such as the doc standard a
+`REVIEWING.md` rule holds doc changes to, binds like any other; its quote is the
+standard's file, line and words. An action of such a finding that moves content from one
+file to another is `open` whatever its grade: where content lives is the user's call.
 
 Walk the documents for duties deliberately. A duty is discharged somewhere the subject
 does not touch, so nothing in the code under review points at it — this is the half a

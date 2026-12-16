@@ -454,7 +454,7 @@ function rulesProcedure(rulesFile) {
   return `Dimension: RULES — does the codebase do what the project's own documents say it must?\n\n` +
     `Read the procedure at ${rulesFile} and follow it exactly. It names the documents that form the standard, what ` +
     `counts as a finding, what does not, and which commands you may run. It is written for a review of one CHANGE; ` +
-    `here the subject is THE WHOLE TREE. Four things that scope changes:\n` +
+    `here the subject is THE WHOLE TREE. Three things that scope changes:\n` +
     `1. UNFINISHED DUTIES BECOME STANDING ONES. You are not diffing anything, so you cannot find them by looking for ` +
     `recent edits. Walk each document's stated requirements against the tree instead: a plugin the marketplace file ` +
     `never registered, a rename the alias table never recorded, a committed helper no suite covers.\n` +
@@ -463,10 +463,7 @@ function rulesProcedure(rulesFile) {
     `A gap worth naming goes in cross_dimension_notes at most.\n` +
     `3. EVERY DECISION RECORD BEARS. Over one change the procedure reads the records that bear on what the change ` +
     `touches; over the tree, read every record. Your findings carry no settled-or-open tag, so start the finding of a ` +
-    `tree that goes against a record with "AGAINST A DECISION RECORD": the stage that tags the actions reads that mark.\n` +
-    `4. SKIP THE DOC STANDARD, instruction-writing:writing-project-docs, where a document names it under the ` +
-    `procedure's item 8: over the tree it binds every doc, which project-review-docs audits against the same ` +
-    `standard. Apply any other standard a document names as the procedure says.\n\n` +
+    `tree that goes against a record with "AGAINST A DECISION RECORD": the stage that tags the actions reads that mark.\n\n` +
     `SEVERITY: weight by what the violation costs today, not by the fact that a rule was broken. Old, load-bearing ` +
     `code that contradicts a rule everyone has since ignored is a signal the DOCUMENT is wrong — say so and route it ` +
     `to the docs review rather than demanding the code change.\n\n` +
