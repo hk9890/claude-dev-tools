@@ -161,7 +161,7 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    reviewer reports no standard to measure against, relay that and end the run.
 
 4. **Relay the review.** Surface the agent's verdict and findings as it wrote them; do not
-   re-derive or re-label them. Then follow `<SKILL_DIR>/../../references/decision-split.md`
+   re-derive or re-label them. Then follow the step-2 `decision-split.md` path
    over the actions, in the groups step 3 ended on — "this change" is what was reviewed.
    With `--fix`, say that step 5 applies the settled batch now; keep the reference's
    words on the "go" items. Where step 2 took no doc standard for a subject with a doc
