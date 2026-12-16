@@ -562,7 +562,7 @@ if (typeof agent === 'function') {
   // Without the REVIEWING.md doc rule the rules review does not hold doc changes to the
   // standard, so a doc set that follows the standard without it is never checked again.
   const DOC_RULE_CHECK =
-    `  C. DOC RULE: this project follows the standard, so this file must carry the quality rule its contract names under "Doc rule" — the doc files it covers, and that the reviewer calls the Skill tool with instruction-writing:writing-project-docs and applies the standard to the lines a change wrote. Its absence is a major finding: without it, the rules review does not hold doc changes to the standard.\n`
+    `  C. DOC RULE: this project follows the standard, so this file must carry the rule the standard requires of it for a project that follows it, which holds the project's doc changes to the standard — the doc files it covers, and that the reviewer calls the Skill tool with instruction-writing:writing-project-docs and applies the standard to the lines a change wrote. Its absence is a major finding: without it, the rules review does not hold doc changes to the standard.\n`
 
   // The contract text stays in the standard, which every batch agent reads: carried in
   // the manifest it was half of what the manifest agent has to retype.
