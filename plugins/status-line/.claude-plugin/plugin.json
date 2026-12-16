@@ -1,0 +1,14 @@
+{
+  "name": "status-line",
+  "description": "A two-row Claude Code status line in Catppuccin Mocha with Nerd Font icons: host, folder, branch and session id on row 1; model, context, cache, cost, weekly usage and turn timer on row 2, fitted to the terminal width",
+  "version": "2.2.0",
+  "author": {
+    "name": "Hans Kohlreiter",
+    "email": "hans.kohlreiter@gmail.com"
+  },
+  "homepage": "https://github.com/hk9890/claude-dev-tools",
+  "repository": "https://github.com/hk9890/claude-dev-tools",
+  "license": "MIT",
+  "keywords": ["status-line", "statusline", "catppuccin", "nerd-font", "mod"],
+  "types": "./types/index.d.ts"
+}

@@ -1,0 +1,4 @@
+{
+  "description": "Draws the two-row status line",
+  "modules": ["./register.tsx"]
+}
