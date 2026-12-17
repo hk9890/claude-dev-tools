@@ -34,7 +34,7 @@ The start command line is:
 
 - `<user>` is `--userns keep-id` for podman, `--user <uid>:<gid>` for docker, with the numbers `id -u` and `id -g` print.
 - `<cols>` and `<rows>` are the contract's size, else 120 and 40.
-- Write each mount source as an absolute path or with `~`, and use only the flags the line shows: they keep the container off the user's desktop and host. A mount of a socket, or of the whole home directory, `/tmp` or `/run/user`, opens them to it: mount the one directory the app needs.
+- Write each mount source as an absolute path or with `~`, and use only the flags the line shows: they keep the container off the user's desktop and host. A mount of a socket, or of the whole of `/`, the home directory, `/tmp` or `/run/user`, opens them to it: mount the one directory the app needs. Ask the user before you mount one that holds their secrets (`~/.ssh`, `~/.gnupg`, `~/.password-store`).
 - Mount read-only, at the same path, the app's directory and each directory its start command runs from: a language runtime, a virtual environment and its base interpreter. Mount read-write, at the same path, each directory the contract says the app writes.
 - The container runs with no network. Where the contract says the app needs one, tell the user that this route cannot show it and that `/tui-dev:tui-live` can, and stop.
 

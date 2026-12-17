@@ -2,6 +2,8 @@
 
 How `tui-drive`, `tui-kitty` and `tui-live` send keys. All three skills read this file.
 
+Send every key through the command form of the skill that sent you here, which reaches the app alone. An input injector (`xdotool`, `wtype`, `ydotool`) types into the window that has the focus, which can be this session or the terminal of another agent: run one only where the user agrees once you named that risk.
+
 ## Name the key
 
 A key is a named key or one character, after any modifiers joined with `+`: `Alt+Space`, `Ctrl+C`, `Shift+Tab`, `Super+Z`, `Escape`, `PageDown`, `F5`, `a`. Names are case-insensitive. The modifiers are Ctrl, Alt, Shift, Super, Meta and Hyper. The tui-dev wrapper refuses any other name, because tui-test types an unknown name as text. Type text with `type "<text>"`, not with keys.
