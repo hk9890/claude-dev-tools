@@ -34,7 +34,7 @@ The start command line is:
 
 - `<user>` is `--userns keep-id` for podman, `--user <uid>:<gid>` for docker, with the numbers `id -u` and `id -g` print.
 - `<cols>` and `<rows>` are the contract's size, else 120 and 40.
-- Write each mount source as an absolute path or with `~`, and use only the flags the line shows: they keep the container off the user's desktop and host. A desktop variable (`DISPLAY`, `WAYLAND_DISPLAY`, `DBUS_SESSION_BUS_ADDRESS`, `KITTY_*`), or a mount of the home directory itself, `/tmp`, `/run/user` or a socket, gives it both.
+- Write each mount source as an absolute path or with `~`, and use only the flags the line shows: they keep the container off the user's desktop and host. A mount of a socket, or of the whole home directory, `/tmp` or `/run/user`, opens them to it: mount the one directory the app needs.
 - Mount read-only, at the same path, the app's directory and each directory its start command runs from: a language runtime, a virtual environment and its base interpreter. Mount read-write, at the same path, each directory the contract says the app writes.
 - The container runs with no network. Where the contract says the app needs one, tell the user that this route cannot show it and that `/tui-dev:tui-live` can, and stop.
 
@@ -42,7 +42,7 @@ This step replaces step 4 of `start-tui.md`. Wait until `<engine> exec tui-dev-$
 
 ## 4. Drive and capture
 
-Every kitty command runs as `<engine> exec -i tui-dev-${CLAUDE_SESSION_ID} /kitty.app/bin/kitten @ --to unix:/tmp/k.sock <command>`. Give each `<engine>` command that name, never `--all` or `--latest`: the other `tui-dev-` containers belong to other Claude sessions.
+Every kitty command runs as `<engine> exec -i tui-dev-${CLAUDE_SESSION_ID} /kitty.app/bin/kitten @ --to unix:/tmp/k.sock <command>`. Name that container in each command that acts on one, never `--all` or `--latest`: the other `tui-dev-` containers belong to other Claude sessions.
 
 - **Keys** — read `<base directory for this skill>/../../references/keys.md` and follow it for every key, with its kitty commands.
 - **Screen** — `get-text --ansi --extent=screen --add-cursor > <scratch>/out/<name>.ansi`, read with `cat -v`.
