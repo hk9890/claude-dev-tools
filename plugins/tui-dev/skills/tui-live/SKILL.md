@@ -18,7 +18,7 @@ With no argument, ask the user which screen or flow to show. This route is for w
 - **Desktop** — where neither `DISPLAY` nor `WAYLAND_DISPLAY` is set, or `XDG_RUNTIME_DIR` is not, stop and tell the user: the window needs their desktop session.
 - **kitty** — where `kitty` is not on `PATH` or `kitty --version` is older than 0.49.0, stop and tell the user why.
 - **Scratch dir** — make `<scratch>` once, as `<session scratchpad>/tui-live`, or `${TMPDIR:-/tmp}/tui-live-${CLAUDE_SESSION_ID}` where the session has no scratchpad, and print it. The log, screen dumps and pictures go there.
-- **Socket** — run `mkdir -p -m 700 $XDG_RUNTIME_DIR/tui-live`. `<sock path>` is `$XDG_RUNTIME_DIR/tui-live/tui-live-${CLAUDE_SESSION_ID}.sock` with both values written out, and `<sock>` is `unix:<sock path>`; in a subagent, add `-` and a short word of your task after the id. Print both, and run `rm -f <sock path>` to clear one an earlier run left. The plugin's hook asks nothing for remote control of a socket of that name in that directory, and asks the user before any other: the user's own runtime directory keeps it private and under the 108-byte limit of a socket path.
+- **Socket** — run `mkdir -p -m 700 $XDG_RUNTIME_DIR/tui-live`. `<sock path>` is `$XDG_RUNTIME_DIR/tui-live/tui-live-${CLAUDE_SESSION_ID}.sock` with both values written out, and `<sock>` is `unix:<sock path>`; in a subagent, add `-` and a short word of your task after the id. Print both, and run `rm -f <sock path>` to clear one an earlier run left. The user's own runtime directory keeps the socket private and its path under the 108-byte limit.
 
 ## 2. Start the app in its own kitty
 
@@ -32,13 +32,12 @@ kitty --detach --detached-log <scratch>/kitty.log --listen-on <sock> -o allow_re
 
 - `<cols>` and `<rows>` are the contract's size, else 120 and 40, and only a request: a tiling or maximizing window manager sets its own. After the start, read the real size as `columns` and `lines` in `kitten @ --to <sock> ls`, and report that one. `<dir>` is the directory the contract starts the app from.
 - The app is the window's only program, so the window closes when the app exits. Add no `--hold` and no shell around the app: either leaves a shell that takes the keys sent after the exit.
-- Write every value out: the plugin's hook reads the socket name in the line, and puts any other kitty start to the user.
 
 This step replaces steps 3 and 4 of `start-tui.md`. Wait until `test -S <sock path>` passes, at most 10 s. Then wait until the ready text shows in `kitten @ --to <sock> get-text`, and after it, where the contract names a loading text, until it is gone there, each wait at most the contract's first-start time where it names one, else 30 s. Where the socket does not show, the window has closed (`kitten @ --to <sock> ls` fails), the ready text does not show in time, or the loading text still shows after its wait: report `<scratch>/kitty.log` and the last screen you read, close the window as step 4 says, and stop.
 
 ## 3. Drive and capture
 
-Every kitty command runs as `kitten @ --to <sock> <command>`.
+Every kitty command runs as `kitten @ --to <sock> <command>`. Without `--to <sock>` it acts on the user's own kitty, and can type into this session and the terminals of other agents.
 
 - **Keys** — read `<base directory for this skill>/../../references/keys.md` and follow it for every key, with its kitty commands.
 - **Screen** — `get-text --ansi --extent=screen --add-cursor > <scratch>/<name>.ansi`, read with `cat -v`.
