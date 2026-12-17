@@ -53,7 +53,7 @@ Keep the evidence you found for each earned topic. It is the material step 3 wri
 ## 3. Write what is missing
 
 - `README.md`, `AGENTS.md`, `CLAUDE.md` — always, when absent. They are the required set.
-- `docs/<TOPIC>.md` — only for an earned topic that has no file yet. The review step of a new `CHANGE-WORKFLOW.md` calls the Skill tool with `worktree-flow:worktree-review` and the PR number where that skill is in your available skills, else with `project-review:project-review-change` and the PR number where that one is, else it states a review of the PR against `docs/REVIEWING.md` before the merge.
+- `docs/<TOPIC>.md` — only for an earned topic that has no file yet. The review step of a new `CHANGE-WORKFLOW.md` calls the Skill tool with `worktree-flow:worktree-review` and the PR number where that skill is in your available skills, else with `project-review:project-review-change` and the PR number where that one is, else it states a review of the PR against `docs/REVIEWING.md` before the merge. Where the repo shows no PR flow (no remote, or commits straight to the default branch), the step reviews the diff against `docs/REVIEWING.md` before the push instead: `project-review:project-review-change` with no argument where it is in your available skills, else by hand.
 - `docs/decisions/NNNN-slug.md` — one per decision the evidence states, only where step 2 found no record in `docs/decisions/` and no folder of records in another format, numbered the way the standard numbers a new decision record.
 
 **Ground every line in this repo.** Where the repo settles a question, write what it settles; where it does not, drop the point.

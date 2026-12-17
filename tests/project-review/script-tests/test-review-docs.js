@@ -715,6 +715,13 @@ async function main() {
     stepPrompt && !/── FILE \d+: docs\/REVIEWING\.md/.test(stepPrompt));
   truthy('review step: the batch that judges CHANGE-WORKFLOW.md reads REVIEWING.md too',
     stepPrompt && /^ {2}\/repo\/docs\/REVIEWING\.md$/m.test(stepPrompt));
+  // A non-standard doc is renamed into an empty topic slot and linked from a filled one, so
+  // the placement prompt names every topic slot no file fills, not only the required roots.
+  const slotsOf = (run) => (run.prompts.find((p) => p.includes('NON-STANDARD doc')) || '').match(/empty slots: (\[[^\]]*\])/);
+  truthy('placement: an absent topic doc is an empty slot',
+    slotsOf(deep) && JSON.parse(slotsOf(deep)[1]).includes('docs/CHANGE-WORKFLOW.md'));
+  truthy('placement: a present topic doc is no empty slot',
+    slotsOf(withWorkflow) && !JSON.parse(slotsOf(withWorkflow)[1]).includes('docs/CHANGE-WORKFLOW.md'));
   truthy('review step: without REVIEWING.md the step is judged alone, not against a skip list',
     withWorkflow.prompts.some((p) => p.includes('This repo has no docs/REVIEWING.md, a gap the synthesis reports')));
 
