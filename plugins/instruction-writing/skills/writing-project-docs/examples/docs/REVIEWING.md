@@ -24,8 +24,10 @@ correct form.
 - **Doc text**: a new, changed or moved Markdown file under `docs/`, or `AGENTS.md`,
   `README.md` or `CONTRIBUTING.md`, meets the `instruction-writing:writing-project-docs`
   standard. Call the Skill tool with it and an argument that says the review only reads
-  its standard, and apply every rule of the files it names as its standard to the lines
-  the change wrote and to the name and place of each doc it creates or moves.
+  its standard, even where it loaded earlier in this session, and read
+  [DOCUMENTING.md](DOCUMENTING.md), whose local rules and decisions win over it. Apply
+  every rule of the files it names as its standard to the lines the change wrote and to
+  the name and place of each doc it creates or moves.
 - **Naming**: a `Store` method is `<Verb><Noun>` with the verbs `Get`, `List`, `Create`,
   `Update`, `Delete` — `ListWidgets`, never `FetchAllWidgets`.
 
@@ -44,3 +46,9 @@ correct form.
   re-flag what the linter owns.
 - A naming preference no rule above states is a non-blocking suggestion, not a
   review blocker.
+
+## Skip list
+
+A PR on this list merges without the review step of [CHANGE-WORKFLOW.md](CHANGE-WORKFLOW.md).
+
+- A PR that changes only `CHANGELOG.md`, from the release checklist in [RELEASING.md](RELEASING.md): it lists PRs that each took the review.

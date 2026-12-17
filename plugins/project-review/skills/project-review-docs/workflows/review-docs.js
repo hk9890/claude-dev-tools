@@ -216,7 +216,8 @@ function checkEvidence(m) {
 // Split the manifest's reviewable files into use cases and the rest.
 //
 // A use case is reviewed only when its doc exists: the standard makes every topic doc
-// optional and reports none missing but REVIEWING.md (synthesis raises that one), so an
+// optional and reports none missing but REVIEWING.md and CHANGE-WORKFLOW.md (synthesis
+// raises those), so an
 // absent doc is a choice rather than a gap.
 // Everything else is still reviewed, just not as a use case — README and CONTRIBUTING
 // serve humans rather than working agents, AGENTS.md is the router rather than any
@@ -297,9 +298,9 @@ function recordsPrompt({ repoRoot, standardFiles, records, tree, hasAgents, priv
     `THE SET — what no single record shows:\n` +
     `  8. CONFLICT — take the records in pairs. Does an agent that obeys one break the other? Does one record make the heading of another false? Quote both sides. File the finding on one record and name the other in routes_to. Which of the two holds the decision in force is the user's call: say what each side says, and recommend no winner.\n` +
     `  9. TWICE — do two records decide the same thing?\n\n` +
-    `THE ROUTE — the contract's route: AGENTS.md sends an agent to the records before it edits the paths they govern.\n` +
+    `THE ROUTE — the contract's route: AGENTS.md sends an agent to the records before it edits the paths they govern, and has it call the Skill tool with instruction-writing:writing-project-docs before it creates or replaces a record.\n` +
     (hasAgents
-      ? `  10. Find that route in AGENTS.md and list the paths it names. For each record, take the paths, files or kinds of file that its text names as what it governs. One that the route does not cover is a finding on AGENTS.md that names the record and the path to add. Judge from the text of the records: a record that names no path adds none. No route to docs/decisions/ at all is one finding on AGENTS.md.\n`
+      ? `  10. Find that route in AGENTS.md and list the paths it names. For each record, take the paths, files or kinds of file that its text names as what it governs. One that the route does not cover is a finding on AGENTS.md that names the record and the path to add. Judge from the text of the records: a record that names no path adds none. A route without the call of instruction-writing:writing-project-docs before a record is created or replaced is one major finding on AGENTS.md: without it a record is written without the record rules. No route to docs/decisions/ at all is one finding on AGENTS.md.\n`
       : `  10. This repository has no AGENTS.md, so nothing routes an agent to the records: report that once, on the first record.\n`) +
     `\nSEVERITY — assign every finding against this bar:\n` +
     `  major: the record misleads an agent that obeys it — a heading that states another decision than its body, two records in conflict, a record with no force, a record that does not earn a file, a route that misses a path a record governs.\n` +
@@ -544,7 +545,17 @@ if (typeof agent === 'function') {
   // is told any of those doc decisions.
   const hasDocumenting = (manifest.files || []).some(f => f && f.path === 'docs/DOCUMENTING.md')
   const hasReviewing = (manifest.files || []).some(f => f && f.path === 'docs/REVIEWING.md')
+  const hasChangeWorkflow = (manifest.files || []).some(f => f && f.path === 'docs/CHANGE-WORKFLOW.md')
   const documentingFile = repoRoot + '/docs/DOCUMENTING.md'
+  const reviewingFile = repoRoot + '/docs/REVIEWING.md'
+  // A canonical slot is empty where no file fills it. manifest.missing_canonical names only
+  // the required root files, so a placement verdict read from it saw every topic slot filled.
+  const presentPaths = new Set((manifest.files || []).filter(Boolean).map(f => f.path))
+  const emptySlots = [
+    ...(manifest.missing_canonical || []),
+    ...Object.values(USE_CASES).map(u => u.doc).filter(p => !presentPaths.has(p)),
+  ]
+  const reviewStepChecked = (batch) => !manifest.private && batch.some(t => t.file.path === 'docs/CHANGE-WORKFLOW.md')
 
   // ── Read-review: a few batch agents, each reading its fixed file list once
 
@@ -563,7 +574,16 @@ if (typeof agent === 'function') {
   // Without the REVIEWING.md doc rule the rules review does not hold doc changes to the
   // standard, so a doc set that follows the standard without it is never checked again.
   const DOC_RULE_CHECK =
-    `  C. DOC RULE: this project follows the standard, so this file must carry the rule the standard requires of it for a project that follows it, which holds the project's doc changes to the standard — the doc files it covers, and that the reviewer calls the Skill tool with instruction-writing:writing-project-docs and an argument that says the review only reads its standard, and applies the standard to the lines a change wrote and to the name and place of each doc it creates or moves. Its absence is a major finding: without it, the rules review does not hold doc changes to the standard.\n`
+    `  C. DOC RULE: this project follows the standard, so this file must carry the rule the standard requires of it for a project that follows it, which holds the project's doc changes to the standard — the doc files it covers, and that the reviewer calls the Skill tool with instruction-writing:writing-project-docs and an argument that says the review only reads its standard, even where it loaded earlier in this session, reads docs/DOCUMENTING.md where the project has one, whose local rules and recorded decisions win, and applies the standard to the lines a change wrote and to the name and place of each doc it creates or moves. Its absence is a major finding: without it, the rules review does not hold doc changes to the standard.\n`
+
+  // The doc rule acts only where a review runs, so a project that follows the standard
+  // states a review step that every change takes, and names the exceptions in REVIEWING.md.
+  const REVIEW_STEP_CHECK =
+    `  C. REVIEW STEP: this project follows the standard, so this file must state a review step that every change takes before it merges and that applies the review rules. ` +
+    (hasReviewing
+      ? `A kind of change that merges without it is named in the skip list of docs/REVIEWING.md, which is on your read list, not exempted here. A missing step, or a change kind this file exempts that the skip list does not name, is a major finding`
+      : `This repo has no docs/REVIEWING.md, a gap the synthesis reports, so judge only whether the step is stated: a missing step, or one this file lets some changes skip, is a major finding`) +
+    `: without the step the rules review holds doc changes to the standard only when someone starts one.\n`
 
   // The contract text stays in the standard, which every batch agent reads: carried in
   // the manifest it was half of what the manifest agent has to retype.
@@ -587,6 +607,7 @@ if (typeof agent === 'function') {
         `  A. COULD YOU DO THE WORK? Walk the task through the doc. Name every point where you would have to guess, leave the doc with no pointer to follow, or already know something it never states. A pointer to a named file, script or command that holds the rest is an answer, not a gap: the standard tells a topic doc to point there. A gap that stops the work is a blocker; one that slows it is major.\n` +
         `  B. Does the route deliver you here at the right moment? A route that names a topic rather than a triggering action, or reads as optional, is a finding against AGENTS.md, because every route is an obligation — report it on this file with routes_to "AGENTS.md".\n` +
         (f.path === 'docs/REVIEWING.md' && !manifest.private ? DOC_RULE_CHECK : '') +
+        (f.path === 'docs/CHANGE-WORKFLOW.md' && !manifest.private ? REVIEW_STEP_CHECK : '') +
         contractLines(f.path)
     }
     if (f.path === 'AGENTS.md') {
@@ -604,7 +625,7 @@ if (typeof agent === 'function') {
     }
     if (f.canonical_name) return head + contractLines(f.path)
     return head +
-      `  NON-STANDARD doc — not one of the canonical files, so it has no ownership contract. FILED CORRECTLY? If its content belongs to a canonical topic (OVERVIEW / CODING / DOCUMENTING / TESTING / RELEASING / MONITORING / CHANGE-WORKFLOW / RUNNING / REVIEWING / DECISIONS / README / CONTRIBUTING), that is a placement finding: recommend RENAME to docs/<TOPIC>.md when that canonical slot is empty (missing canonical: ${JSON.stringify(manifest.missing_canonical)}), or LINK it from the canonical doc when the slot is filled; for DECISIONS, the DECISION RECORD PLACEMENT rules above replace both. Content of no canonical topic is legitimately project-specific. Also flag it if it is hollow (a stub) or duplicates AGENTS.md routing. Specs and design docs are read as authoritative, so one that contradicts a canonical doc you read is a blocker.\n`
+      `  NON-STANDARD doc — not one of the canonical files, so it has no ownership contract. FILED CORRECTLY? If its content belongs to a canonical topic (OVERVIEW / CODING / DOCUMENTING / TESTING / RELEASING / MONITORING / CHANGE-WORKFLOW / RUNNING / REVIEWING / DECISIONS / README / CONTRIBUTING), that is a placement finding: recommend RENAME to docs/<TOPIC>.md when that canonical slot is empty (empty slots: ${JSON.stringify(emptySlots)}), or LINK it from the canonical doc when the slot is filled; for DECISIONS, the DECISION RECORD PLACEMENT rules above replace both. Content of no canonical topic is legitimately project-specific. Also flag it if it is hollow (a stub) or duplicates AGENTS.md routing. Specs and design docs are read as authoritative, so one that contradicts a canonical doc you read is a blocker.\n`
   }
 
   // Where a decision record not in the tree's shape belongs. Stated once per batch that
@@ -629,6 +650,9 @@ if (typeof agent === 'function') {
       ...(hasDocumenting ? [documentingFile] : []),
       // docs/DOCUMENTING.md can also be one of the batch's own files; one Read covers both.
       ...batch.map(t => `${repoRoot}/${t.file.path}`).filter(p => !(hasDocumenting && p === documentingFile)),
+      // The review-step check compares CHANGE-WORKFLOW.md with the skip list in REVIEWING.md,
+      // which packing can put in another batch.
+      ...(reviewStepChecked(batch) && hasReviewing && !batch.some(t => t.file.path === 'docs/REVIEWING.md') ? [reviewingFile] : []),
       ...recordFiles,
     ]
     return `Repo root: ${repoRoot}\n` +
@@ -839,7 +863,7 @@ if (typeof agent === 'function') {
     `   A decision record is read as authority, so a finding that a record contradicts itself, another record or another doc stays at major or above.\n` +
     `2. Cross-file reconciliation the batch agents could not see, since each saw only its own batch, and the agent that judged the decision records saw no other doc: sibling contradictions on shared facts; and match any missing canonical doc to a non-standard doc whose content actually IS that topic (rename/link).\n` +
     `   A claim that two files disagree quotes, from the evidence it merges, one line of each file. Where the evidence quotes one file only, report the finding against that file alone, not as a conflict between files.\n` +
-    `3. Raise the mechanical facts no read-review agent covered. CLAUDE.md is excluded from the read-review because the manifest checks it, so a false claude_md_ok is yours to report: CLAUDE.md must be exactly the one-line @AGENTS.md import, and the fix names a destination for each displaced piece — routing to AGENTS.md, topic procedures to docs/<TOPIC>.md, personal or transient notes to CLAUDE.local.md. Where its detail names a symlink to AGENTS.md, nothing is displaced: the fix replaces the link with the one-line file. ${manifest.private ? `This root is a PRIVATE layout, so the CLAUDE.md entry above describes the file it names, the parent's CLAUDE.local.md: it must hold its expected absolute import as a line, beside any personal notes, and the fix adds that line, because a relative import fails in a git worktree. ` : ''}Every injected tool-block listed above is a finding against the doc holding it, under the same destination rule. Every personal file listed above under a name Claude Code never loads is a finding against that file: the fix moves its content to its rename_to path — merged into that file where rename_to_exists is true, so neither file's notes are lost — and adds rename_to to .gitignore where no pattern there covers it yet, so the personal notes stay out of commits. The content itself stays as it is. Every decision-record fact listed above that no read-review finding carries is a finding too: a flag against the record it names, a number that two records share against the later file, a replaced record that is still in the tree against that replaced record, whose fix deletes it and repoints every citation of it in the same change. A file under not_records is a finding only where no read-review finding places it.${hasReviewing || manifest.private ? '' : ' This repo has no docs/REVIEWING.md: raise one major finding against docs/REVIEWING.md, because the doc rule its contract names has no home, so the rules review does not hold doc changes to the standard; the fix renames or links a doc that already holds the review rules, where one exists (a root REVIEW.md, a docs/CODE-REVIEW.md), and adds the rule to it; else it creates the file with that rule and its route in AGENTS.md.'}\n` +
+    `3. Raise the mechanical facts no read-review agent covered. CLAUDE.md is excluded from the read-review because the manifest checks it, so a false claude_md_ok is yours to report: CLAUDE.md must be exactly the one-line @AGENTS.md import, and the fix names a destination for each displaced piece — routing to AGENTS.md, topic procedures to docs/<TOPIC>.md, personal or transient notes to CLAUDE.local.md. Where its detail names a symlink to AGENTS.md, nothing is displaced: the fix replaces the link with the one-line file. ${manifest.private ? `This root is a PRIVATE layout, so the CLAUDE.md entry above describes the file it names, the parent's CLAUDE.local.md: it must hold its expected absolute import as a line, beside any personal notes, and the fix adds that line, because a relative import fails in a git worktree. ` : ''}Every injected tool-block listed above is a finding against the doc holding it, under the same destination rule. Every personal file listed above under a name Claude Code never loads is a finding against that file: the fix moves its content to its rename_to path — merged into that file where rename_to_exists is true, so neither file's notes are lost — and adds rename_to to .gitignore where no pattern there covers it yet, so the personal notes stay out of commits. The content itself stays as it is. Every decision-record fact listed above that no read-review finding carries is a finding too: a flag against the record it names, a number that two records share against the later file, a replaced record that is still in the tree against that replaced record, whose fix deletes it and repoints every citation of it in the same change. A file under not_records is a finding only where no read-review finding places it.${hasReviewing || manifest.private ? '' : ' This repo has no docs/REVIEWING.md: raise one major finding against docs/REVIEWING.md, because the doc rule its contract names has no home, so the rules review does not hold doc changes to the standard; the fix renames a doc under docs/ that holds only the review rules, where one exists (a docs/CODE-REVIEW.md), to docs/REVIEWING.md and adds the rule to it; else it creates docs/REVIEWING.md with the rule and its route in AGENTS.md, and moves into it the review rules another doc holds, except a root REVIEW.md, which Claude Code code review reads where it is: docs/REVIEWING.md links that one. A link alone, with no docs/REVIEWING.md, is no fix: the finding returns while the file is absent.'}${hasChangeWorkflow || manifest.private ? '' : ' This repo has no docs/CHANGE-WORKFLOW.md: raise one major finding against docs/CHANGE-WORKFLOW.md, because the review step its contract names has no home, so the doc rule applies only when someone starts a review; the fix renames a doc that holds only the PR and merge steps, where one exists (a docs/PULL-REQUESTS.md), to docs/CHANGE-WORKFLOW.md and adds the step to it; else it creates docs/CHANGE-WORKFLOW.md with the step, moves into it the PR and merge steps another doc holds (a CONTRIBUTING.md section leaves a route to it behind), and adds its route to AGENTS.md. A link is no fix: the finding returns while the file is absent.'}\n` +
     `4. Fold the behavioural evidence in. From history: only entries with attribution "doc" are doc findings — an "agent" attribution means the route was written correctly and skipped anyway, which belongs in evidence_summary as an observation, never as a defect in the file. An "insufficient-evidence" attribution is not a finding of any kind.\n` +
     (recordsAsContext ? '' : `   The ${records.length} decision records hold ${recordBytes} bytes, over the ${RECORDS_CONTEXT_BYTES} the doc batches read as context, so no doc batch read them: state in evidence_summary that a doc that states the opposite of a record was not checked this run.\n`) +
     `5. Write evidence_summary. State that the read-review judged the docs from their text and did not check documented commands, paths, or flags against the code, so a doc that has drifted from the code without contradicting another doc is not caught by this audit. Name any file the read-review did not cover. Then state the evidence per use case: how many valid segments history had and which use cases had none. A use case with no evidence is a gap in THIS AUDIT, never a defect in the doc — say so in those words rather than implying the doc is unused. Where a history stage failure is given above, say that the history evidence is missing because of that failure, not because the repository has no sessions.\n` +

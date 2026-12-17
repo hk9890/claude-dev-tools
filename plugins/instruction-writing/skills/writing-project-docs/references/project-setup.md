@@ -12,12 +12,12 @@ boundaries** below):
 - `docs/` topic files — durable repo-specific operating guidance; see the topic set below.
 - `CLAUDE.local.md` (optional, personal) — per-user local context; gitignored.
 
-**Every `docs/` topic file is optional but one** — create one only when the repository has
-real local guidance for that topic. No topic doc but `docs/REVIEWING.md` is ever reported missing; the canonical
+**Every `docs/` topic file is optional but two** — create one only when the repository has
+real local guidance for that topic. No topic doc but `docs/REVIEWING.md` and `docs/CHANGE-WORKFLOW.md` is ever reported missing; the canonical
 names below are the names to *use* when you document a topic, not a required set. Only the
 root steering files (`README.md`, `AGENTS.md`, `CLAUDE.md`) are required, and
-`docs/REVIEWING.md`, which carries the doc rule that holds doc changes to this standard
-(its block below).
+`docs/REVIEWING.md`, which carries the doc rule that holds doc changes to this standard, and
+`docs/CHANGE-WORKFLOW.md`, which carries the review step that applies it (their blocks below).
 
 ## Canonical topic set
 
@@ -36,8 +36,8 @@ docs/
 ```
 
 - `docs/decisions/` is the one canonical tree (its block below).
-- If a reusable skill fully covers a topic with no local delta, route to that skill from `AGENTS.md` and write no topic doc for it. Writing docs is the exception: it gets no route to `instruction-writing:writing-project-docs`, because the doc rule in `docs/REVIEWING.md` applies the standard at review.
-- A doc whose **content** is a canonical topic but sits under a **non-canonical name** (anywhere under `docs/` or at the repo root) is a defect: rename it to the canonical name when that slot is empty, or link it from the canonical doc when the slot is filled. Content-driven — the review never invents a doc for an absent topic, `docs/REVIEWING.md` and its doc rule aside.
+- If a reusable skill fully covers a topic with no local delta, route to that skill from `AGENTS.md` and write no topic doc for it. Writing docs is the exception: it gets no route to `instruction-writing:writing-project-docs`, because the doc rule in `docs/REVIEWING.md` applies the standard at review. The one write-time call is in the `docs/decisions/` route, for a new or replaced record (its block below).
+- A doc whose **content** is a canonical topic but sits under a **non-canonical name** (anywhere under `docs/` or at the repo root) is a defect: rename it to the canonical name when that slot is empty, or link it from the canonical doc when the slot is filled. Content-driven — the review never invents a doc for an absent topic, `docs/REVIEWING.md` with its doc rule and `docs/CHANGE-WORKFLOW.md` with its review step aside.
 
 ## File ownership boundaries
 
@@ -128,7 +128,7 @@ rest (*Economy*). Two exclusions bind every `docs/` topic block below, `docs/dec
 - **Inside**: one file per decision in force, `NNNN-slug.md`: the heading `# NNNN: <the decision as a sentence, in domain words>`, then at most 8 lines — the force or constraint that decides it, `Rejected: <option>, because <reason>.` for an option that would come back, and `Replaces NNNN: <why the old decision failed>.` where it replaces one. Each file reads on its own, without a jump to another record. A decision earns a file when it is hard to reverse, surprising without context, and the result of a real trade-off — all three. An explicit "no" that would otherwise be proposed again earns one too.
 - **Not inside**: a status or a date (the merged PR is the acceptance, and git holds the date); what the code or config already states — names, values, schemas (*Cache*); open questions and proposals (→ the tracker or an open PR); history (→ git); an index file (the file names are the index); decisions about what the project documents (→`docs/DOCUMENTING.md`).
 - **Lifecycle**: a file in the folder is in force, and the folder starts with its first record. A correction is an edit; a changed decision is a new file — delete the old one, write `Replaces NNNN`, and repoint every citation in the same change. A number is never reused: take the next above both the highest git has seen in a full clone (`git log --all -m --no-renames --diff-filter=A --name-only --format= -- ':/docs/decisions/' | grep -E '^docs/decisions/[0-9]{4}-' | sort | tail -1`) and the highest in the folder, and check it again before the merge, since two branches can take the same one. A record that governs a path the `AGENTS.md` route does not name adds that path to the route in the same change.
-- **Route**: `MUST read the records in [docs/decisions/](docs/decisions/) that bear on the change before editing <the paths they govern>` — a link with the trailing slash, the one folder link the route check accepts — with the reason line that a change against a record is the user's call.
+- **Route**: `MUST read the records in [docs/decisions/](docs/decisions/) that bear on the change before editing <the paths they govern>, and call the Skill tool with instruction-writing:writing-project-docs before creating or replacing a record` — a link with the trailing slash, the one folder link the route check accepts — with the reason line that a change against a record is the user's call. The skill call is there because a record's shape, its number and the replace steps above decide how the change is made, and a review sees the record only after that.
 - **Precedence**: records in another format live in a folder outside `docs/decisions/` — an existing `docs/adr/`, say — that `docs/DOCUMENTING.md` registers; for that folder, the local rule wins.
 - Example: [../examples/docs/decisions/](../examples/docs/decisions/)
 
@@ -158,16 +158,18 @@ rest (*Economy*). Two exclusions bind every `docs/` topic block below, `docs/dec
 
 - **Audience**: AI agents, before any git operation — commit, branch, worktree, push, PR.
 - **Inside**: commit/branch/push/PR/review/merge expectations, and a link to the gates a PR needs before handoff.
+- **Review step**: a project that follows this standard states here a review step that every change takes before it merges and that applies `docs/REVIEWING.md`: a call of the review skill the project uses, or a review by hand. A change that skips it is named in the skip list of `docs/REVIEWING.md`, never here. Without the step the doc rule applies only when someone starts a review.
 - **Not inside**: build/test command reference (→`docs/CODING.md`/`docs/TESTING.md`), usage, architecture.
 - Example: [../examples/docs/CHANGE-WORKFLOW.md](../examples/docs/CHANGE-WORKFLOW.md)
 
 ### `docs/REVIEWING.md`
 
 - **Audience**: AI agents, when they review a PR or a diff — the reviewer, whose job is to make a working change clean and to check that it holds.
-- **Inside**: the repo's quality rules — how finished code must look (style no tool checks, comments, naming) and the must-check rules for what it has to withstand — each written as a condition a reviewer can check on the diff, with the correct form stated, so that a finding has one fix; plus review priorities and out-of-scope / non-blocking conventions. All of it is the **local delta** the generic `project-review-*` skills cannot know: state only what is local and link the skills (*Local delta*).
+- **Inside**: the repo's quality rules — how finished code must look (style no tool checks, comments, naming) and the must-check rules for what it has to withstand — each written as a condition a reviewer can check on the diff, with the correct form stated, so that a finding has one fix; plus review priorities, out-of-scope / non-blocking conventions, and the skip list below. All of it is the **local delta** the generic `project-review-*` skills cannot know: state only what is local and link the skills (*Local delta*).
 - **Not inside**: generic review checklists (those live in the `project-review-*` skills); what a change needs in order to work — where code goes, which mechanism it uses (→`docs/CODING.md`); the text of a rule a tool checks (→ that tool's configuration).
-- **Doc rule**: a project that follows this standard states here the quality rule that holds its doc changes to it: the doc files it covers, and that the reviewer calls the Skill tool with `instruction-writing:writing-project-docs` and an argument that says the review only reads its standard, and applies the standard to the lines the change wrote and to the name and place of each doc it creates or moves. Without it the rules review does not hold doc changes to the standard.
-- **Reach**: a rule here is applied only where a review runs. When that is — before a PR, before a merge — is `docs/CHANGE-WORKFLOW.md`'s to state.
+- **Doc rule**: a project that follows this standard states here the quality rule that holds its doc changes to it: the doc files it covers, and that the reviewer calls the Skill tool with `instruction-writing:writing-project-docs` and an argument that says the review only reads its standard, even where it loaded earlier in this session, reads `docs/DOCUMENTING.md` where the project has one, whose local rules and recorded decisions win over the standard, and applies the standard to the lines the change wrote and to the name and place of each doc it creates or moves. Without it the rules review does not hold doc changes to the standard.
+- **Reach**: a rule here is applied only where a review runs: the review step of `docs/CHANGE-WORKFLOW.md`.
+- **Skip list**: a project that lets some changes merge without a review names them here, each kind of change with the reason it needs no review, such as a PR that changes only release notes a tool writes. A change the list does not name is reviewed. No list means no change skips the review.
 - **Precedence**: where local policy conflicts with a skill's default lens, the local rule wins.
 - Example: [../examples/docs/REVIEWING.md](../examples/docs/REVIEWING.md)
 
@@ -203,6 +205,6 @@ The same set for a repository the user cannot commit to, kept in files git never
 - **A delta.** The repository's own `AGENTS.md`, `CLAUDE.md` and `docs/` load or route as they are, and stay unchanged. A private doc holds only what they lack, and links to the repository file it builds on (`[the coding rules](../../docs/CODING.md)`) rather than repeat it.
 - **Links resolve from the file that holds them.** Claude Code shows an imported file with its absolute path, so a link in `<private>/AGENTS.md` reaches the checkout's `<private>/docs/` from a worktree too. A link into the repository reaches the main checkout's copy, so in a worktree read that file in the worktree.
 - **Ignored outside the repository.** `CLAUDE.local.md` and `<private>/` are in the user's global gitignore. `.worktreeinclude` is there or in the checkout's `.git/info/exclude`, where the setup adds it. None of them goes in the repository's `.gitignore`.
-- **Review rules only.** A private `docs/REVIEWING.md` holds the review rules the repository's docs lack, and no doc rule: the repository's own docs need not follow this standard.
+- **Review rules only.** A private `docs/REVIEWING.md` holds the review rules the repository's docs lack, and no doc rule, and no private `docs/CHANGE-WORKFLOW.md` is required for a review step: the repository's own docs need not follow this standard.
 - **Versioned locally.** `<private>/` is its own git repository with no remote.
 - **Scratch beside the set.** Every other file at the top of `<private>/` is outside the set.

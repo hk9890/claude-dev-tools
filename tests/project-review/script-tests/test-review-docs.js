@@ -333,6 +333,8 @@ async function main() {
   truthy('recordsPrompt: a record in another format is sent out of the tree, not cut down',
     recordsAsk.includes('where a record in another format goes') &&
     recordsAsk.includes('is misplaced, not a record to cut down') && recordsAsk.includes('skip questions 1 to 7 for it'));
+  truthy('recordsPrompt: the route is asked for the standard call before a record is written',
+    /10\. [^\n]*A route without the call of instruction-writing:writing-project-docs before a record is created or replaced is one major finding on AGENTS\.md/.test(recordsAsk));
   truthy('recordsPrompt: a record that misleads an agent that obeys it is major',
     /major: the record misleads[^\n]*two records in conflict[^\n]*a route that misses a path/.test(recordsAsk));
   const bare = recordsPrompt({ repoRoot: '/repo', standardFiles: ['/s'], records: recordTargets(recordFiles), hasAgents: false, privateLayout: false,
@@ -685,6 +687,43 @@ async function main() {
   const privateReviewing = await runAudit({ manifest: { ...manifest, private: true, files: [...manifest.files, reviewingFile] } });
   truthy('doc rule: a private docs/REVIEWING.md is not asked for the rule',
     !privateReviewing.prompts.some((p) => p.includes('C. DOC RULE')));
+
+  // The doc rule acts only where a review runs, so the audit asks docs/CHANGE-WORKFLOW.md for
+  // a review step every change takes and reports a missing CHANGE-WORKFLOW.md; a private
+  // layout gets neither, for the same reason as the doc rule.
+  const workflowFile = { path: 'docs/CHANGE-WORKFLOW.md', classification: 'canonical', canonical_name: 'CHANGE-WORKFLOW.md', metrics };
+  truthy('review step: a repo without docs/CHANGE-WORKFLOW.md gets the missing-home finding',
+    synthesisOf(deep).includes('This repo has no docs/CHANGE-WORKFLOW.md'));
+  truthy('review step: without the file no batch asks for the step', !deep.prompts.some((p) => p.includes('C. REVIEW STEP')));
+  const withWorkflow = await runAudit({ manifest: { ...manifest, files: [...manifest.files, workflowFile] } });
+  truthy('review step: docs/CHANGE-WORKFLOW.md is asked whether it states the step',
+    withWorkflow.prompts.some((p) => p.includes('C. REVIEW STEP')));
+  truthy('review step: with docs/CHANGE-WORKFLOW.md the synthesis raises no missing-home finding',
+    !synthesisOf(withWorkflow).includes('This repo has no docs/CHANGE-WORKFLOW.md'));
+  truthy('review step: a private layout without docs/CHANGE-WORKFLOW.md gets no missing-home finding',
+    !synthesisOf(privateNoReviewing).includes('This repo has no docs/CHANGE-WORKFLOW.md'));
+  const privateWorkflow = await runAudit({ manifest: { ...manifest, private: true, files: [...manifest.files, workflowFile] } });
+  truthy('review step: a private docs/CHANGE-WORKFLOW.md is not asked for the step',
+    !privateWorkflow.prompts.some((p) => p.includes('C. REVIEW STEP')));
+  // The check compares CHANGE-WORKFLOW.md with the skip list in REVIEWING.md, so the batch
+  // that judges it reads REVIEWING.md even where packing puts that file in another batch.
+  const big = { ...metrics, bytes: 110000 };
+  const split = await runAudit({ manifest: { ...manifest, files: [...manifest.files,
+    { ...workflowFile, metrics: big }, { ...reviewingFile, metrics: big }] } });
+  const stepPrompt = split.prompts.find((p) => p.includes('C. REVIEW STEP'));
+  truthy('review step: the two files are packed into different batches',
+    stepPrompt && !/── FILE \d+: docs\/REVIEWING\.md/.test(stepPrompt));
+  truthy('review step: the batch that judges CHANGE-WORKFLOW.md reads REVIEWING.md too',
+    stepPrompt && /^ {2}\/repo\/docs\/REVIEWING\.md$/m.test(stepPrompt));
+  // A non-standard doc is renamed into an empty topic slot and linked from a filled one, so
+  // the placement prompt names every topic slot no file fills, not only the required roots.
+  const slotsOf = (run) => (run.prompts.find((p) => p.includes('NON-STANDARD doc')) || '').match(/empty slots: (\[[^\]]*\])/);
+  truthy('placement: an absent topic doc is an empty slot',
+    slotsOf(deep) && JSON.parse(slotsOf(deep)[1]).includes('docs/CHANGE-WORKFLOW.md'));
+  truthy('placement: a present topic doc is no empty slot',
+    slotsOf(withWorkflow) && !JSON.parse(slotsOf(withWorkflow)[1]).includes('docs/CHANGE-WORKFLOW.md'));
+  truthy('review step: without REVIEWING.md the step is judged alone, not against a skip list',
+    withWorkflow.prompts.some((p) => p.includes('This repo has no docs/REVIEWING.md, a gap the synthesis reports')));
 
   const withDoc = await runAudit({
     manifest: {
