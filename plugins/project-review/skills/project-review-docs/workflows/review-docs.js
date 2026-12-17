@@ -216,7 +216,8 @@ function checkEvidence(m) {
 // Split the manifest's reviewable files into use cases and the rest.
 //
 // A use case is reviewed only when its doc exists: the standard makes every topic doc
-// optional and reports none missing but REVIEWING.md (synthesis raises that one), so an
+// optional and reports none missing but REVIEWING.md and CHANGE-WORKFLOW.md (synthesis
+// raises those), so an
 // absent doc is a choice rather than a gap.
 // Everything else is still reviewed, just not as a use case — README and CONTRIBUTING
 // serve humans rather than working agents, AGENTS.md is the router rather than any
