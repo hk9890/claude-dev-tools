@@ -567,7 +567,7 @@ if (typeof agent === 'function') {
   // Without the REVIEWING.md doc rule the rules review does not hold doc changes to the
   // standard, so a doc set that follows the standard without it is never checked again.
   const DOC_RULE_CHECK =
-    `  C. DOC RULE: this project follows the standard, so this file must carry the rule the standard requires of it for a project that follows it, which holds the project's doc changes to the standard — the doc files it covers, and that the reviewer calls the Skill tool with instruction-writing:writing-project-docs and an argument that says the review only reads its standard, and applies the standard to the lines a change wrote and to the name and place of each doc it creates or moves. Its absence is a major finding: without it, the rules review does not hold doc changes to the standard.\n`
+    `  C. DOC RULE: this project follows the standard, so this file must carry the rule the standard requires of it for a project that follows it, which holds the project's doc changes to the standard — the doc files it covers, and that the reviewer calls the Skill tool with instruction-writing:writing-project-docs and an argument that says the review only reads its standard, even where it loaded earlier in this session, reads docs/DOCUMENTING.md where the project has one, whose local rules and recorded decisions win, and applies the standard to the lines a change wrote and to the name and place of each doc it creates or moves. Its absence is a major finding: without it, the rules review does not hold doc changes to the standard.\n`
 
   // The doc rule acts only where a review runs, so a project that follows the standard
   // states a review step that every change takes, and names the exceptions in REVIEWING.md.
