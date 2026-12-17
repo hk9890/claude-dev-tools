@@ -38,7 +38,7 @@ Read what the project already carries and record two lists.
 | `DOCUMENTING.md` | a docs lint or link gate, a doc tree beyond `docs/*.md`, or a stated doc convention |
 | `TESTING.md` | a test suite, a test task, a lint or format gate, or a CI job that runs one |
 | `RELEASING.md` | a release workflow, a publish or tag script, or a version manifest the project bumps |
-| `CHANGE-WORKFLOW.md` | a PR template, commit hooks, branch protection, or a stated commit/branch convention |
+| `CHANGE-WORKFLOW.md` | earned by default: it carries the review step the standard requires; beyond it, a PR template, commit hooks, branch protection, or a stated commit/branch convention |
 | `REVIEWING.md` | earned by default: it carries the doc rule the standard requires; beyond it, a review rule or a source-wide convention — comments, naming, error handling — where no tool checks it and a generic reviewer could not guess it |
 | `RUNNING.md` | an entrypoint a human starts by hand — CLI, server, app |
 | `MONITORING.md` | logs, metrics, traces, or usage data the project produces and someone reads |
@@ -91,6 +91,6 @@ Where it exits non-zero otherwise, relay its `error:` line, or the shell's messa
 Private mode changes steps 1–4 in four places. `<private>` is `<git toplevel>/<folder>`: `<git toplevel>` is what `git rev-parse --show-toplevel` prints, and `<folder>` stands on the setup's last line, `folder  <folder>`:
 
 - The standard's rules for a private doc set govern where each file goes.
-- Step 2 reads the repository's own `AGENTS.md`, `CLAUDE.md` and `docs/` as the base, and `<private>/AGENTS.md` and the files under `<private>/docs/` as **Present**, and its decision-record note reads `<private>/docs/decisions/`. A topic is earned only for what the base lacks, and a private `REVIEWING.md` only by a review rule or a source-wide convention the base lacks, which it holds with no doc rule: the repository's own docs need not follow the standard.
+- Step 2 reads the repository's own `AGENTS.md`, `CLAUDE.md` and `docs/` as the base, and `<private>/AGENTS.md` and the files under `<private>/docs/` as **Present**, and its decision-record note reads `<private>/docs/decisions/`. A topic is earned only for what the base lacks, a private `REVIEWING.md` only by a review rule or a source-wide convention the base lacks, which it holds with no doc rule, and a private `CHANGE-WORKFLOW.md` only by its own evidence, with no review step: the repository's own docs need not follow the standard.
 - Step 3 writes topic docs and decision records into `<private>/docs/` and never `README.md` or `CLAUDE.md`. Add the route of each new doc to `<private>/AGENTS.md`, leave its other lines as they are, and commit the result in the `<private>` repository.
 - Step 4 checks routes in `<private>/AGENTS.md` only, and names `/project-review:project-review-docs <private>` for the full audit.

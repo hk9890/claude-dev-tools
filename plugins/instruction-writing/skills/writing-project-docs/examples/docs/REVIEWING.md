@@ -44,3 +44,9 @@ correct form.
   re-flag what the linter owns.
 - A naming preference no rule above states is a non-blocking suggestion, not a
   review blocker.
+
+## Skip list
+
+A PR on this list merges without the review step of [CHANGE-WORKFLOW.md](CHANGE-WORKFLOW.md).
+
+- A PR that changes only `CHANGELOG.md`, from the release checklist in [RELEASING.md](RELEASING.md): it lists PRs that each took the review.

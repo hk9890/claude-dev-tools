@@ -686,6 +686,24 @@ async function main() {
   truthy('doc rule: a private docs/REVIEWING.md is not asked for the rule',
     !privateReviewing.prompts.some((p) => p.includes('C. DOC RULE')));
 
+  // The doc rule acts only where a review runs, so the audit asks docs/CHANGE-WORKFLOW.md for
+  // a review step every change takes and reports a missing CHANGE-WORKFLOW.md; a private
+  // layout gets neither, for the same reason as the doc rule.
+  const workflowFile = { path: 'docs/CHANGE-WORKFLOW.md', classification: 'canonical', canonical_name: 'CHANGE-WORKFLOW.md', metrics };
+  truthy('review step: a repo without docs/CHANGE-WORKFLOW.md gets the missing-home finding',
+    synthesisOf(deep).includes('This repo has no docs/CHANGE-WORKFLOW.md'));
+  truthy('review step: without the file no batch asks for the step', !deep.prompts.some((p) => p.includes('C. REVIEW STEP')));
+  const withWorkflow = await runAudit({ manifest: { ...manifest, files: [...manifest.files, workflowFile] } });
+  truthy('review step: docs/CHANGE-WORKFLOW.md is asked whether it states the step',
+    withWorkflow.prompts.some((p) => p.includes('C. REVIEW STEP')));
+  truthy('review step: with docs/CHANGE-WORKFLOW.md the synthesis raises no missing-home finding',
+    !synthesisOf(withWorkflow).includes('This repo has no docs/CHANGE-WORKFLOW.md'));
+  truthy('review step: a private layout without docs/CHANGE-WORKFLOW.md gets no missing-home finding',
+    !synthesisOf(privateNoReviewing).includes('This repo has no docs/CHANGE-WORKFLOW.md'));
+  const privateWorkflow = await runAudit({ manifest: { ...manifest, private: true, files: [...manifest.files, workflowFile] } });
+  truthy('review step: a private docs/CHANGE-WORKFLOW.md is not asked for the step',
+    !privateWorkflow.prompts.some((p) => p.includes('C. REVIEW STEP')));
+
   const withDoc = await runAudit({
     manifest: {
       ...manifest,
