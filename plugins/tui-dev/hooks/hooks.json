@@ -1,4 +1,4 @@
 {
-  "description": "Asks the user before each command that could reach their own kitty, screen or input, the host or another Claude session, and names the risk: kitty remote control of any kitty but this session's tui-live one, other kitty windows, input injectors, display servers, a tui-test call around its sandboxing wrapper, a tui-dev-tt call for another session or with the desktop's variables, and tui-dev container commands that reach the host, belong to another session or cannot be read. It denies nothing, and lets the tui-drive skill load without a permission prompt",
+  "description": "Lets the tui-drive skill load without a permission prompt; a question from the user's own rules, hooks or settings stands",
   "modules": ["./register.ts"]
 }
