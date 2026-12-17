@@ -333,6 +333,8 @@ async function main() {
   truthy('recordsPrompt: a record in another format is sent out of the tree, not cut down',
     recordsAsk.includes('where a record in another format goes') &&
     recordsAsk.includes('is misplaced, not a record to cut down') && recordsAsk.includes('skip questions 1 to 7 for it'));
+  truthy('recordsPrompt: the route is asked for the standard call before a record is written',
+    /10\. [^\n]*A route without the call of instruction-writing:writing-project-docs before a record is created or replaced is one major finding on AGENTS\.md/.test(recordsAsk));
   truthy('recordsPrompt: a record that misleads an agent that obeys it is major',
     /major: the record misleads[^\n]*two records in conflict[^\n]*a route that misses a path/.test(recordsAsk));
   const bare = recordsPrompt({ repoRoot: '/repo', standardFiles: ['/s'], records: recordTargets(recordFiles), hasAgents: false, privateLayout: false,
@@ -703,6 +705,18 @@ async function main() {
   const privateWorkflow = await runAudit({ manifest: { ...manifest, private: true, files: [...manifest.files, workflowFile] } });
   truthy('review step: a private docs/CHANGE-WORKFLOW.md is not asked for the step',
     !privateWorkflow.prompts.some((p) => p.includes('C. REVIEW STEP')));
+  // The check compares CHANGE-WORKFLOW.md with the skip list in REVIEWING.md, so the batch
+  // that judges it reads REVIEWING.md even where packing puts that file in another batch.
+  const big = { ...metrics, bytes: 110000 };
+  const split = await runAudit({ manifest: { ...manifest, files: [...manifest.files,
+    { ...workflowFile, metrics: big }, { ...reviewingFile, metrics: big }] } });
+  const stepPrompt = split.prompts.find((p) => p.includes('C. REVIEW STEP'));
+  truthy('review step: the two files are packed into different batches',
+    stepPrompt && !/── FILE \d+: docs\/REVIEWING\.md/.test(stepPrompt));
+  truthy('review step: the batch that judges CHANGE-WORKFLOW.md reads REVIEWING.md too',
+    stepPrompt && /^ {2}\/repo\/docs\/REVIEWING\.md$/m.test(stepPrompt));
+  truthy('review step: without REVIEWING.md the step is judged alone, not against a skip list',
+    withWorkflow.prompts.some((p) => p.includes('This repo has no docs/REVIEWING.md, a gap the synthesis reports')));
 
   const withDoc = await runAudit({
     manifest: {

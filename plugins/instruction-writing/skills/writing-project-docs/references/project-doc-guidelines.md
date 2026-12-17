@@ -43,6 +43,7 @@ The homes most often got wrong:
 | A gate — its name, its command, what counts as a pass (the exit status or the report to read, not what the script checks), and the lists of gates a PR and a release need | `TESTING.md`, doc gates excepted (`DOCUMENTING.md`). `CHANGE-WORKFLOW.md` and `RELEASING.md` link to the list they need |
 | A safety rule, such as what the agent must never start or kill | The one file whose action it guards; every other file links to it |
 | "Update the doc in the same change as the code" | `REVIEWING.md`; `CHANGE-WORKFLOW.md` links to it |
+| Which changes merge without the review step, and why | `REVIEWING.md`, its skip list; `CHANGE-WORKFLOW.md` states the step and links to the list |
 
 ## Local delta
 
