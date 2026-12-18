@@ -84,16 +84,18 @@ export function surfaceIn(stdout: string): Surface | undefined {
 export const namesWerft = (command: string) => wordOf(tokens(command)?.[0]) === 'werft'
 
 // werft <agent command> [words], where werft takes a global flag out as its exact word, anywhere
-// after `werft` and before a `--`. Each flag is one of the command's, and no word names a flag of
-// the user. A new lease takes one owner, which the session end releases. An extend or a release
+// after `werft` and before a `--`. An argument may be one single-quoted string, such as the command
+// of `werft run` or the text of `werft type`, and counts as the word it holds; a lease, an extend
+// and a release take plain words alone, as the owner a lease takes is rewritten word by word. Each
+// flag is one of the command's, and no word names a flag of the user. A new lease takes one owner, which the session end releases. An extend or a release
 // names one lease id, of a lease of the asking agent; `release --owner` keeps its question like
 // every other release form, as the skill has each agent release by id.
 function werft(list: Token[], surface: Surface | undefined): AgentCommand | undefined {
-  if (!surface || !isWords(list)) {
+  if (!surface || list.some(token => 'pipe' in token)) {
     return undefined
   }
 
-  const words = list.map(token => wordOf(token) ?? '')
+  const words = list.map(textOf)
   const end = words.indexOf('--')
   const globals = surface.flags.filter(flag => flag.boolean && !flag.user_only).map(flag => `--${flag.name}`)
   const userGlobals = surface.flags.filter(flag => flag.user_only).map(flag => `--${flag.name}`)
@@ -108,6 +110,10 @@ function werft(list: Token[], surface: Surface | undefined): AgentCommand | unde
   }
 
   const [id] = parsed.positionals
+
+  if (['lease', 'extend', 'release'].includes(name ?? '') && !isWords(list)) {
+    return undefined
+  }
 
   if (name === 'lease') {
     const owners = parsed.values.owner ?? []
