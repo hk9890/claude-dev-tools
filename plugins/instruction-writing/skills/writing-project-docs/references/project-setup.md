@@ -49,13 +49,16 @@ Content outside a file's boundary is a defect even when every statement in it is
 
 Every topic doc under `docs/` is loaded on every task of its kind, so every one **stays small**:
 it holds what an agent cannot get by looking, and points at the code, script or config for the
-rest (*Economy*). Two exclusions bind every `docs/` topic block below, `docs/decisions/` excepted:
+rest (*Economy*). Three exclusions bind every `docs/` topic block below, `docs/decisions/` excepted:
 
 - **What the code does at run time** — sequence, timing, retries, constants, log text, what a
   script, suite or helper checks — is a pointer to that code; the doc keeps only the rule the
   agent must act on (*Code narration*).
 - **What happened** — incidents, verification records, past experiments, project status — goes
   to git or the PR; a decision record holds only the choice an event forced (*Logbook*).
+- **What one area needs** — the internals of one feature, the recipe of a rare job, the lesson of
+  one past bug — goes to a comment at the code, a decision record, or a doc with its own route;
+  the topic doc keeps a rule only when a typical task of its kind needs it (*Economy*).
 
 ### `CLAUDE.md`
 
