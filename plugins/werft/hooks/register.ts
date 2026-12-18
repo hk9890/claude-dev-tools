@@ -120,6 +120,22 @@ async function readsOnlyTheProject($: EngineInterface, command: AgentCommand): P
   return true
 }
 
+// A screenshot werft saves in the lease directory, the folder of the lease's ssh_config.
+const SCREENSHOT = /^screen-[0-9.-]+\.png$/
+
+// Whether a path is a screenshot file, no link on its way, in the directory of a live lease.
+async function isScreenshotOfALease($: EngineInterface, path: string): Promise<boolean> {
+  const dir = path.slice(0, path.lastIndexOf('/'))
+
+  if (!path.startsWith('/') || !SCREENSHOT.test(path.slice(dir.length + 1))) {
+    return false
+  }
+
+  const [leases, landing] = await Promise.all([$.process.run(['werft', '--json', 'leases'], { cwd: '/', timeoutMs: 10_000 }).then(leasesIn), resolved($, path)])
+
+  return landing?.kind === 'file' && landing.realPath === path && leases.some(live => live.ssh_config === `${dir}/ssh_config`)
+}
+
 export const register: Register = on => {
   // The skill's allowed-tools make the engine ask before it loads the skill, and in the default
   // mode of a headless run nobody can answer, so the skill never loads.
@@ -129,6 +145,18 @@ export const register: Register = on => {
 
     return isModeAsk(verdict) && skill === 'werft:werft' ? { decision: 'allow' } : verdict
   }).catch(($, e, next) => next(e))
+
+  // The guide has the agent read each screenshot it takes, a file outside the project.
+  on('tool.check', { tool: 'Read' }, async ($, e, next) => {
+    const verdict = await next(e)
+    const { file_path } = e.input as { file_path?: string }
+
+    return isModeAsk(verdict) && file_path && (await isScreenshotOfALease($, file_path)) ? { decision: 'allow' } : verdict
+  }).catch(($, e, next) => {
+    $.ui.log(`werft: a permission check failed, the engine's verdict stands: ${next.error.message ?? next.error.kind}`, { to: 'debug' })
+
+    return next(e)
+  })
 
   // A command that fails here keeps the engine's verdict, and so does a check that throws: a werft
   // that cannot start, or a session id that cannot be read; the debug log says why.

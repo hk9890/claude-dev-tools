@@ -218,6 +218,19 @@ const FILES: Record<string, string> = {
   '/home/u': 'dir',
   '/home/u/.ssh': 'dir',
   '/home/u/.ssh/id_ed25519': 'file',
+  '/home/u/.local': 'dir',
+  '/home/u/.local/state': 'dir',
+  '/home/u/.local/state/werft': 'dir',
+  '/home/u/.local/state/werft/leases': 'dir',
+  '/home/u/.local/state/werft/leases/ab12cd': 'dir',
+  '/home/u/.local/state/werft/leases/ab12cd/ssh_config': 'file',
+  '/home/u/.local/state/werft/leases/ab12cd/key': 'file',
+  '/home/u/.local/state/werft/leases/ab12cd/screen-20261218-085731.064.png': 'file',
+  '/home/u/.local/state/werft/leases/ab12cd/screen-1.png': '->/home/u/.ssh/id_ed25519',
+  '/home/u/.local/state/werft/leases/ab12cd/shots': 'dir',
+  '/home/u/.local/state/werft/leases/ab12cd/shots/screen-2.png': 'file',
+  '/home/u/.local/state/werft/leases/zz99zz': 'dir',
+  '/home/u/.local/state/werft/leases/zz99zz/screen-3.png': 'file',
 }
 const files = (length: number) => Array.from({ length }, (_, n) => ({ name: `f${n}`, kind: 'file' as const, size: 0, mtimeMs: 0, isLink: false }))
 // One entry past the tree limit, and the limit itself; /p/locked cannot be listed.
@@ -781,6 +794,43 @@ test('a call out of the sandbox keeps its question', async ($, on) => {
   engine(on, ASK)
 
   const verdict = await $.tool.check({ tool: 'Bash', input: { command: `ssh -F ${C} ab12cd 'x'`, dangerouslyDisableSandbox: true } })
+
+  expect(verdict.decision).toBe('ask')
+})
+
+test('a screenshot in the directory of a live lease reads without a question', async ($, on) => {
+  engine(on, ASK)
+
+  const verdict = await $.tool.check({ tool: 'Read', input: { file_path: '/home/u/.local/state/werft/leases/ab12cd/screen-20261218-085731.064.png' } })
+
+  expect(verdict.decision).toBe('allow')
+})
+
+for (const file_path of [
+  '/home/u/.local/state/werft/leases/ab12cd/ssh_config',
+  '/home/u/.local/state/werft/leases/ab12cd/key',
+  '/home/u/.local/state/werft/leases/ab12cd/screen-1.png',
+  '/home/u/.local/state/werft/leases/ab12cd/shots/screen-2.png',
+  '/home/u/.local/state/werft/leases/zz99zz/screen-3.png',
+  '/home/u/.local/state/werft/leases/ab12cd/../zz99zz/screen-3.png',
+  '/home/u/.local/state/werft/leases/ab12cd/screen-9.png',
+  'screen-20261218-085731.064.png',
+  '/p/file',
+]) {
+  test(`a read keeps its question: ${file_path}`, async ($, on) => {
+    const logged = engine(on, ASK)
+
+    const verdict = await $.tool.check({ tool: 'Read', input: { file_path } })
+
+    expect(verdict.decision).toBe('ask')
+    expect(logged).toEqual([])
+  })
+}
+
+test("the user's ask rule on a screenshot read stands", async ($, on) => {
+  engine(on, { decision: 'ask', rule: 'Read(~/.local/**)' })
+
+  const verdict = await $.tool.check({ tool: 'Read', input: { file_path: '/home/u/.local/state/werft/leases/ab12cd/screen-20261218-085731.064.png' } })
 
   expect(verdict.decision).toBe('ask')
 })

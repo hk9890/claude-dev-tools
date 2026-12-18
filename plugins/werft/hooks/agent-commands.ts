@@ -87,9 +87,10 @@ export const namesWerft = (command: string) => wordOf(tokens(command)?.[0]) === 
 // after `werft` and before a `--`. An argument may be one single-quoted string, such as the command
 // of `werft run` or the text of `werft type`, and counts as the word it holds; a lease, an extend
 // and a release take plain words alone, as the owner a lease takes is rewritten word by word. Each
-// flag is one of the command's, and no word names a flag of the user. A new lease takes one owner, which the session end releases. An extend or a release
-// names one lease id, of a lease of the asking agent; `release --owner` keeps its question like
-// every other release form, as the skill has each agent release by id.
+// flag is one of the command's, and no word names a flag of the user. A new lease takes one owner,
+// which the session end releases. An extend or a release names one lease id, of a lease of the
+// asking agent; `release --owner` keeps its question like every other release form, as the skill
+// has each agent release by id.
 function werft(list: Token[], surface: Surface | undefined): AgentCommand | undefined {
   if (!surface || list.some(token => 'pipe' in token)) {
     return undefined
