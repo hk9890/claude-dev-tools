@@ -24,6 +24,8 @@ def load(name):
 
 plan_mod = load('triage-plan')
 HEAD = 'a' * 40
+GUARD = '/plugin/libexec/bounded-run.py'
+RUN_LOG = '/tmp/s/runs.jsonl'
 
 
 def finding(fid, axis='sensitivity', **kw):
@@ -41,9 +43,9 @@ def mutant(fid):
 
 
 def tt_result(findings, proposals, mutants=(), **kw):
-    return {'repoRoot': '/repo', 'level': 'medium', 'mode': 'worktree', 'scratchDir': '/tmp/s',
+    return {'repoRoot': '/repo', 'level': 'medium', 'scratchDir': '/tmp/s',
             'report': {'verdict': 'weak', 'headline': 'h', 'findings': findings, 'proposals': proposals},
-            'raw': {'baseline': {'test_cmd': 'make test', 'dirty_tree': False, 'worktree_setup': ''},
+            'raw': {'baseline': {'test_cmd': 'make test', 'wall_s': 12.5, 'peak_mb': 300, 'dirty_tree': False, 'worktree_setup': ''},
                     'workers': [{'component': 'c', 'mutants': list(mutants)}]}, **kw}
 
 
@@ -58,7 +60,7 @@ class PlanTest(unittest.TestCase):
             out = os.path.join(d, 'plan')
             argv = ['--tool', tool, '--result', paths['result'], '--tasks', paths['tasks'], '--prs', paths['prs'],
                     '--pr-base', pr_base, '--audited-head', HEAD, '--current-head', current, '--scope', scope,
-                    '--out', out]
+                    '--out', out, '--guard', GUARD, '--run-log', RUN_LOG]
             proc = subprocess.run([sys.executable, os.path.join(LIBEXEC, 'triage-plan.py'), *argv],
                                   capture_output=True, text=True)
             if proc.returncode != 0:
@@ -96,7 +98,7 @@ class PlanTest(unittest.TestCase):
 
     def test_open_local_proposal_keeps_the_work_type(self):
         local = {**settled('F1'), 'decision': 'open', 'scope': 'local', 'options': ['a', 'b']}
-        result = {'repoRoot': '/repo', 'level': 'medium', 'mode': 'worktree', 'scratchDir': '/tmp/s',
+        result = {'repoRoot': '/repo', 'level': 'medium', 'scratchDir': '/tmp/s',
                   'report': {'verdict': 'rough', 'findings': [{'id': 'F1', 'subject': 'export drops rows', 'severity': 'major'}],
                              'proposals': [local]}}
         _, _, items = self.plan(result, tool='test-app')
@@ -147,6 +149,10 @@ class PlanTest(unittest.TestCase):
         _, args, items = self.plan(two)
         self.assertEqual(args['fixes'], [])
         self.assertIn('2 surviving mutants', items['F1']['reason'])
+        runaway = tt_result([finding('F1')], [settled('F1')], [{**mutant('F1'), 'outcome': 'RUNAWAY'}])
+        _, args, items = self.plan(runaway)
+        self.assertEqual(args['fixes'], [])
+        self.assertIn('0 surviving mutants', items['F1']['reason'])
         dirty = tt_result([finding('F1')], [settled('F1')], [mutant('F1')])
         dirty['raw']['workers'][0]['integrity_ok'] = False
         _, args, _ = self.plan(dirty)
@@ -160,6 +166,23 @@ class PlanTest(unittest.TestCase):
         _, args, _ = self.plan({**result, 'parallel_workers': True})
         self.assertFalse(args['serial'])
 
+    def test_the_fix_runs_get_the_guard_and_the_measured_baseline(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name, data in (('result', tt_result([finding('F1')], [settled('F1')], [mutant('F1')])), ('tasks', [])):
+                with open(os.path.join(d, f'{name}.json'), 'w') as fh:
+                    json.dump(data, fh)
+            argv = [sys.executable, os.path.join(LIBEXEC, 'triage-plan.py'), '--tool', 'test-tests',
+                    '--result', os.path.join(d, 'result.json'), '--tasks', os.path.join(d, 'tasks.json'), '--out', os.path.join(d, 'plan')]
+            unguarded = subprocess.run(argv, capture_output=True, text=True)
+            self.assertEqual(unguarded.returncode, 2)
+            self.assertIn('--guard', unguarded.stderr)
+            proc = subprocess.run([*argv, '--guard', GUARD, '--run-log', RUN_LOG], capture_output=True, text=True)
+            args = json.loads(proc.stdout)
+            self.assertEqual((args['guard'], args['runLog']), (GUARD, RUN_LOG))
+            with open(os.path.join(d, 'plan', 'item-1.json')) as fh:
+                context = json.load(fh)['context']
+            self.assertEqual((context['wall_s'], context['peak_mb']), (12.5, 300))
+
     def test_run_blocks_stop_every_fix(self):
         base = tt_result([finding('F1')], [settled('F1')], [mutant('F1')])
         cases = {
@@ -170,8 +193,7 @@ class PlanTest(unittest.TestCase):
             _, args, items = self.plan(base, **kw)
             self.assertEqual(args['fixes'], [], reason)
             self.assertIn(reason, items['F1']['reason'])
-        for reason, result in {'live-tree': {**base, 'mode': 'live-tree'},
-                               'uncommitted': {**base, 'raw': {**base['raw'], 'baseline': {'dirty_tree': True}}},
+        for reason, result in {'uncommitted': {**base, 'raw': {**base['raw'], 'baseline': {'dirty_tree': True}}},
                                'verdict is untrustworthy': {**base, 'report': {**base['report'], 'verdict': 'untrustworthy'}}
                                }.items():
             _, args, items = self.plan(result)
@@ -265,7 +287,8 @@ class PlanTest(unittest.TestCase):
             out = os.path.join(d, 'plan')
             proc = subprocess.run([sys.executable, os.path.join(LIBEXEC, 'triage-plan.py'), '--tool', tool,
                                    '--result', os.path.join(d, 'result.json'), '--tasks', os.path.join(d, 'tasks.json'),
-                                   '--scope', scope, '--out', out], capture_output=True, text=True)
+                                   '--scope', scope, '--out', out, '--guard', GUARD, '--run-log', RUN_LOG],
+                                  capture_output=True, text=True)
             with open(os.path.join(out, 'earlier.json')) as fh:
                 earlier = json.load(fh)
             with open(os.path.join(out, 'plan.json')) as fh:
@@ -296,7 +319,7 @@ class PlanTest(unittest.TestCase):
     def test_a_doc_filed_under_the_finding_key_stays_the_design_item(self):
         """Before design items had keys of their own, a doc carried its finding's key."""
         design = {**settled('F1'), 'decision': 'open', 'scope': 'cross-cutting', 'options': ['a', 'b']}
-        result = {'repoRoot': '/repo', 'level': 'medium', 'mode': 'worktree', 'scratchDir': '/tmp/s',
+        result = {'repoRoot': '/repo', 'level': 'medium', 'scratchDir': '/tmp/s',
                   'report': {'verdict': 'rough', 'findings': [{'id': 'F1', 'subject': 'sub: wrong sign', 'severity': 'blocker'}],
                              'proposals': [settled('F1'), design]}}
         old = plan_mod.dedup_label('test-app|sub: wrong sign')
@@ -315,7 +338,7 @@ class PlanTest(unittest.TestCase):
         self.assertEqual([(i['tier'], i['type']) for i in items.values()], [(2, 'task')])
 
     def test_test_app_never_fixes(self):
-        result = {'repoRoot': '/repo', 'level': 'ultra', 'scratchDir': '/tmp/s', 'mode': 'worktree',
+        result = {'repoRoot': '/repo', 'level': 'ultra', 'scratchDir': '/tmp/s',
                   'report': {'verdict': 'rough', 'findings': [
                       {'id': 'F1', 'subject': 'Export: CSV keeps the header row', 'flow_id': 'flow-3', 'severity': 'blocker',
                        'repro_confirmed': 'yes'}],

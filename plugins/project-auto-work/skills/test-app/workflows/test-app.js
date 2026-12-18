@@ -10,7 +10,7 @@ export const meta = {
   ],
 }
 
-// args: { repoRoot, referencesDir, focus?, level?, scratchDir? }
+// args: { repoRoot, referencesDir, guard, focus?, level?, scratchDir? }
 
 // ---------------------------------------------------------------------------
 // Pure helpers — no runtime globals, so the abort gates, dials, batch planner and
@@ -81,6 +81,7 @@ function normalizeArgs(rawArgs) {
 
   const repoRoot = String(parsed.repoRoot || '')
   const referencesDir = String(parsed.referencesDir || '')
+  const guard = String(parsed.guard || '')
   const raw = String(parsed.level || '').toLowerCase()
   const level = LEVELS.includes(raw) ? raw : 'medium'
   // Empty focus is legitimate and means "launch it and play around" — it is not an error.
@@ -100,6 +101,8 @@ function normalizeArgs(rawArgs) {
     error = `repoRoot must be an absolute path (got ${JSON.stringify(repoRoot)}) — agents cd into it and launch the application from it`
   } else if (!referencesDir.startsWith('/')) {
     error = `referencesDir must be an absolute path (got ${JSON.stringify(referencesDir)}) — break-it.md is read from it`
+  } else if (!guard.startsWith('/')) {
+    error = `guard must be an absolute path (got ${JSON.stringify(guard)}) — every application start runs through it, under a memory limit and a time limit`
   } else if (!scratchDir.startsWith('/')) {
     error = `scratchDir must be an absolute path (got ${JSON.stringify(scratchDir)}) — captured evidence is written there, outside the project`
   }
@@ -111,6 +114,8 @@ function normalizeArgs(rawArgs) {
     level,
     dial: dialFor(level),
     scratchDir,
+    guard,
+    runLog: `${scratchDir.replace(/\/$/, '')}/runs.jsonl`,
     breakItFile: `${referencesDir.replace(/\/$/, '')}/break-it.md`,
     // Echoed on a bail-out: the error names the expected keys, so without the keys that
     // actually arrived a caller who sent `repo_root` cannot tell which one is wrong.
@@ -323,7 +328,7 @@ function unreachedReason(stopReason, dial, level) {
 // `attemptedIds` and `exercisedIds` are deliberately different sets: a flow the driver tried
 // and could not complete was NOT never-reached, and reporting it that way would send the
 // reader looking for time that was never the problem.
-function notCheckedList({ level, dial, focus, monitoring, inventory, exercisedIds, attemptedIds, blocked, stopReason, failedIterations, confirmRuns = [], failedCleanups = [] }) {
+function notCheckedList({ level, dial, focus, monitoring, inventory, exercisedIds, attemptedIds, blocked, stopReason, failedIterations, confirmRuns = [], failedCleanups = [], unboundedStarts = [] }) {
   const tried = new Set(attemptedIds || exercisedIds)
   const unreached = inventory.filter(f => f && f.id && !tried.has(f.id))
   return [
@@ -340,6 +345,7 @@ function notCheckedList({ level, dial, focus, monitoring, inventory, exercisedId
     ...confirmRuns.filter(c => c.not_launched).map(c => `repro-confirmation of "${c.title}" — its confirmation agent could not launch the application, so it was not re-checked`),
     ...confirmRuns.filter(c => c.skipped).map(c => `repro-confirmation of "${c.title}" — not started, because ${CLEANUP_UNCONFIRMED}, so it was not re-checked`),
     ...failedCleanups,
+    ...unboundedStarts.map(u => `the memory limit and the time limit of ${u.run} — the application ran outside the resource guard, so nothing bounded it: ${u.why}`),
   ]
 }
 
@@ -421,6 +427,7 @@ const OBSERVATIONS_SCHEMA = {
     iteration: { type: 'integer' },
     launched: { type: 'boolean' },
     launch_notes: { type: 'string' },
+    unbounded_start: { type: 'string' },
     build_identity: { type: 'string' },
     flows: {
       type: 'array',
@@ -516,6 +523,7 @@ const CONFIRM_SCHEMA = {
     reproduced: { type: 'boolean' },
     evidence: { type: 'string' },
     notes: { type: 'string' },
+    unbounded_start: { type: 'string' },
     teardown_ok: { type: 'boolean' },
     teardown_notes: { type: 'string' },
   },
@@ -634,7 +642,18 @@ if (typeof agent === 'function') {
     return { error: cfg.error, got: { type: typeof args, keys: cfg.receivedKeys, repoRoot: cfg.repoRoot } }
   }
 
-  const { repoRoot, focus, level, dial, scratchDir, breakItFile } = cfg
+  const { repoRoot, focus, level, dial, scratchDir, breakItFile, guard, runLog } = cfg
+
+  // The limits are fixed because no baseline run exists to derive them from.
+  const guardBrief = (label, recordIn, limitNoteIn) =>
+    `RESOURCE GUARD — run the start command only through the guard, every time you run it. It runs the command with your environment, working directory and stdio, under a time limit of 1800 s and a memory limit of 25% of the machine's memory:\n` +
+    `  python3 "${guard}" run --log "${runLog}" --label ${label} --time 1800 --memory 25% -- <start command>\n` +
+    `A start command with shell syntax goes through: -- sh -c '<start command>'. The guard's last output line is "bounded-run: verdict=…".\n` +
+    `The guard stops every process of the run when the command it started ends, so the guarded command must stay in the foreground for as long as the application runs. Where the documented start command returns while the application runs on, use the foreground form the project documents; where it documents none, set launched=false and say that the start command detaches.\n` +
+    `Where the start command hands the application to another service manager (a container runtime, a system service), the application runs outside the guard with no limit: name that service manager in unbounded_start.\n` +
+    `verdict=oom means the application went over the memory limit under the load you drove: evidence of a leak, not a tool failure. verdict=timeout on a start command that is meant to end by itself is evidence of a hang. Record either line verbatim in ${recordIn}. verdict=timeout on an application that runs until it is stopped means only that your run outlasted the 1800 s limit: that is a limit of this test, and it goes in ${limitNoteIn} alone.\n` +
+    `Exit code 3 means the guard cannot limit a run on this machine and started nothing: set launched=false and report its message.\n`
+  const STOP_GUARDED = `python3 "${guard}" stop-all --log "${runLog}"`
 
   // ── The standalone document — its own agent, with a deterministic fallback.
   // Nothing downstream may receive a placeholder: SKILL.md writes this string to a file and
@@ -799,6 +818,7 @@ if (typeof agent === 'function') {
   const SCOPED_TEARDOWN = `The user may run the same application outside this test: stop only the test's processes. ` +
     `Where the documented teardown stops only those, run it${launch.isolation ? ' under the same isolation' : ''}; otherwise stop the test's own processes directly.`
   const failedCleanups = []   // a janitor that died never stopped what it was sent to stop
+  const unboundedStarts = []
   // Once a janitor cannot confirm the test's application stopped, a later run could launch on
   // top of it: a held port fails the launch, and a second instance writes to the same store.
   let leftRunning = false
@@ -819,8 +839,9 @@ if (typeof agent === 'function') {
       `the instance launched with the start command above${launch.isolation ? ' under that isolation' : ''}, anything it started, ` +
       `anything the test's own commands started, and anything reported left behind. ` +
       (launch.isolation ? `Where the isolation leaves a location to choose, the test chose one under ${scratchDir}: a process that uses a location there is the test's, and one that uses a location elsewhere is not. ` : '') +
-      `First check what is running: where nothing of the test's is, stop nothing. ${SCOPED_TEARDOWN} ` +
-      `If you cannot tell the test's processes apart from the user's, stop nothing, say so, and set still_running=true. ` +
+      `First, where ${runLog} exists, run: ${STOP_GUARDED} — it ends every application start of this test that still runs, and nothing else. ` +
+      `Then check what is running: where nothing of the test's is, stop nothing more. ${SCOPED_TEARDOWN} ` +
+      `If you cannot tell the test's remaining processes apart from the user's, stop none of them, say so, and set still_running=true. ` +
       `Leave the project's files as they are.\n` +
       `Report in one short paragraph what you found and what you stopped. Set still_running=true if anything this test started is still running when you finish.`,
       { label, phase: phaseName, schema: {
@@ -863,6 +884,7 @@ if (typeof agent === 'function') {
       `  ready:    ${launch.ready_check || '(none documented — treat a clean start as ready)'}\n` +
       `  teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
       (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command that runs the application or reads or writes its data; where it leaves a location to choose, choose one under ${iterDir}\n` : '') + `\n` +
+      guardBrief(`iter-${i}`, 'the observed field of the flow you were in, and in anomalies_noted', 'launch_notes') + `\n` +
       `${monitoringBrief}\n\n` +
       `YOUR ASSIGNED FLOWS this iteration — exercise exactly these, in order:\n${batchBrief}\n\n` +
       `AGGRESSION (level=${level}): ${AGGRESSION_BRIEF[dial.aggression]}\n` +
@@ -875,7 +897,7 @@ if (typeof agent === 'function') {
       `List every mutating action you performed in mutating_actions, so the report can tell the user what happened to their data.\n\n` +
       `PROCEDURE:\n` +
       `1. mkdir -p ${iterDir}\n` +
-      `2. Launch the application per the contract, then run its version_check and record the output verbatim in build_identity. ` +
+      `2. Launch the application per the contract, through the resource guard, then run its version_check and record the output verbatim in build_identity. ` +
       `If it will not start, set launched=false, explain in launch_notes, and return — do not improvise another way in.\n` +
       `3. Exercise each assigned flow. For each, record steps_taken (the exact commands or actions, reproducible by someone else) and ` +
       `observed (what actually happened — output, errors, timings, screen state; verbatim excerpts, not a summary). Set completed=false with blocked_reason if you could not do it.\n` +
@@ -920,6 +942,7 @@ if (typeof agent === 'function') {
     ledger.attempted.push(...batch.map(f => f.id))
     failedStreak = 0
     ledger.builds.push({ iteration: i, build_identity: observations.build_identity || '' })
+    if (observations.unbounded_start) unboundedStarts.push({ run: `iteration ${i}`, why: observations.unbounded_start })
     ;(observations.mutating_actions || []).forEach(a => ledger.mutations.push({ iteration: i, action: a }))
 
     if (!observations.teardown_ok) {
@@ -1048,6 +1071,7 @@ if (typeof agent === 'function') {
         (launch.version_check ? `  version: ${launch.version_check}   ← run this after launch and record the output verbatim in build_identity\n` : '') +
         `  ready: ${launch.ready_check || '(none documented — treat a clean start as ready)'}\n  teardown: ${launch.teardown_cmd || '(none documented)'}\n` +
         (launch.isolation ? `  isolation: ${launch.isolation}   ← apply it to every command that runs the application or reads or writes its data; where it leaves a location to choose, choose one under ${scratchDir}/confirm-${n + 1}\n` : '') + `\n` +
+        guardBrief(`confirm-${n + 1}`, 'evidence', 'notes') + `\n` +
         `THE FINDING\n  title: ${f.title}\n  what was done: ${f.what_was_done}\n  expected: ${f.expected} (source: ${f.expected_source})\n  actual: ${f.actual}\n  repro: ${f.repro}\n\n` +
         `If the application will not start or does not pass the ready check for a reason the finding does not describe (a port already in use, a missing dependency), ` +
         `set launched=false, explain in notes, tear down whatever started, and return: do not follow the repro and do not improvise another way in. ` +
@@ -1060,6 +1084,7 @@ if (typeof agent === 'function') {
         { label: `confirm-${n + 1}`, phase: 'Confirm', schema: CONFIRM_SCHEMA }
       )
       const launched = !!verdict && verdict.launched
+      if (launched && verdict.unbounded_start) unboundedStarts.push({ run: `confirm run ${n + 1}`, why: verdict.unbounded_start })
       // A build is only exercised by a run that launched, as in the drive loop.
       confirmRuns.push({ run: n + 1, title: f.title, died: !verdict, not_launched: !!verdict && !launched, skipped: false, build_identity: (launched && verdict.build_identity) || '' })
       if (!launched || !verdict.teardown_ok) {
@@ -1089,7 +1114,7 @@ if (typeof agent === 'function') {
   const notChecked = notCheckedList({
     level, dial, focus, monitoring, inventory,
     exercisedIds: ledger.exercised, attemptedIds: ledger.attempted,
-    blocked: ledger.blocked, stopReason, failedIterations, confirmRuns, failedCleanups,
+    blocked: ledger.blocked, stopReason, failedIterations, confirmRuns, failedCleanups, unboundedStarts,
   })
 
   const drift = buildDrift([...ledger.builds, ...confirmRuns.map(c => ({ run: c.run, title: c.title, build_identity: c.build_identity }))])

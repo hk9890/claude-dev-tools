@@ -9,7 +9,7 @@ correct. Placeholders:
 
 - `<PLUGIN>` — `<SKILL_DIR>/../..`
 - `<tool>` — `test-tests` or `test-app`
-- `<path>` and `<scratch>` — the skill's own
+- `<path>`, `<scratch>` and `<guard>` — the skill's own
 - `<audited-head>` — the commit the skill printed before the audit
 - `<output-file>` — the audit workflow's task output file
 
@@ -89,10 +89,11 @@ item is filed instead of fixed: the fix agent pushes to `origin`.
 python3 "<PLUGIN>/libexec/triage-plan.py" --tool <tool> --out "<scratch>/triage" \
   --result "<output-file>" --tasks "<scratch>/tasks.json" \
   --audited-head "<audited-head>" --current-head "<current-head>" --scope "<scope>" \
+  --guard "<guard>" --run-log "<scratch>/runs.jsonl" \
   [--prs "<scratch>/prs.json"] [--pr-base "<pr-base>"]
 ```
 
-Pass `--prs` where `prs.json` was written, and `--pr-base` where it is not empty. Exit 1 or 2: relay
+A fix agent starts each suite run of its proving check through `<guard>`, which records it in that run log. Pass `--prs` where `prs.json` was written, and `--pr-base` where it is not empty. Exit 1 or 2: relay
 its stderr, stop the triage, and relay the items as `decision-split.md` describes. Exit 0 prints one JSON line, `<triage-args>`.
 
 ## 4. Fix, match and write bodies

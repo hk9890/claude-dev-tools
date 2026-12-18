@@ -15,8 +15,13 @@
 //   - normalizeArgs parses a JSON-*string* args payload and rejects an unusable config
 //     before anything mutates a file
 //   - the level vocabulary shared with the two project-review skills, and its dials
-//   - baselineAbort's GATE ORDERING — a timed-out baseline reports green=false too, so
-//     the speed gate must win over the red gate
+//   - baselineAbort's GATE ORDERING — a baseline the guard ended reports green=false too,
+//     so the limit gates must win over the red gate; a suite that is not green in a fresh
+//     worktree aborts, since the audit mutates code nowhere else
+//   - every prompt that runs the suite sends the run through the guard, with a label and
+//     limits, and none names a bare timeout
+//   - a mutant whose run the guard ended is RUNAWAY: outside kill_rate, no site, no finding
+//   - a worker whose mutant runs the run log does not prove guarded is not audited
 //   - scoreabilityAbort distinguishes "nobody finished" from "finished with nothing to
 //     score", and abstains when any axis carries a measurement
 //   - notCheckedList names every axis that did not run, including a probe that was
@@ -78,7 +83,9 @@ function truthy(label, value, detail) {
 const healthyBaseline = () => ({
   test_cmd: 'bash tests/run-all.sh',
   green: true,
+  run_verdict: 'ok',
   wall_s: 12,
+  peak_mb: 300,
   can_slice: true,
   filter_syntax: 'path',
   slow_tests: 'none',
@@ -101,9 +108,11 @@ async function main() {
   });
 
   const { normalizeArgs, dialFor, baselineAbort, scoreabilityAbort, notCheckedList, findingSignals,
-    reachabilitySummary, DIALS, UNREACHED_CAP_RATIO } = helpers;
+    reachabilitySummary, firstRunLimits, guardedRun, guardRules, limitsStep, workerJobs, unprovenRuns, applyGuardCheck, applyTruthGuardCheck,
+    DIALS, UNREACHED_CAP_RATIO, FIRST_RUN_TIME_S, WORKER_SCHEMA } = helpers;
 
-  const required = { normalizeArgs, dialFor, baselineAbort, scoreabilityAbort, notCheckedList, findingSignals, reachabilitySummary };
+  const required = { normalizeArgs, dialFor, baselineAbort, scoreabilityAbort, notCheckedList, findingSignals, reachabilitySummary,
+    firstRunLimits, guardedRun, guardRules, limitsStep, workerJobs, unprovenRuns, applyGuardCheck, applyTruthGuardCheck };
   const missingExport = Object.keys(required).filter((k) => typeof required[k] !== 'function');
   if (missingExport.length) {
     bad('test-tests.js exposes its pure helpers', `missing or not a function: ${missingExport.join(', ')}`);
@@ -113,7 +122,7 @@ async function main() {
   ok('test-tests.js exposes its pure helpers');
 
   // ── normalizeArgs ────────────────────────────────────────────────────────────
-  const good = normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts' });
+  const good = normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', guard: '/g/bounded-run.py' });
   eq('normalizeArgs: a valid config carries no error', null, good.error);
   eq('normalizeArgs: level defaults to medium', 'medium', good.level);
   truthy('normalizeArgs: the coverage validator resolves under scriptsDir',
@@ -121,16 +130,24 @@ async function main() {
   truthy('normalizeArgs: the schema reference resolves beside the scripts dir',
     good.schemaRef.endsWith('/s/references/coverage-summary-schema.md'));
   eq('normalizeArgs: a trailing slash on scriptsDir does not double the separator',
-    good.schemaRef, normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts/' }).schemaRef);
+    good.schemaRef, normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts/', guard: '/g/bounded-run.py' }).schemaRef);
 
   // The regression the seam exists for: args arriving as a JSON STRING must be parsed.
   eq('normalizeArgs: JSON-string payload is parsed', '/parsed/root',
-    normalizeArgs('{"repoRoot":"/parsed/root","scriptsDir":"/s/scripts"}').repoRoot);
+    normalizeArgs('{"repoRoot":"/parsed/root","scriptsDir":"/s/scripts","guard":"/g/bounded-run.py"}').repoRoot);
 
   truthy('normalizeArgs: a missing repoRoot is rejected',
-    /repoRoot and scriptsDir/.test(normalizeArgs({ scriptsDir: '/s' }).error || ''));
+    /repoRoot, scriptsDir and guard/.test(normalizeArgs({ scriptsDir: '/s', guard: '/g' }).error || ''));
   truthy('normalizeArgs: a missing scriptsDir is rejected',
-    /repoRoot and scriptsDir/.test(normalizeArgs({ repoRoot: '/r' }).error || ''));
+    /repoRoot, scriptsDir and guard/.test(normalizeArgs({ repoRoot: '/r', guard: '/g' }).error || ''));
+  // Without the guard nothing bounds a run, so the audit does not start.
+  truthy('normalizeArgs: a missing guard is rejected',
+    /repoRoot, scriptsDir and guard/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s' }).error || ''));
+  truthy('normalizeArgs: an unsubstituted placeholder guard is rejected',
+    /guard must be an absolute path/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', guard: '<SKILL_DIR>/../../libexec/bounded-run.py' }).error || ''));
+  eq('normalizeArgs: the guard runs by its path under python3', 'python3 "/g/bounded-run.py"', good.guardTool);
+  eq('normalizeArgs: the run log sits in the scratch dir', '/tmp/x/runs.jsonl',
+    normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', guard: '/g', scratchDir: '/tmp/x' }).runLog);
   truthy('normalizeArgs: non-JSON string is rejected', normalizeArgs('not json').error);
   truthy('normalizeArgs: undefined is rejected', normalizeArgs(undefined).error);
 
@@ -138,32 +155,32 @@ async function main() {
   // string, so a truthiness check passes it through — and this workflow interpolates
   // repoRoot into `git -C <root> worktree add` and then mutates production files under it.
   truthy('normalizeArgs: an unsubstituted placeholder repoRoot is rejected before any worktree',
-    /absolute path/.test(normalizeArgs({ repoRoot: '<path>', scriptsDir: '/s/scripts' }).error || ''));
+    /absolute path/.test(normalizeArgs({ repoRoot: '<path>', scriptsDir: '/s/scripts', guard: '/g/bounded-run.py' }).error || ''));
   truthy('normalizeArgs: a relative repoRoot is rejected',
-    /absolute path/.test(normalizeArgs({ repoRoot: 'some/dir', scriptsDir: '/s/scripts' }).error || ''));
+    /absolute path/.test(normalizeArgs({ repoRoot: 'some/dir', scriptsDir: '/s/scripts', guard: '/g/bounded-run.py' }).error || ''));
   truthy('normalizeArgs: a relative scriptsDir is rejected',
-    /absolute path/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: 'rel/scripts' }).error || ''));
+    /absolute path/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: 'rel/scripts', guard: '/g' }).error || ''));
   // The error names two arguments; without the keys that arrived, a caller who sent
   // `scripts_dir` cannot tell which of the two is the wrong one.
   eq('normalizeArgs: the received keys are echoed for diagnosis',
     ['repoRoot', 'scripts_dir'], normalizeArgs({ repoRoot: '/r', scripts_dir: '/s' }).receivedKeys);
 
   // scratchDir is interpolated into `git worktree add` and `git worktree remove --force`.
-  // A relative value would put worktrees and backups inside the repository under audit;
+  // A relative value would put worktrees and the run log inside the repository under audit;
   // an unsubstituted "<SCRATCH>" placeholder is truthy and slips past a bare falsy check.
   truthy('normalizeArgs: a relative scratchDir is rejected before any worktree is created',
-    /absolute path/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', scratchDir: '<SCRATCH>' }).error || ''));
+    /absolute path/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', guard: '/g', scratchDir: '<SCRATCH>' }).error || ''));
   eq('normalizeArgs: an absolute scratchDir is accepted', null,
-    normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', scratchDir: '/tmp/x' }).error);
+    normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', guard: '/g', scratchDir: '/tmp/x' }).error);
 
   // ── the shared level vocabulary and its dials ────────────────────────────────
   for (const lvl of ['low', 'medium', 'high', 'ultra']) {
-    eq(`level: ${lvl} is accepted`, lvl, normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', level: lvl }).level);
+    eq(`level: ${lvl} is accepted`, lvl, normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', guard: '/g', level: lvl }).level);
   }
   eq('level: an unknown token falls back to medium', 'medium',
-    normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', level: 'turbo' }).level);
+    normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', guard: '/g', level: 'turbo' }).level);
   eq('level: is case-insensitive', 'high',
-    normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', level: 'HIGH' }).level);
+    normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', guard: '/g', level: 'HIGH' }).level);
 
   eq('dials: low skips no-op and delay probes', [0, 0], [dialFor('low').M, dialFor('low').D]);
   // The two audit-wide probes are per AUDIT, not per component — their budget must not
@@ -181,30 +198,86 @@ async function main() {
   eq('dials: ultra runs the high dials', DIALS.high, dialFor('ultra'));
   eq('dials: an unknown level falls back to the medium dials', DIALS.medium, dialFor('turbo'));
   eq('dials: the level in the config selects the dial',
-    DIALS.high, normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', level: 'ultra' }).dial);
+    DIALS.high, normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', guard: '/g', level: 'ultra' }).dial);
 
   // ── baselineAbort ────────────────────────────────────────────────────────────
   eq('baselineAbort: a healthy baseline proceeds', null, baselineAbort(healthyBaseline()));
 
-  // THE ordering regression: a suite killed by the 600 s timeout reports wall_s=601 AND
-  // green=false. Evaluated in the wrong order it would be reported as a failing suite,
-  // sending the user to debug tests that never actually ran.
-  const timedOut = baselineAbort({ ...healthyBaseline(), wall_s: 601, green: false });
+  // THE ordering regression: a baseline the guard ended reports green=false too. Evaluated
+  // in the wrong order it would be reported as a failing suite, sending the user to debug
+  // tests that never actually ran.
+  const timedOut = baselineAbort({ ...healthyBaseline(), run_verdict: 'timeout', green: false });
   truthy('baselineAbort: a timed-out baseline reports "too slow", not "red" (gate ordering)',
     timedOut && /too slow/.test(timedOut.reason), `got ${timedOut && timedOut.reason}`);
+  truthy('baselineAbort: the slow abort names the guard time limit',
+    timedOut && timedOut.reason.includes(`${FIRST_RUN_TIME_S} s`));
   truthy('baselineAbort: the slow abort says the pass/fail state is unknown',
     timedOut && /pass\/fail state is unknown/.test(timedOut.evidence));
   truthy('baselineAbort: the slow abort carries the slowest tests as remediation input',
     timedOut && timedOut.remediation.includes('slowest tests'));
+  const overMemory = baselineAbort({ ...healthyBaseline(), run_verdict: 'oom', green: false, peak_mb: 9000 });
+  truthy('baselineAbort: a baseline ended at the memory limit reports that, not "red"',
+    overMemory && /more memory/.test(overMemory.reason) && overMemory.evidence.includes('9000 MB'),
+    `got ${overMemory && overMemory.reason}`);
 
-  // The cap the gate is written against, driven exactly. Off by one either way is a real
-  // misdiagnosis: `>= 600` turns away a suite that lands on the documented cap, and a
-  // timed-out baseline reports green=false too, so it would fall through to the red gate and
-  // be reported as a failing suite — what the gate-ordering comment says must never happen.
-  eq('baselineAbort: a baseline at exactly the 600 s cap proceeds', null,
-    baselineAbort({ ...healthyBaseline(), wall_s: 600 }));
-  truthy('baselineAbort: one second past the cap aborts as too slow',
-    /too slow/.test((baselineAbort({ ...healthyBaseline(), wall_s: 601, green: false }) || {}).reason || ''));
+  // The audit mutates code only in worktrees. A suite that is not green there has nowhere
+  // to be audited, and the report has to name the uncommitted state it needs.
+  const noWorktree = baselineAbort({ ...healthyBaseline(), worktree_ok: false,
+    worktree_fail_reason: 'needs the gitignored .env.test', worktree_setup: 'ln -s /repo/node_modules .' });
+  truthy('baselineAbort: a suite that is not green in a fresh worktree aborts',
+    noWorktree && /fresh worktree/.test(noWorktree.reason), `got ${noWorktree && noWorktree.reason}`);
+  truthy('baselineAbort: the worktree abort names the uncommitted state and the repair that was tried',
+    noWorktree && noWorktree.evidence.includes('needs the gitignored .env.test') &&
+    noWorktree.evidence.includes('ln -s /repo/node_modules .'));
+  truthy('baselineAbort: a red suite is reported as red even where the worktree probe failed too',
+    /suite is red/.test(baselineAbort({ ...healthyBaseline(), green: false, run_verdict: 'failed', worktree_ok: false }).reason));
+
+  // ── the guard ────────────────────────────────────────────────────────────────
+  const guardCfg = normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', guard: '/g/bounded-run.py', scratchDir: '/tmp/x' });
+  eq('guard: a first run takes the fixed time, memory auto and the job count',
+    '--time 560 --memory auto --jobs 4', firstRunLimits(4));
+  eq('guard: a run names the log, the label and the limits, and takes a shell line',
+    `python3 "/g/bounded-run.py" run --log /tmp/x/runs.jsonl --label w0-m1 --time 30 --memory 2048M -- sh -c '<command line>'`,
+    guardedRun(guardCfg, 'w0-m1', '--time 30 --memory 2048M'));
+  truthy('guard: the rules tell the agent to read the verdict line',
+    /verdict=<ok\|failed\|timeout\|oom>/.test(guardRules(guardCfg)));
+  // The shell tool backgrounds a command at its own timeout and leaves it running.
+  truthy('guard: the rules set the shell tool timeout to its maximum, above the longest guard time',
+    /timeout of the shell tool call to 600000 ms, its maximum/.test(guardRules(guardCfg)) && helpers.FIRST_RUN_TIME_S <= 560);
+  truthy('guard: a run the shell tool moved to the background is read from the run log, not run again',
+    /wait for the end record of that label in \/tmp\/x\/runs\.jsonl/.test(guardRules(guardCfg)) && /Each label runs once/.test(guardRules(guardCfg)));
+  truthy('guard: the limits step calls the guard with the measured run and the job count',
+    limitsStep(guardCfg, 12, 300, 3, 'STOP').includes('python3 "/g/bounded-run.py" limits --wall 12 --peak-mb 300 --jobs 3'));
+  eq('guard: parallel workers share the memory between all of them', 6, workerJobs(true, 6));
+  eq('guard: serialized workers each get the whole share', 1, workerJobs(false, 6));
+
+  // The guard is enforced by detection.
+  const guarded = { component: 'core', audited: true, mutants: [{ run_label: 'w2-m1' }, { run_label: 'w2-m2' }] };
+  eq('guard check: every label proven leaves the worker as it is', guarded, applyGuardCheck(guarded, 2, { missing: [] }));
+  const bypassed = applyGuardCheck(guarded, 2, { missing: ['w2-m2'] });
+  eq('guard check: a label with no end record makes the worker not audited', false, bypassed.audited);
+  truthy('guard check: the reason says the runs bypassed the guard and names the label',
+    /bypassed the guard/.test(bypassed.not_audited_reason) && bypassed.not_audited_reason.includes('w2-m2'));
+  eq('guard check: a label of another worker, a repeated label and an absent one are all unproven',
+    ['w3-m1', 'w2-m1', '(none)'],
+    unprovenRuns([{ run_label: 'w2-m1' }, { run_label: 'w3-m1' }, { run_label: 'w2-m1' }, {}], 'w2', []));
+  eq('guard check: the label of a run made again is proven, the label of another kind of run is not',
+    ['w2-m1-reach'],
+    unprovenRuns([{ run_label: 'w2-m1-redo' }, { run_label: 'w2-m2-redo2' }, { run_label: 'w2-m1-reach' }], 'w2', []));
+  truthy('guardRules: a run made again takes its label with -redo', /takes its label with `-redo` added/.test(guardRules(guardCfg)));
+  const truth = { ran: true, integrity_ok: true, mutants: [{ run_label: 'truth-m1', outcome: 'KILLED' }] };
+  eq('guard check: a coverage-truth probe with every label proven stays as it is', truth, applyTruthGuardCheck(truth, { missing: [] }));
+  const truthBypassed = applyTruthGuardCheck(truth, { missing: ['truth-m1'] });
+  truthy('guard check: a coverage-truth probe with an unlogged mutant run did not run and keeps no mutant',
+    truthBypassed.ran === false && truthBypassed.mutants.length === 0 &&
+    /bypassed the guard/.test(truthBypassed.skipped_reason) && truthBypassed.skipped_reason.includes('truth-m1'));
+  eq('guard check: a dead check agent leaves the coverage-truth probe as not run', false, applyTruthGuardCheck(truth, null).ran);
+  truthy('coverage-truth schema: a mutant record requires its run label',
+    helpers.COVERAGE_TRUTH_SCHEMA.properties.mutants.items.required.includes('run_label'));
+  eq('guard check: a check agent that died proves nothing', false, applyGuardCheck(guarded, 2, null).audited);
+  truthy('worker schema: a mutant record requires its run label and may be RUNAWAY',
+    WORKER_SCHEMA.properties.mutants.items.required.includes('run_label') &&
+    WORKER_SCHEMA.properties.mutants.items.properties.outcome.enum.includes('RUNAWAY'));
 
   const red = baselineAbort({ ...healthyBaseline(), green: false, red_details: 'test_foo failed' });
   truthy('baselineAbort: a red suite aborts as unauditable', red && /suite is red/.test(red.reason));
@@ -229,14 +302,19 @@ async function main() {
     stated_behavior_change: 'b', outcome: 'SURVIVED', reached: 'yes', ...over });
 
   eq('reachabilitySummary: an empty run counts nothing',
-    { sites: 0, unreached: 0, inconclusive: 0, reached: 0 }, reachabilitySummary([]));
+    { sites: 0, unreached: 0, inconclusive: 0, reached: 0, runaway: 0 }, reachabilitySummary([]));
   eq('reachabilitySummary: each outcome lands in its own bucket',
-    { sites: 4, unreached: 1, inconclusive: 1, reached: 2 },
+    { sites: 4, unreached: 1, inconclusive: 1, reached: 2, runaway: 0 },
     reachabilitySummary([{ audited: true, mutants: [
       mut({ outcome: 'KILLED' }), mut({}), mut({ reached: 'no' }), mut({ reached: 'inconclusive' })] }]));
+  // The guard ended the run, so it proved nothing about the line: no site, its own count.
+  eq('reachabilitySummary: a RUNAWAY mutant is no site and is counted on its own',
+    { sites: 1, unreached: 0, inconclusive: 0, reached: 1, runaway: 2 },
+    reachabilitySummary([{ audited: true, mutants: [
+      mut({ outcome: 'KILLED' }), mut({ outcome: 'RUNAWAY', reached: 'inconclusive' }), mut({ outcome: 'RUNAWAY', reached: 'inconclusive' })] }]));
   // A component that never completed the protocol proves nothing about what the tests run.
   eq('reachabilitySummary: an unaudited component contributes nothing',
-    { sites: 0, unreached: 0, inconclusive: 0, reached: 0 },
+    { sites: 0, unreached: 0, inconclusive: 0, reached: 0, runaway: 0 },
     reachabilitySummary([{ audited: false, mutants: [mut({ reached: 'no' })] }]));
   // A range assertion passes for every value in the range, so it pins nothing: the ratio
   // decides whether a suite can be called strong, and moving it would fail no test.
@@ -256,6 +334,8 @@ async function main() {
   eq('scoreabilityAbort: a delay result alone is still a measurement', null,
     scoreabilityAbort([worker({ delays: [{ file: 'f', line: 1, broke: false }] })]));
   // Only AUDITED components count toward the score's denominator.
+  truthy('scoreabilityAbort: RUNAWAY mutants alone leave nothing to score',
+    scoreabilityAbort([worker({ mutants: [{ outcome: 'RUNAWAY' }] })]));
   truthy('scoreabilityAbort: mutants on an unaudited component do not count as scoreable',
     scoreabilityAbort([worker({ audited: false, mutants: [{ outcome: 'KILLED' }] })]));
 
@@ -275,8 +355,8 @@ async function main() {
   truthy('scoreabilityAbort: audited-but-empty reports the right reason, not "nothing ran"',
     finishedEmpty && /every audited component finished with no scoreable mutant/.test(finishedEmpty.reason));
   eq('scoreabilityAbort: the audited count distinguishes the two cases', 1, finishedEmpty && finishedEmpty.auditedCount);
-  truthy('scoreabilityAbort: an audited-but-empty worker line shows 0 mutants and its notes',
-    finishedEmpty && finishedEmpty.perWorker.includes('audited, 0 mutants') &&
+  truthy('scoreabilityAbort: an audited-but-empty worker line shows 0 scoreable mutants and its notes',
+    finishedEmpty && finishedEmpty.perWorker.includes('audited, 0 scoreable mutants') &&
     finishedEmpty.perWorker.includes('[verify: dropped equivalent mutant]'));
   // A filter on !audited would print an empty block while the counts above say otherwise.
   truthy('scoreabilityAbort: every worker gets a line, audited or not',
@@ -289,6 +369,8 @@ async function main() {
   eq('findingSignals: a dead worker contributes nothing', 0, findingSignals(null));
   eq('findingSignals: killed mutants do not count', 0,
     findingSignals({ mutants: [{ outcome: 'KILLED' }, { outcome: 'KILLED' }] }));
+  eq('findingSignals: a RUNAWAY mutant is no finding', 0,
+    findingSignals({ mutants: [{ outcome: 'RUNAWAY' }] }));
   eq('findingSignals: survivors, flakes and brittle breaks all count', 4,
     findingSignals({
       mutants: [{ outcome: 'SURVIVED' }, { outcome: 'KILLED' }, { outcome: 'SURVIVED' }],
@@ -304,7 +386,6 @@ async function main() {
     components: [{ name: 'core' }],
     workerResults: [{ component: 'core' }],
     skippedComponents: ['extra'],
-    mode: 'worktree',
   };
   const lowList = notCheckedList(baseNotChecked);
   const has = (needle) => lowList.some((s) => s.includes(needle));
@@ -320,7 +401,7 @@ async function main() {
   truthy('notCheckedList: says the coverage report was taken on trust when unprobed',
     lowList.some((s) => /taken on trust/.test(s)));
   truthy('notCheckedList: names the skipped denial probe', has('unit-isolation denial probe'));
-  truthy('notCheckedList: warns that worktree mode audits HEAD, not the dirty tree',
+  truthy('notCheckedList: warns that the audit measures HEAD, not the dirty tree',
     has('uncommitted working-tree changes'));
   // A coverage report the repo does not have is no longer a blocker, but its absence still
   // has to be said: unmentioned, the reader assumes sites were ranked by one.
@@ -376,7 +457,6 @@ async function main() {
     dial: DIALS.high,
     baseline: healthyBaseline(),
     skippedComponents: [],
-    mode: 'worktree',
   });
   eq('notCheckedList: a full high run with a shuffle flag has nothing to disclaim', [], highList);
   truthy('notCheckedList: a worker that died is named',
@@ -385,7 +465,7 @@ async function main() {
 
   // ── bad-args bailout (orchestration) ─────────────────────────────────────────
   truthy('bailout: bad args return the diagnostic error object',
-    ret && typeof ret.error === 'string' && /repoRoot and scriptsDir/.test(ret.error),
+    ret && typeof ret.error === 'string' && /repoRoot, scriptsDir and guard/.test(ret.error),
     `got ${JSON.stringify(ret)}`);
   eq('bailout: the error object echoes the received args type', 'string', ret && ret.got && ret.got.type);
   if (!agentCalled) ok('bailout: no agent spawned on the bad-args path');
@@ -399,9 +479,11 @@ async function main() {
   const runAudit = async (over, agentOver = {}) => {
     const labels = [];
     const prompts = [];
+    const efforts = [];
     const agent = async (prompt, opts = {}) => {
       labels.push(opts.label);
       prompts.push(prompt);
+      efforts.push(opts.effort);
       if (agentOver[opts.label]) return agentOver[opts.label];
       if (opts.label === 'baseline') return agentOver.baseline || healthyBaseline();
       if (opts.label === 'grouping') {
@@ -409,10 +491,15 @@ async function main() {
       }
       if (opts.label.startsWith('worker:')) {
         const survivors = agentOver.__workerSurvivors || 1;
+        // The stub components are 'core' (index 0) and 'comp-<n>' (index n - 1).
+        const componentNumber = Number(opts.label.replace(/\D/g, ''));
+        const workerIndex = componentNumber ? componentNumber - 1 : 0;
         return {
           component: opts.label.slice('worker:'.length), audited: true, integrity_ok: true,
           mutants: Array.from({ length: survivors }, (_, i) => ({
-            file: 'src/a.js', line: i + 1, diff: 'd', stated_behavior_change: 'b', outcome: 'SURVIVED',
+            file: 'src/a.js', line: i + 1, diff: 'd', stated_behavior_change: 'b',
+            run_label: `w${workerIndex}-m${i + 1}`,
+            outcome: (agentOver.__workerOutcomes || [])[i] || 'SURVIVED',
             reached: Array.isArray(agentOver.__workerReached)
               ? (agentOver.__workerReached[i] || 'yes')
               : (agentOver.__workerReached || 'yes'),
@@ -423,16 +510,18 @@ async function main() {
       if (opts.label === 'coverage-truth') {
         return {
           ran: true, integrity_ok: true,
-          mutants: [{ file: 'src/a.js', line: 9, diff: 'd', why_suspected: 'driven by a subprocess test', outcome: 'KILLED', killed_by: 'test_x' }],
+          mutants: [{ file: 'src/a.js', line: 9, diff: 'd', why_suspected: 'driven by a subprocess test', run_label: 'truth-m1', outcome: 'KILLED', killed_by: 'test_x' }],
         };
       }
+      if (opts.label.startsWith('guard-check:')) return { missing: [] };
+      if (opts.label.startsWith('hermeticity-')) return { passed: true, output_digest: 'same' };
       if (opts.label === 'denial') return { ran: true, failures: [{ test: 'test_db', error: 'connection refused' }] };
       if (opts.label.startsWith('verify-mutant:')) return { refuted: false };
       return { verdict: 'adequate', headline: 'h', findings: [], proposals: [], checked: 'c', not_checked: [] };
     };
     const { ret } = await load({
       agent,
-      args: { repoRoot: '/repo', scriptsDir: '/s/scripts', scratchDir: '/tmp/sc', ...over },
+      args: { repoRoot: '/repo', scriptsDir: '/s/scripts', guard: '/g/bounded-run.py', scratchDir: '/tmp/sc', ...over },
       log: () => {},
       phase: () => {},
       parallel: async (thunks) => Promise.all(thunks.map((t) => t())),
@@ -442,8 +531,9 @@ async function main() {
         return v;
       })),
     });
-    return { ret, labels, prompts };
+    return { ret, labels, prompts, efforts };
   };
+  const promptsOf = (run, prefix) => run.prompts.filter((p, i) => run.labels[i].startsWith(prefix));
 
   const deep = await runAudit({ level: 'ultra' });
   eq('orchestration: the audit completes and reports', 'adequate',
@@ -451,8 +541,12 @@ async function main() {
   eq('orchestration: it does not abort', undefined, deep.ret && deep.ret.aborted);
   eq('orchestration: ultra verifies the surviving mutant',
     1, deep.labels.filter((l) => l.startsWith('verify-mutant:')).length);
-  eq('orchestration: worktree mode is chosen when the baseline probe succeeded',
-    'worktree', deep.ret && deep.ret.mode);
+  eq('orchestration: the mutant run labels of the coverage-truth probe and of the worker are checked against the run log',
+    ['python3 "/g/bounded-run.py" check --log /tmp/sc/runs.jsonl --labels truth-m1',
+      'python3 "/g/bounded-run.py" check --log /tmp/sc/runs.jsonl --labels w0-m1'],
+    promptsOf(deep, 'guard-check:').map((p) => p.split('\n  ')[1]));
+  eq('orchestration: the guard check is a low-effort agent',
+    'low', deep.efforts[deep.labels.indexOf('guard-check:core')]);
   eq('orchestration: the level is echoed back', 'ultra', deep.ret && deep.ret.level);
   // The regression that motivates driving the pipeline: repoRoot and scratchDir reach the
   // worker prompt, which is where worktrees are created and production files are mutated.
@@ -467,24 +561,23 @@ async function main() {
       /LANDING CHECK: .*git -C \/tmp\/sc\/wt-\d+ diff --quiet -- <relpath>` must exit 1 .*name it in notes\. After each revert the same command must exit 0/.test(p)));
 
   // ── the findings cap ─────────────────────────────────────────────────────────
-  // Live-tree mode serializes workers, which is the path the cap is built for: each
-  // component's findings land before the next component starts. A worktree run fans out
-  // inside the concurrency width instead, so the cap can only catch a queued tail — the
-  // second assertion pins that difference so it stays a known limit rather than a surprise.
+  // Workers that failed the hermeticity probe run one at a time, which is the path the cap
+  // is built for: each component's findings land before the next component starts. A
+  // parallel run fans out inside the concurrency width instead, so the cap can only catch a
+  // queued tail.
   const manyComponents = (n) => ({
     components: Array.from({ length: n }, (_, i) => ({
       name: `comp-${i + 1}`, prod_paths: [`src/${i + 1}.js`], test_selector: 'make test',
     })),
   });
   const serialCap = await runAudit({ level: 'medium' }, {
-    baseline: { ...healthyBaseline(), worktree_ok: false },
+    'hermeticity-1': { passed: false, output_digest: 'port clash' },
     grouping: manyComponents(6),
     __workerSurvivors: 7,
   });
   const serialWorkers = serialCap.labels.filter((l) => l.startsWith('worker:'));
-  truthy('orchestration: a live-tree worker proves each edit landed before the run',
-    serialCap.prompts.some((p, i) => serialCap.labels[i].startsWith('worker:') &&
-      /LANDING CHECK: .*cmp -s \/repo\/<relpath> \/tmp\/sc\/backup-\d+\/<relpath>` must exit 1 .*name it in notes/.test(p)));
+  truthy('orchestration: serialized workers still work in worktrees of their own',
+    promptsOf(serialCap, 'worker:').every((p, i) => p.includes(`git -C /repo worktree add /tmp/sc/wt-${i} HEAD`)));
   eq('cap: a serialized audit stops taking on components once the findings are in', 3, serialWorkers.length);
   // raw.not_checked is the list assembled in code; report.not_checked is the agent's copy
   // of it, so the code-assembled one is what proves the cap cannot go unmentioned.
@@ -499,7 +592,7 @@ async function main() {
 
   // Under the cap every component is still audited.
   const noCap = await runAudit({ level: 'medium' }, {
-    baseline: { ...healthyBaseline(), worktree_ok: false },
+    'hermeticity-1': { passed: false, output_digest: 'port clash' },
     grouping: manyComponents(6),
     __workerSurvivors: 1,
   });
@@ -589,7 +682,7 @@ async function main() {
   truthy('reachability: a reached suite is not capped',
     !withCoverage.prompts.some((p) => /REACHABILITY CAP/.test(p)));
   eq('reachability: the measured counts are returned raw for the relay',
-    { sites: 1, unreached: 1, inconclusive: 0, reached: 0 }, mostlyUnreached.ret.raw.reachability);
+    { sites: 1, unreached: 1, inconclusive: 0, reached: 0, runaway: 0 }, mostlyUnreached.ret.raw.reachability);
 
   // The cap's exact boundary, from both sides. `>=` is the intended comparison, so one
   // unreached site in three must fire it and one in four must not — and the arithmetic has to
@@ -676,9 +769,120 @@ async function main() {
   eq('orchestration: an aborted run spawns no worker',
     0, redRun.labels.filter((l) => l.startsWith('worker:')).length);
 
-  const slow = await runAudit({ level: 'low' }, { baseline: { ...healthyBaseline(), wall_s: 601, green: false } });
+  const slow = await runAudit({ level: 'low' }, { baseline: { ...healthyBaseline(), run_verdict: 'timeout', green: false } });
   truthy('orchestration: a timed-out baseline aborts as too slow, not as red (gate ordering)',
     slow.ret && /too slow/.test(slow.ret.abort_reason || ''), `got ${slow.ret && slow.ret.abort_reason}`);
+
+  const noWorktreeRun = await runAudit({ level: 'medium' }, {
+    baseline: { ...healthyBaseline(), worktree_ok: false, worktree_fail_reason: 'needs the gitignored .env.test' },
+  });
+  truthy('orchestration: a suite that is not green in a worktree aborts with a remediation report',
+    noWorktreeRun.ret && noWorktreeRun.ret.aborted && /fresh worktree/.test(noWorktreeRun.ret.abort_reason || ''));
+  truthy('orchestration: the worktree abort hands the uncommitted state to the report agent',
+    promptsOf(noWorktreeRun, 'abort-report').some((p) => p.includes('needs the gitignored .env.test')));
+  eq('orchestration: the worktree abort spawns no worker',
+    0, noWorktreeRun.labels.filter((l) => l.startsWith('worker:')).length);
+
+  // ── every run goes through the guard ─────────────────────────────────────────
+  // One mutant that loops, run bare, can take all memory of the machine. So every agent
+  // that runs the suite gets the guard command with the run log, and none a bare timeout.
+  const guardedAudit = await runAudit({ level: 'medium' }, { baseline: declaredSplit, grouping: manyComponents(6) });
+  for (const prefix of ['baseline', 'hermeticity-', 'coverage-truth', 'denial', 'worker:']) {
+    truthy(`guard: the ${prefix} prompt runs through the guard and logs to the run log`,
+      promptsOf(guardedAudit, prefix).length > 0 && promptsOf(guardedAudit, prefix).every((p) =>
+        p.includes(`python3 "/g/bounded-run.py" run --log /tmp/sc/runs.jsonl --label`) && /verdict line/.test(p)));
+  }
+  truthy('guard: no prompt names a bare timeout or the old 600 s cap',
+    !guardedAudit.prompts.some((p) => /timeout \d|600 s/.test(p)));
+  truthy('guard: the baseline run is unmeasured, so it takes the first-run limits for one job',
+    promptsOf(guardedAudit, 'baseline')[0].includes('--time 560 --memory auto --jobs 1') &&
+    /label baseline\. Record run_verdict, wall_s and peak_mb/.test(promptsOf(guardedAudit, 'baseline')[0]));
+  truthy('guard: the two hermeticity probes share the memory',
+    promptsOf(guardedAudit, 'hermeticity-').every((p) => p.includes('--time 560 --memory auto --jobs 2')));
+  truthy('guard: the coverage-truth probe sizes its limits from the measured baseline run',
+    promptsOf(guardedAudit, 'coverage-truth')[0].includes('limits --wall 12 --peak-mb 300 --jobs 1'));
+  truthy('guard: parallel workers measure their slice with the memory split between all of them',
+    promptsOf(guardedAudit, 'worker:').every((p, i) =>
+      p.includes(`label w${i}-slice and \`--time 560 --memory auto --jobs 6\``) &&
+      p.includes('limits --wall <wall_s> --peak-mb <peak_mb> --jobs 6')));
+  truthy('guard: serialized workers each get the whole share',
+    promptsOf(noCap, 'worker:').every((p) => p.includes('--memory auto --jobs 1') && p.includes('--peak-mb <peak_mb> --jobs 1')));
+  const lowRun = await runAudit({ level: 'low' }, { grouping: manyComponents(3) });
+  truthy('guard: level=low runs its workers one at a time, each in a worktree',
+    promptsOf(lowRun, 'worker:').length === 3 &&
+    promptsOf(lowRun, 'worker:').every((p, i) => p.includes('--memory auto --jobs 1') && p.includes(`/tmp/sc/wt-${i} HEAD`)));
+  // One assertion per run site, on the text of its own step: the shared guard paragraph
+  // alone does not send a run through the guard.
+  truthy('guard: each mutant run goes through the guard under the label the record reports',
+    promptsOf(guardedAudit, 'worker:').every((p, i) =>
+      p.includes(`run the selector through the guard with label w${i}-m<k> (k counts`) && /record run_label/.test(p)));
+  truthy('guard: the reliability, reachability, no-op and delay runs of a worker each carry a label',
+    promptsOf(guardedAudit, 'worker:').every((p, i) =>
+      [`Labels w${i}-r1`, `(label w${i}-m<k>-reach; a control probe takes w${i}-m<k>-control)`, `run (label w${i}-n<k>)`, `run (label w${i}-d<k>)`]
+        .every((site) => p.includes(site))));
+  truthy('guard: the final clean run of a worker and of the coverage-truth probe carries a label',
+    promptsOf(guardedAudit, 'worker:').every((p, i) => p.includes(`(label w${i}-final)`)) &&
+    promptsOf(guardedAudit, 'coverage-truth')[0].includes('(label truth-final)'));
+  const truthPrompt = promptsOf(guardedAudit, 'coverage-truth')[0];
+  truthy('guard: each coverage-truth mutant run goes through the guard and records its label',
+    truthPrompt.includes('run the full test command through the guard (label truth-m<k>') && /record run_label \(that label\) and outcome/.test(truthPrompt));
+  truthy('runaway: a coverage-truth mutant run the guard ended is RUNAWAY',
+    /On a verdict of timeout or oom the outcome is RUNAWAY/.test(truthPrompt));
+  const denialPrompt = promptsOf(guardedAudit, 'denial')[0];
+  truthy('guard: the denial run goes through the guard with the first-run limits for one job',
+    denialPrompt.includes('through the guard with label denial and `--time 560 --memory auto --jobs 1`'));
+  truthy('runaway: a denial run the guard ended decides nothing',
+    /On a verdict of timeout or oom the run decided nothing: set ran=false/.test(denialPrompt));
+  const baselinePrompt = promptsOf(guardedAudit, 'baseline')[0];
+  truthy('guard: the workspace probe, the slice proof and the coverage command of the baseline each go through the guard',
+    ['through the guard with label probe-wt-1', '(label slice-proof)', 'run it through the guard with label coverage']
+      .every((site) => baselinePrompt.includes(site)));
+  truthy('guard: each hermeticity probe names its own label',
+    promptsOf(guardedAudit, 'hermeticity-').every((p, i) => p.includes(`through the guard with label herm-${i + 1} and`)));
+
+  // ── mutant selection and RUNAWAY ─────────────────────────────────────────────
+  truthy('selection: the worker reads the enclosing function and keeps loops, recursions and retries bounded',
+    promptsOf(guardedAudit, 'worker:').every((p) =>
+      /SITE RULE: before you pick a site, read the whole function that encloses it/.test(p) &&
+      /exit condition of a loop, the base case of a recursion and the bound of a retry or backoff are not mutation sites/.test(p)));
+  truthy('selection: the coverage-truth mutants obey the same site rule',
+    /SITE RULE/.test(promptsOf(guardedAudit, 'coverage-truth')[0]));
+  truthy('runaway: a mutant run the guard ended is RUNAWAY and gets no reachability probe',
+    promptsOf(guardedAudit, 'worker:').every((p) =>
+      /On a verdict of timeout or oom the outcome is RUNAWAY/.test(p) && /none for a KILLED or RUNAWAY one/.test(p)));
+  truthy('runaway: a throw or control run the guard ended is inconclusive',
+    promptsOf(guardedAudit, 'worker:').every((p) =>
+      /the throw run or the control run ended on a verdict of timeout or oom → reached="inconclusive"/.test(p)));
+  truthy('runaway: a no-op or delay run the guard ended gets no outcome and a note',
+    promptsOf(guardedAudit, 'worker:').every((p) =>
+      /leave that edit out of noops and name it in notes/.test(p) && /leave that edit out of delays and name it in notes/.test(p)));
+
+  const runaway = await runAudit({ level: 'ultra' }, { __workerSurvivors: 2, __workerOutcomes: ['RUNAWAY', 'KILLED'] });
+  eq('runaway: a RUNAWAY mutant is not sent to the equivalent-mutant refuter',
+    0, runaway.labels.filter((l) => l.startsWith('verify-mutant:')).length);
+  eq('runaway: it is no mutation site and is counted on its own',
+    { sites: 1, unreached: 0, inconclusive: 0, reached: 1, runaway: 1 }, runaway.ret.raw.reachability);
+  truthy('runaway: synthesis leaves it out of kill_rate and reports its count',
+    promptsOf(runaway, 'synthesis').some((p) =>
+      /A RUNAWAY mutant leaves both halves too/.test(p) && /runaway_mutants = the runaway count/.test(p) && /It is no finding by itself/.test(p)));
+  eq('report schema: scores carry the runaway count', 'integer',
+    helpers.REPORT_SCHEMA.properties.scores.properties.runaway_mutants.type);
+
+  // ── the guard check ──────────────────────────────────────────────────────────
+  const bypass = await runAudit({ level: 'ultra' }, { 'guard-check:core': { missing: ['w0-m1'] } });
+  // The only worker is not audited, so nothing is left to score and the abort report says why.
+  truthy('guard check: a worker with an unlogged mutant run is reported as not audited',
+    bypass.ret.aborted && promptsOf(bypass, 'abort-report').some((p) =>
+      /core: not audited — its mutant runs bypassed the guard: .* w0-m1/.test(p)));
+  eq('guard check: its survivors are not verified',
+    0, bypass.labels.filter((l) => l.startsWith('verify-mutant:')).length);
+  truthy('guard check: the abort report says what to do where the memory limit stopped the workers',
+    promptsOf(bypass, 'abort-report').some((p) => /citing the memory limit means the machine cannot give that many parallel runs a safe limit: free memory or re-run at level=low/.test(p)));
+  const truthBypass = await runAudit({ level: 'medium' }, { baseline: declaredSplit, 'guard-check:coverage-truth': { missing: ['truth-m1'] } });
+  truthy('guard check: a coverage-truth probe with an unlogged mutant run caps nothing and is reported as not run',
+    !truthBypass.prompts.some((p) => /COVERAGE CAP \(binding\)/.test(p)) &&
+    truthBypass.ret.raw.coverage_truth.ran === false &&
+    promptsOf(truthBypass, 'synthesis').some((p) => /bypassed the guard: .* truth-m1/.test(p)));
 
   // ── triage contract: libexec/triage-plan.py links proposals to findings by id ────────
   {
