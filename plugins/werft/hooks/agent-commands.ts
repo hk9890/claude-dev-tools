@@ -64,12 +64,12 @@ const isWords = (list: Token[]) => list.every(token => 'word' in token)
 // with any arguments, and harm no lease of another agent. A flag of the user, such as
 // `images --prune` or `lease --view`, keeps its question.
 type Flag = { name: string; boolean: boolean; user_only: boolean }
-type Command = { name: string; agent: boolean; flags?: Flag[] }
+type Command = { name: string; agent: boolean; flags?: Flag[] | null }
 export type Surface = { flags: Flag[]; commands: Command[] }
 
 const isFlag = (flag: Partial<Flag>) => typeof flag?.name === 'string' && typeof flag.boolean === 'boolean' && typeof flag.user_only === 'boolean'
 const isCommand = (command: Partial<Command>) =>
-  typeof command?.name === 'string' && typeof command.agent === 'boolean' && (command.flags === undefined || (Array.isArray(command.flags) && command.flags.every(isFlag)))
+  typeof command?.name === 'string' && typeof command.agent === 'boolean' && (command.flags == null || (Array.isArray(command.flags) && command.flags.every(isFlag)))
 
 // The surface in the output of `werft --json help`, else undefined, as from an older werft.
 export function surfaceIn(stdout: string): Surface | undefined {

@@ -19,7 +19,7 @@ const SURFACE = {
   commands: [
     { name: 'completion', agent: false },
     { name: 'extend', agent: true, flags: [flag('for', false)] },
-    { name: 'guide', agent: true },
+    { name: 'guide', agent: true, flags: null },
     { name: 'help', agent: true },
     { name: 'images', agent: true, flags: [flag('prune', true, true), flag('y', true, true), flag('yes', true, true)] },
     {
