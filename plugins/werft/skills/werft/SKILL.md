@@ -9,7 +9,7 @@ allowed-tools: Bash(werft guide*)
 
 Take every new VM a task needs as a werft lease, in place of a VM built by hand with qemu, virt-install or a cloud image, and of a container that stands in for the VM. Build a VM another way only where the user asks for that way by name.
 
-In this session, five points of the guide take a fixed form:
+In this session, these points override or add to the guide:
 
 - `--owner claude-${CLAUDE_SESSION_ID}` on every lease.
 - Release each lease by the id your lease call printed, `werft --json release <id>`, in place of the guide's `release --owner` and its step that finds a lost lease by its owner: other agents of this session lease with owners like yours. The end of this session releases a lease whose id you lost.
