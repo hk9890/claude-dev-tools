@@ -5,7 +5,6 @@ import { type AgentCommand, agentCommand, namesWerft, type Surface, surfaceIn } 
 // A release takes longer than the session end allows, so it runs in a session of its own with its
 // output closed, and `sh` returns at once: only a missing werft can still answer. It releases
 // each owner it is given, and a failed release runs once more, as the werft guide says.
-// `release --owner` needs werft v0.5.0 or later.
 // Outside the exit codes of werft itself.
 const WERFT_MISSING = 99
 const RELEASE = `werft --json release --owner "$o"`
@@ -43,7 +42,7 @@ function leasesIn(listed: ProcessRunResult): Lease[] {
 }
 
 // The commands and flags of the installed werft, read on each check so that a new werft counts at
-// once. A werft before v0.10.0 shows none, and every werft command asks.
+// once. Where it shows none, every werft command asks.
 const surfaceOf = ($: EngineInterface): Promise<Surface | undefined> =>
   $.process.run(['werft', '--json', 'help'], { cwd: '/', timeoutMs: 10_000 }).then(shown => (shown.exitCode === 0 ? surfaceIn(shown.stdout) : undefined))
 
@@ -168,7 +167,7 @@ export const register: Register = on => {
     const surface = isWerft ? await surfaceOf($) : undefined
 
     if (isWerft && !surface) {
-      $.ui.log('werft: `werft --json help` printed no agent surface, so each werft command asks: a werft before v0.10.0 prints none', { to: 'debug' })
+      $.ui.log('werft: `werft --json help` printed no agent surface, so each werft command asks', { to: 'debug' })
     }
 
     const found = isAsked ? agentCommand(command ?? '', surface) : undefined

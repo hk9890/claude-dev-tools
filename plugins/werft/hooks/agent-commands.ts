@@ -1,6 +1,6 @@
 // The commands of the werft guide that an agent runs on this host: the agent commands of werft,
-// and ssh, an scp copy into a lease and a tar pipe into a lease, each through the ssh_config of
-// that lease. The skill's allowed-tools hold only for the turn that loaded the skill, and a lease
+// and a port forward, an scp copy into a lease and a tar pipe into a lease, each through the
+// ssh_config of that lease. A command in the VM runs through `werft run`, not ssh. The skill's allowed-tools hold only for the turn that loaded the skill, and a lease
 // answers in a later turn, so the mod allows these commands for the whole session.
 
 type Token = { word: string } | { quoted: string } | { pipe: true }
@@ -59,8 +59,7 @@ const wordOf = (token: Token | undefined) => (token && 'word' in token ? token.w
 const textOf = (token: Token) => ('word' in token ? token.word : 'quoted' in token ? token.quoted : '|')
 const isWords = (list: Token[]) => list.every(token => 'word' in token)
 
-// The werft surface as `werft --json help` prints it from werft v0.10.0
-// on: the global flags, and each command with its flags and whether an agent may run it unasked,
+// The werft surface as `werft --json help` prints it: the global flags, and each command with its flags and whether an agent may run it unasked,
 // with any arguments, and harm no lease of another agent. A flag of the user, such as
 // `images --prune` or `lease --view`, keeps its question.
 type Flag = { name: string; boolean: boolean; user_only: boolean }
@@ -71,7 +70,7 @@ const isFlag = (flag: Partial<Flag>) => typeof flag?.name === 'string' && typeof
 const isCommand = (command: Partial<Command>) =>
   typeof command?.name === 'string' && typeof command.agent === 'boolean' && (command.flags == null || (Array.isArray(command.flags) && command.flags.every(isFlag)))
 
-// The surface in the output of `werft --json help`, else undefined, as from an older werft.
+// The surface in the output of `werft --json help`, else undefined.
 export function surfaceIn(stdout: string): Surface | undefined {
   try {
     const { flags, commands } = JSON.parse(stdout) as Partial<Surface>
@@ -160,8 +159,9 @@ function flagsOf(args: string[], flags: Flag[]): Parsed | undefined {
   return parsed
 }
 
-// ssh -F <config> [-f] [-N] [-o <safe option>] [-L <forward>] <lease id> [remote command]
-function ssh(list: Token[]): AgentCommand | undefined {
+// ssh -F <config> [-f] [-N] [-o <safe option>] [-L <forward>] <lease id> [remote command], the
+// remote command only where the ssh reads a tar pipe.
+function ssh(list: Token[], takesCommand: boolean): AgentCommand | undefined {
   const [command, flag, config] = list.map(wordOf)
 
   if (command !== 'ssh' || flag !== '-F' || !config) {
@@ -186,8 +186,12 @@ function ssh(list: Token[]): AgentCommand | undefined {
   // ssh reads options after the host too, so nothing there may start with `-`.
   const remote = list.slice(at + 1)
 
-  return id && remote.every(token => !('pipe' in token) && !textOf(token).startsWith('-')) ? { lease: { id, config } } : undefined
+  const isRemoteSafe = takesCommand ? remote.every(token => !('pipe' in token) && !textOf(token).startsWith('-')) : remote.length === 0
+  return id && isRemoteSafe ? { lease: { id, config } } : undefined
 }
+
+// ssh -F <config> -f -N [-o <safe option>] -L <forward> <lease id>: a port forward, with no command.
+const forward = (list: Token[]) => (['-N', '-L'].every(option => list.some(token => wordOf(token) === option)) ? ssh(list, false) : undefined)
 
 // scp -F <config> [-r] <path in the working tree> <lease id>:<path>: a copy into the lease. A copy
 // out of it writes on this host, which the default mode asks for, so it keeps its question.
@@ -214,7 +218,7 @@ function tarInto(list: Token[]): AgentCommand | undefined {
     return undefined
   }
 
-  const into = ssh(list.slice(pipe + 1))
+  const into = ssh(list.slice(pipe + 1), true)
 
   // tar follows a link in `-C` and in the directories on its operand's path, so their parent, which
   // starts with `-C`, is what it reads; the operand itself, and each link under it, it stores as a link.
@@ -231,7 +235,7 @@ export function agentCommand(command: string, surface?: Surface): AgentCommand |
     return undefined
   }
 
-  for (const form of [(words: Token[]) => werft(words, surface), ssh, scpInto, tarInto]) {
+  for (const form of [(words: Token[]) => werft(words, surface), forward, scpInto, tarInto]) {
     const found = form(list)
     if (found) {
       return found

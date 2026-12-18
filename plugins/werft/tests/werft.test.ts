@@ -50,8 +50,8 @@ const SURFACE = {
   ],
 }
 const HELP = JSON.stringify(SURFACE)
-// The help of werft v0.9.1, which shows no agent commands and no global flags.
-const OLD_HELP = JSON.stringify({ commands: SURFACE.commands.map(({ name }) => ({ name, args: '', summary: '' })), exit_codes: { ok: 0 } })
+// A help that shows no agent commands and no global flags.
+const NO_AGENT_HELP = JSON.stringify({ commands: SURFACE.commands.map(({ name }) => ({ name, args: '', summary: '' })), exit_codes: { ok: 0 } })
 
 // Stands for the host: records the owner of each release started and each debug line, and ends
 // the session; werft shows `help`, or cannot start where it is null. A host with no werft is
@@ -143,7 +143,7 @@ test('a lease of a subagent that cannot take its owner does not run', async ($, 
 })
 
 for (const { name, help } of [
-  { name: 'shows no surface', help: OLD_HELP },
+  { name: 'shows no surface', help: NO_AGENT_HELP },
   { name: 'cannot start its help', help: null },
 ]) {
   test(`under a werft that ${name}, a lease of a subagent the user lets run takes the owner of that agent`, async ($, on) => {
@@ -406,11 +406,6 @@ const ALLOWED = [
   'werft release ab12cd',
   'werft guide',
   'werft help lease',
-  `ssh -F ${C} ab12cd 'uname -a'`,
-  `ssh -F ${C} ab12cd 'sudo -n apt-get update && sudo -n apt-get install -y curl'`,
-  `ssh -F ${C} ab12cd '$SHELL -ic "mise ls"'`,
-  `ssh -F ${C} ab12cd 'nohup python3 -m http.server 8080 </dev/null >/dev/null 2>&1 &'`,
-  `ssh -F ${C} ab12cd 'python3 --version'`,
   `ssh -F ${C} -f -N -o ExitOnForwardFailure=yes -L 18080:localhost:8080 ab12cd`,
   `scp -F ${C} ./file ab12cd:dst/`,
   `scp -F ${C} -r src ab12cd:src`,
@@ -560,6 +555,14 @@ const ASKED = [
   `tar -C . -cf - linkdir/. | ssh -F ${C} ab12cd 'cat'`,
   `tar -C . -cf - linkdir/id_ed25519 | ssh -F ${C} ab12cd 'cat'`,
   `scp -F ${C} -r dangling ab12cd:k`,
+  `ssh -F ${C} ab12cd 'uname -a'`,
+  `ssh -F ${C} ab12cd 'sudo -n apt-get update && sudo -n apt-get install -y curl'`,
+  `ssh -F ${C} ab12cd '$SHELL -ic "mise ls"'`,
+  `ssh -F ${C} ab12cd 'nohup python3 -m http.server 8080 </dev/null >/dev/null 2>&1 &'`,
+  `ssh -F ${C} ab12cd 'python3 --version'`,
+  `ssh -F ${C} ab12cd`,
+  `ssh -F ${C} -f -N ab12cd`,
+  `ssh -F ${C} -f -N -L 18080:localhost:8080 ab12cd 'uname -a'`,
   "werft --json run ab12cd 'x' | sh",
   "werft --json run ab12cd 'x'; rm -rf /tmp/zz",
   "werft --json run ab12cd 'x' && rm -rf /tmp/zz",
@@ -600,7 +603,7 @@ for (const command of ASKED) {
   })
 }
 
-const NO_SURFACE_LOG = 'werft: `werft --json help` printed no agent surface, so each werft command asks: a werft before v0.10.0 prints none'
+const NO_SURFACE_LOG = 'werft: `werft --json help` printed no agent surface, so each werft command asks'
 
 // A werft that adds a command or a flag needs no release of the plugin.
 const withSurface = (lease: object[], ...added: object[]) =>
@@ -641,7 +644,7 @@ for (const command of [
 }
 
 const NO_SURFACE = [
-  { name: 'the help of werft v0.9.1', help: OLD_HELP },
+  { name: 'a help with no agent commands', help: NO_AGENT_HELP },
   { name: 'a help that fails', help: HELP, helpExit: 2 },
   { name: 'a help that is not JSON', help: 'werft: unknown command "help"\n' },
   { name: 'a flag with no user_only', help: JSON.stringify({ ...SURFACE, flags: [{ name: 'json', boolean: true }] }) },
@@ -660,10 +663,10 @@ for (const { name, ...werft } of NO_SURFACE) {
   })
 }
 
-test('with no werft surface, a call into a lease still runs', async ($, on) => {
-  const logged = engine(on, ASK, { help: OLD_HELP })
+test('with no werft surface, a port forward into a lease still runs', async ($, on) => {
+  const logged = engine(on, ASK, { help: NO_AGENT_HELP })
 
-  const verdict = await $.tool.check({ tool: 'Bash', input: { command: `ssh -F ${C} ab12cd 'uname -a'` } })
+  const verdict = await $.tool.check({ tool: 'Bash', input: { command: `ssh -F ${C} -f -N -o ExitOnForwardFailure=yes -L 18080:localhost:8080 ab12cd` } })
 
   expect(verdict.decision).toBe('allow')
   expect(logged).toEqual([])
@@ -714,7 +717,7 @@ for (const verdict of [{ decision: 'ask', rule: 'Bash(ssh:*)' }, { decision: 'as
   test(`the user's own ask stands: ${JSON.stringify(verdict)}`, async ($, on) => {
     engine(on, verdict)
 
-    const answer = await $.tool.check({ tool: 'Bash', input: { command: `ssh -F ${C} ab12cd 'x'` } })
+    const answer = await $.tool.check({ tool: 'Bash', input: { command: `ssh -F ${C} -f -N -o ExitOnForwardFailure=yes -L 18080:localhost:8080 ab12cd` } })
 
     expect(answer.decision).toBe('ask')
   })
@@ -723,7 +726,7 @@ for (const verdict of [{ decision: 'ask', rule: 'Bash(ssh:*)' }, { decision: 'as
 test('a werft that lists what is not JSON keeps the question of a call into a lease', async ($, on) => {
   engine(on, ASK, { listed: 'werft: warning\n' })
 
-  const verdict = await $.tool.check({ tool: 'Bash', input: { command: `ssh -F ${C} ab12cd 'x'` } })
+  const verdict = await $.tool.check({ tool: 'Bash', input: { command: `ssh -F ${C} -f -N -o ExitOnForwardFailure=yes -L 18080:localhost:8080 ab12cd` } })
 
   expect(verdict.decision).toBe('ask')
 })
@@ -793,7 +796,7 @@ for (const command of IN_AGENT_ASKED) {
 test('a call out of the sandbox keeps its question', async ($, on) => {
   engine(on, ASK)
 
-  const verdict = await $.tool.check({ tool: 'Bash', input: { command: `ssh -F ${C} ab12cd 'x'`, dangerouslyDisableSandbox: true } })
+  const verdict = await $.tool.check({ tool: 'Bash', input: { command: `ssh -F ${C} -f -N -o ExitOnForwardFailure=yes -L 18080:localhost:8080 ab12cd`, dangerouslyDisableSandbox: true } })
 
   expect(verdict.decision).toBe('ask')
 })
