@@ -1,7 +1,7 @@
 ---
 name: werft
 description: "Disposable test VMs from stock images on this machine."
-when_to_use: "Use when a task needs a new VM or a clean machine, to install, run or test something in it, a desktop app included. Triggers on 'get a VM', 'test this in a VM', 'a clean machine', 'a disposable VM', 'try the install on a fresh Ubuntu', 'test the app on a desktop VM'. Also loaded by name when a task hands over a werft lease id to work in. Not for a container the user asks for by name, or a VM the user already runs."
+when_to_use: "Use when a task needs a new VM or a clean machine, to install, run or test something in it, a desktop app included. Triggers on 'get a VM', 'try the install on a fresh Ubuntu', 'test the app on a desktop VM'. Also loaded by name when a task hands over a werft lease id to work in. Not for a container the user asks for by name, or a VM the user already runs."
 allowed-tools: Bash(werft guide*)
 ---
 
