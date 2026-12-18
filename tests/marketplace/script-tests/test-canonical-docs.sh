@@ -6,7 +6,7 @@
 # (manifest.py's canonical lists, history.py's use-case vocabulary). Nothing in either
 # plugin can import the other, so a new canonical doc registered in one and forgotten in
 # the other classifies as non-standard at review time and its example never gets written.
-# These tests pin the halves together. A topic is a file (`OVERVIEW.md`) or a tree
+# These tests pin the halves together, the size limits included. A topic is a file (`OVERVIEW.md`) or a tree
 # (`decisions/`, trailing slash) whose records are the files in it: a tree's example is a
 # folder that holds at least one numbered record, and it has no use case: its route fires on
 # edits to the paths its records govern, which no history label isolates.
@@ -136,6 +136,29 @@ print(' '.join(sorted(v.split('/')[-1] for v in h.USE_CASE_DOCS.values())))
 ")
 EXPECTED_TARGETS=$(printf '%s\n' "$DOCS" | tr ' ' '\n' | grep -v '/$' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
 assert_eq "use cases: history.py covers every canonical topic file exactly once, and no tree" "$EXPECTED_TARGETS" "$HISTORY_TARGETS"
+
+# 4. The size limits: the Size line of each block in project-setup.md, and SIZE_LIMITS in
+#    manifest.py, which the docs review reports against, name the same files and numbers.
+SIZES=$(python3 - "$SETUP_MD" "$MANIFEST" <<'PY'
+import importlib.util, re, sys
+setup, manifest = sys.argv[1], sys.argv[2]
+spec = importlib.util.spec_from_file_location('m', manifest)
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+found, cur = {}, None
+for ln in open(setup, encoding='utf-8').read().splitlines():
+    h = re.match(r'^###\s+`([^`]+)`', ln)
+    if h:
+        cur = h.group(1)
+        continue
+    if ln.startswith('## '):
+        cur = None
+    s = re.match(r'^-\s+\*\*Size\*\*:\s*at most (\d+) bytes\.', ln)
+    if s and cur:
+        found[cur] = int(s.group(1))
+print('same' if found == m.SIZE_LIMITS else f'standard {sorted(found.items())} manifest {sorted(m.SIZE_LIMITS.items())}')
+PY
+)
+assert_eq "size: project-setup.md and manifest.py give the same files the same size limit" "same" "$SIZES"
 
 printf '\nResults: %d passed, %d failed\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

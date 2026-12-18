@@ -309,6 +309,24 @@ function recordsPrompt({ repoRoot, standardFiles, records, tree, hasAgents, priv
     `Return files_reviewed listing the repo-relative path of every record you read and judged, and findings, each naming its file. Quote the offending lines as evidence, and give each fix in the contract's own terms: a correction is an edit, a changed decision is a new record that replaces the old one. A clean record gets no findings — do not invent problems.`
 }
 
+// Each file the standard gives a size limit: its bytes now and at the growth base, its
+// limit, and its bytes once every cut the findings propose is made. A cut is its agent's
+// estimate, so the last two columns are estimates too.
+function sizeTable(files, findings) {
+  return (files || []).filter(f => f && f.size).map(f => {
+    const bytes = (f.metrics && f.metrics.bytes) || 0
+    const cut = (findings || [])
+      .filter(x => x && x.file === f.path && Number.isFinite(x.cut_bytes) && x.cut_bytes > 0)
+      .reduce((n, x) => n + x.cut_bytes, 0)
+    const after = Math.max(0, bytes - cut)
+    return {
+      path: f.path, bytes, limit: f.size.limit,
+      bytes_then: f.size.bytes_then == null ? null : f.size.bytes_then,
+      cut_bytes: cut, bytes_after_cuts: after, over_after_cuts: after > f.size.limit,
+    }
+  })
+}
+
 // Pack targets, in order, into batches of at most maxBytes of doc text. A file larger
 // than the budget gets a batch of its own rather than being split or dropped.
 function packBatches(targets, maxBytes) {
@@ -375,8 +393,9 @@ const FINDINGS_SCHEMA = {
           recommended_action: { type: 'string' },
           routes_to: { type: 'string' },
           covered_by: { type: 'string' },
+          cut_bytes: { type: 'integer' },
         },
-        required: ['file', 'category', 'severity', 'observation', 'evidence', 'recommended_action'],
+        required: ['file', 'category', 'severity', 'observation', 'evidence', 'recommended_action', 'cut_bytes'],
       },
     },
   },
@@ -409,8 +428,9 @@ const REPORT_SCHEMA = {
           question: { type: 'string' },
           options: { type: 'array', items: { type: 'string' } },
           recommendation: { type: 'string' },
+          cut_bytes: { type: 'integer' },
         },
-        required: ['file', 'severity', 'observation', 'why_it_matters', 'recommended_action', 'decision'],
+        required: ['file', 'severity', 'observation', 'why_it_matters', 'recommended_action', 'decision', 'cut_bytes'],
       },
     },
     cross_file_notes: { type: 'string' },
@@ -470,7 +490,7 @@ const HISTORY_SCHEMA = {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     normalizeArgs, parseManifest, checkManifest, checkPromptIndex, checkEvidence, splitReviewTargets, orderTargets, packBatches,
-    recordTargets, recordsPrompt, unreviewedFiles, historyFindingBar,
+    recordTargets, recordsPrompt, unreviewedFiles, historyFindingBar, sizeTable,
     LEVELS, LEVEL_CONFIG, USE_CASES, BATCH_BYTES, RECORDS_CONTEXT_BYTES, MIN_SEGMENTS_FOR_FINDING, RELAY_ATTEMPTS,
   }
 }
@@ -597,7 +617,12 @@ if (typeof agent === 'function') {
     const f = t.file
     const m = f.metrics || {}
     const dead = (f.unresolved_links || []).map(l => `L${l.line} ${l.ref} (${l.reason})`).join('; ') || 'none'
-    const head = `\n── FILE ${n}: ${f.path} — ${m.lines} lines, ${m.words} words. Unresolved links (from the manifest): ${dead}.\n`
+    const growthDays = (manifest.growth_base && manifest.growth_base.days) || 60
+    const size = f.size
+      ? ` Size limit (the standard): ${f.size.limit} bytes${f.size.over ? `, OVER by ${m.bytes - f.size.limit}` : ''}; ` +
+        (f.size.bytes_then == null ? `not in git ${growthDays} days ago.` : `${f.size.bytes_then} bytes ${growthDays} days ago.`)
+      : ''
+    const head = `\n── FILE ${n}: ${f.path} — ${m.lines} lines, ${m.words} words, ${m.bytes} bytes.${size} Unresolved links (from the manifest): ${dead}.\n`
     if (t.useCase) {
       // It arrives wanting to do the work, not to audit a file: the doc has to carry it
       // through the task, and a doc that reads well but leaves the work undoable is the
@@ -679,6 +704,9 @@ if (typeof agent === 'function') {
       // has read so far.
       `ACCURACY FROM THE TEXT — you do not open the code, so you cannot confirm that a command, path, or flag still exists, and you do not raise a finding that only says a claim is unverified. Raise an accuracy finding on what the files show: two docs that contradict each other, a doc that contradicts itself, a procedure whose steps cannot all be true, an unresolved link listed below.\n\n` +
       `FOR EVERY FILE — for each unit of content (claim, command, path, table, section) ask whether it BELONGS HERE. Content that the file's ownership contract leaves out is a belonging finding even when accurate; its fix routes the content to the owning file, never "keep it as a subsection here". In a file written for agents, also ask whether the unit is a cache — a copy of what the code already declares: what a function does, what a log line means, where a file is written. Raise it as a form finding whose fix replaces it with a pointer to that code, and keeps in the doc any rule the agent must act on; this fix also replaces a belonging fix on the same unit, because a cache moved to another doc is still a cache. Then judge the file as a whole for economy, against what the standard says a doc may spend, from its files rather than memory, and raise what fails it as a form finding naming the spans you would cut. A fix for a doc that narrates the code is a cache fix: a pointer to the code, and the doc keeps the rule the agent must act on, such as a wait before driving, because you do not open the code and that rule can be the only copy.\n` +
+      `REACH — in a file whose head gives a size limit, also ask of each unit whether it earns its reach, the second part of the standard's Economy test: does a typical task of the kind this file serves need it? A unit that only one feature, one rare job or one past finding needs is a form finding, even where it is true and in the right file. Its fix moves it where that one reader meets it — a comment at the code it guards, a decision record for a choice, a doc with its own narrower route — or deletes it where a test, a linter rule or a script that the files name may already enforce it: name that check, for the maintainer to confirm in the code. A whole section that fails this test is major.\n` +
+      `SIZE — a file whose head says OVER gets one more form finding, at major: set the cuts your other findings on that file make against the overage, and name the further spans to cut where they do not bring the file under its limit. Raising the limit is no fix: a project that keeps a file over its limit records that in docs/DOCUMENTING.md.\n` +
+      `CUT BYTES — give every finding cut_bytes: the bytes its fix removes from its file, the spans it cuts less any text it writes there, and 0 where it removes none. A size finding counts only its further spans, so no byte is counted twice.\n` +
       recordsInForce +
       decisionPlacement(batch) +
       batch.map((t, i) => fileSection(t, i + 1)).join('') +
@@ -849,7 +877,8 @@ if (typeof agent === 'function') {
     `CLAUDE.md: ${JSON.stringify(manifest.claude_md)}\n` +
     `Injected tool-blocks in steering docs: ${JSON.stringify(manifest.injected_blocks)}\n` +
     `Personal files under a name Claude Code never loads: ${JSON.stringify(manifest.legacy_personal || [])}\n` +
-    `Decision records (docs/decisions/), shape and tree facts: ${JSON.stringify(manifest.decisions)}\n\n` +
+    `Decision records (docs/decisions/), shape and tree facts: ${JSON.stringify(manifest.decisions)}\n` +
+    `Files with a size limit (bytes now, limit, bytes ${(manifest.growth_base && manifest.growth_base.days) || 60} days ago): ${JSON.stringify(manifest.files.filter(f => f && f.size).map(f => ({ path: f.path, bytes: f.metrics && f.metrics.bytes, ...f.size })))}\n\n` +
     `READ-REVIEW FINDINGS (batch agents that read each doc and the standard, and did NOT check claims against the code):\n${JSON.stringify(readFindings)}\n` +
     `Files the read-review did not cover: ${JSON.stringify(notReviewed)}\n\n` +
     `HISTORY VERDICTS (behavioural: did past sessions in this repo actually open the doc their route points at?):\n${JSON.stringify(historyEntries)}\n` +
@@ -861,6 +890,7 @@ if (typeof agent === 'function') {
     `   When merging, PRESERVE what each recommended_action says it replaces, cuts, or supersedes — the lines it names are the fix, not decoration. A recommended_action that only adds text must say why nothing existing is superseded. Never compress a specific replacement into a general instruction to improve the section.\n` +
     `   A merged finding keeps the file scope of each source finding: its file is the file of its strongest source, its observation names each other file its sources name, and it names no file they do not.\n` +
     `   A decision record is read as authority, so a finding that a record contradicts itself, another record or another doc stays at major or above.\n` +
+    `   Keep cut_bytes on every finding. A merged finding takes the cut_bytes of its largest source, because its sources cut the same span. A finding that a file is over its size limit stays at major or above; a file listed above as over that no read-review finding names gets one.\n` +
     `2. Cross-file reconciliation the batch agents could not see, since each saw only its own batch, and the agent that judged the decision records saw no other doc: sibling contradictions on shared facts; and match any missing canonical doc to a non-standard doc whose content actually IS that topic (rename/link).\n` +
     `   A claim that two files disagree quotes, from the evidence it merges, one line of each file. Where the evidence quotes one file only, report the finding against that file alone, not as a conflict between files.\n` +
     `3. Raise the mechanical facts no read-review agent covered. CLAUDE.md is excluded from the read-review because the manifest checks it, so a false claude_md_ok is yours to report: CLAUDE.md must be exactly the one-line @AGENTS.md import, and the fix names a destination for each displaced piece — routing to AGENTS.md, topic procedures to docs/<TOPIC>.md, personal or transient notes to CLAUDE.local.md. Where its detail names a symlink to AGENTS.md, nothing is displaced: the fix replaces the link with the one-line file. ${manifest.private ? `This root is a PRIVATE layout, so the CLAUDE.md entry above describes the file it names, the parent's CLAUDE.local.md: it must hold its expected absolute import as a line, beside any personal notes, and the fix adds that line, because a relative import fails in a git worktree, and each import its detail says it lacks. ` : ''}Every injected tool-block listed above is a finding against the doc holding it, under the same destination rule. Every personal file listed above under a name Claude Code never loads is a finding against that file: the fix moves its content to its rename_to path — merged into that file where rename_to_exists is true, so neither file's notes are lost — and adds rename_to to .gitignore where no pattern there covers it yet, so the personal notes stay out of commits. The content itself stays as it is. Every decision-record fact listed above that no read-review finding carries is a finding too: a flag against the record it names, a number that two records share against the later file, a replaced record that is still in the tree against that replaced record, whose fix deletes it and repoints every citation of it in the same change. A file under not_records is a finding only where no read-review finding places it.${hasReviewing || manifest.private ? '' : ' This repo has no docs/REVIEWING.md: raise one major finding against docs/REVIEWING.md, because the doc rule its contract names has no home, so the rules review does not hold doc changes to the standard; the fix renames a doc under docs/ that holds only the review rules, where one exists (a docs/CODE-REVIEW.md), to docs/REVIEWING.md and adds the rule to it; else it creates docs/REVIEWING.md with the rule and its route in AGENTS.md, and moves into it the review rules another doc holds, except a root REVIEW.md, which Claude Code code review reads where it is: docs/REVIEWING.md links that one. A link alone, with no docs/REVIEWING.md, is no fix: the finding returns while the file is absent.'}${hasChangeWorkflow || manifest.private ? '' : ' This repo has no docs/CHANGE-WORKFLOW.md: raise one major finding against docs/CHANGE-WORKFLOW.md, because the review step its contract names has no home, so the doc rule applies only when someone starts a review; the fix renames a doc that holds only the PR and merge steps, where one exists (a docs/PULL-REQUESTS.md), to docs/CHANGE-WORKFLOW.md and adds the step to it; else it creates docs/CHANGE-WORKFLOW.md with the step, moves into it the PR and merge steps another doc holds (a CONTRIBUTING.md section leaves a route to it behind), and adds its route to AGENTS.md. A link is no fix: the finding returns while the file is absent.'}\n` +
@@ -880,10 +910,17 @@ if (typeof agent === 'function') {
     { label: 'synthesis', phase: 'Synthesis', model: 'opus', schema: REPORT_SCHEMA, effort: 'high' }
   )
 
+  const sizes = sizeTable(manifest.files, report ? report.findings : readFindings)
+  const overAfter = sizes.filter(s => s.over_after_cuts).map(s => s.path)
+  log(`Size: ${sizes.filter(s => s.bytes > s.limit).length} of ${sizes.length} sized file(s) over their limit` +
+      (overAfter.length ? `; still over after the proposed cuts: ${overAfter.join(', ')}` : ''))
+
   return {
     repoRoot,
     manifest_summary: manifest.summary,
     report,
+    sizes,
+    growth_base: manifest.growth_base || null,
     raw: {
       level,
       read_findings: readFindings,

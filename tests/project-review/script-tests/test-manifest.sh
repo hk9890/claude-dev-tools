@@ -462,6 +462,42 @@ test_private_relative_import() {
   rm -rf "$dir"
 }
 
+# 12. each file the standard gives a size limit carries it, whether it is over it, and its
+#     bytes GROWTH_DAYS ago in git; a file with no limit carries no size.
+test_size() {
+  local dir; dir=$(make_fixture)
+  local out; out=$("$SCRIPT" "$dir")
+  assert_eq "size: docs/CODING.md has its limit and is under it" "8000 False" \
+    "$(json_val "$out" "' '.join(str(x) for f in d['files'] if f['path'] == 'docs/CODING.md' for x in (f['size']['limit'], f['size']['over']))")"
+  assert_eq "size: README.md has no limit" "None" "$(json_val "$out" "[f.get('size') for f in d['files'] if f['path'] == 'README.md'][0]")"
+  assert_eq "size: outside git there is no growth base, and no bytes then" "None None" \
+    "$(json_val "$out" "str(d['growth_base']['date']) + ' ' + str([f['size']['bytes_then'] for f in d['files'] if f['path'] == 'docs/CODING.md'][0])")"
+  head -c 8100 /dev/zero | tr '\0' 'x' >> "$dir/docs/CODING.md"
+  out=$("$SCRIPT" "$dir")
+  assert_eq "size: a file past its limit is over it, and counted" "True 1" \
+    "$(json_val "$out" "str([f['size']['over'] for f in d['files'] if f['path'] == 'docs/CODING.md'][0]) + ' ' + str(d['summary']['over_size_limit'])")"
+  assert_contains "size: the text report marks it" "OVER " "$("$SCRIPT" "$dir" --format=text)"
+  rm -rf "$dir"
+}
+test_growth() {
+  local dir; dir=$(make_fixture)
+  local old="2026-01-01T12:00:00"
+  ( cd "$dir" && git init -q && git add -A \
+    && GIT_AUTHOR_DATE="$old" GIT_COMMITTER_DATE="$old" git -c user.name=t -c user.email=t@t commit -qm old ) \
+    || { fail "growth: cannot build the git fixture"; rm -rf "$dir"; return; }
+  local bytes_then; bytes_then=$(wc -c < "$dir/docs/CODING.md")
+  printf 'More.\n' >> "$dir/docs/CODING.md"
+  printf '# Running\n\nRun it.\n' > "$dir/docs/RUNNING.md"
+  ( cd "$dir" && git add -A && git -c user.name=t -c user.email=t@t commit -qm new )
+  local out; out=$("$SCRIPT" "$dir")
+  assert_eq "growth: the bytes then are read from the commit GROWTH_DAYS ago" "$((bytes_then))" \
+    "$(json_val "$out" "[f['size']['bytes_then'] for f in d['files'] if f['path'] == 'docs/CODING.md'][0]")"
+  assert_eq "growth: a file added since has no bytes then" "None" \
+    "$(json_val "$out" "[f['size']['bytes_then'] for f in d['files'] if f['path'] == 'docs/RUNNING.md'][0]")"
+  assert_eq "growth: the base date is that commit's" "2026-01-01" "$(json_val "$out" "d['growth_base']['date']")"
+  rm -rf "$dir"
+}
+
 test_no_args
 test_bad_dir
 test_valid_json
@@ -484,6 +520,8 @@ test_text
 test_private_root
 test_private_hidden_agents_md
 test_private_relative_import
+test_size
+test_growth
 
 echo ""
 echo "Results: $PASS passed, $FAIL failed"

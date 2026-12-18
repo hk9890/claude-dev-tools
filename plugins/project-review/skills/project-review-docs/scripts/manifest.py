@@ -16,6 +16,8 @@ What is a *fact* here (and therefore lives in this script, never in an agent):
   - per-record shape flags and the tree's own facts: a number two records share, a
     file in the tree that is no record, a replaced record that is still there
   - per-file metrics: line, byte, word, and non-heading-line counts
+  - for each file the standard gives a size limit: that limit, whether the file is over
+    it, and its bytes GROWTH_DAYS ago in git
   - per-file link/reference resolution (file exists, anchor resolves) — a link to
     an existing directory with no anchor resolves OK (valid GitHub navigation)
   - reachability of each doc from AGENTS.md (graph walk over doc links)
@@ -39,6 +41,7 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 
 # ---------------------------------------------------------------------------
@@ -71,6 +74,22 @@ CANONICAL_DOCS = [
     "OVERVIEW.md", "CODING.md", "DOCUMENTING.md", "TESTING.md", "RELEASING.md",
     "MONITORING.md", "CHANGE-WORKFLOW.md", "REVIEWING.md", "RUNNING.md", DECISIONS_TREE,
 ]
+# The most bytes each file may hold, for every file the standard gives a Size line in
+# instruction-writing's project-setup.md. test-canonical-docs.sh pins the two together.
+SIZE_LIMITS = {
+    "AGENTS.md": 4000,
+    "docs/OVERVIEW.md": 6000,
+    "docs/CODING.md": 8000,
+    "docs/DOCUMENTING.md": 5000,
+    "docs/TESTING.md": 8000,
+    "docs/RELEASING.md": 6000,
+    "docs/MONITORING.md": 6000,
+    "docs/CHANGE-WORKFLOW.md": 3000,
+    "docs/REVIEWING.md": 6000,
+    "docs/RUNNING.md": 8000,
+}
+# How far back git is read for the size each of those files had.
+GROWTH_DAYS = 60
 PERSONAL_LOCAL = ["CLAUDE.local.md"]
 # Personal files under a name Claude Code never loads, mapped to the name it does load.
 LEGACY_PERSONAL_LOCAL = {".claude.local.md": PERSONAL_LOCAL[0]}
@@ -437,9 +456,38 @@ def compare_import(abs_path, expected):
     return {"detail": f"extra content ({len(body.splitlines())} line(s))"}
 
 
+def _git(repo_root, *args):
+    r = subprocess.run(["git", "-C", repo_root, *args], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def growth_base(repo_root):
+    """The commit HEAD stood at GROWTH_DAYS ago, its date, and this root's path inside its
+    repository; None where the root is no git checkout or its history starts later."""
+    commit = _git(repo_root, "rev-list", "-1", f"--before={GROWTH_DAYS} days ago", "HEAD")
+    if not commit:
+        return None
+    return {
+        "commit": commit,
+        "date": _git(repo_root, "show", "-s", "--format=%cs", commit),
+        "prefix": _git(repo_root, "rev-parse", "--show-prefix") or "",
+    }
+
+
+def size_facts(repo_root, rel, bytes_now, base):
+    """A sized file's limit, whether it is over it, and its bytes at the growth base: None
+    where the base is unknown or the file did not exist then."""
+    then = None
+    if base:
+        s = _git(repo_root, "cat-file", "-s", f"{base['commit']}:{base['prefix']}{rel}")
+        then = int(s) if s else None
+    return {"limit": SIZE_LIMITS[rel], "over": bytes_now > SIZE_LIMITS[rel], "bytes_then": then}
+
+
 def build(repo_root):
     vr = _load_validate_routes()
     rels = md_files(repo_root)
+    base = growth_base(repo_root)
 
     # First pass: per-file records + link map for reachability.
     files = []
@@ -463,6 +511,8 @@ def build(repo_root):
         }
         if cls == "decision":
             entry["record"] = record_facts(abs_path, rel)
+        if rel in SIZE_LIMITS and m:
+            entry["size"] = size_facts(repo_root, rel, m["bytes"], base)
         if canon:
             present_canonical.add(canon)
         files.append(entry)
@@ -539,7 +589,9 @@ def build(repo_root):
             "decision_record_facts": sum(len(f["flags"]) for f in decisions["flagged"]) + len(decisions["duplicate_numbers"])
                                      + len(decisions["not_records"]) + len(decisions["replaced_still_present"]),
             "claude_md_ok": claude["canonical"],
+            "over_size_limit": sum(1 for e in files if (e.get("size") or {}).get("over")),
         },
+        "growth_base": {"days": GROWTH_DAYS, "date": base["date"] if base else None},
         "claude_md": claude,
         "missing_canonical": missing,
         "location_violations": location_violations,
@@ -565,6 +617,8 @@ def format_text(data):
     c = data["claude_md"]
     out.append(f"  {c['file']} == {c['expected']}: {s['claude_md_ok']}  |  location violations: {s['location_violations']}  injected blocks: {s['injected_blocks']}")
     out.append(f"  decision records: {s['decision_records']}  |  shape and tree facts against the contract: {s['decision_record_facts']}")
+    g = data["growth_base"]
+    out.append(f"  over their size limit: {s['over_size_limit']}  |  growth read from: {g['date'] or 'no git history'} ({g['days']} days)")
     if data["missing_canonical"]:
         out.append(f"  MISSING canonical: {', '.join(data['missing_canonical'])}")
     for l in data["legacy_personal"]:
@@ -584,6 +638,10 @@ def format_text(data):
         if e["path"] in orphan_set:
             flags.append("ORPHAN")
         flags.extend((e.get("record") or {}).get("flags", []))
+        size = e.get("size")
+        if size:
+            then = "new" if size["bytes_then"] is None else f"was {size['bytes_then']}"
+            flags.append(f"{'OVER ' if size['over'] else ''}{m.get('bytes')}/{size['limit']} bytes, {then}")
         flagstr = ("  [" + ", ".join(flags) + "]") if flags else ""
         out.append(f"  {e['path']:<34} {tag:<16} lines={m.get('lines','?'):<4} words={m.get('words','?'):<5}{flagstr}")
     t = data["decisions"]
