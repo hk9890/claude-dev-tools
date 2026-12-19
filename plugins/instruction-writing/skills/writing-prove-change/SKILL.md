@@ -14,9 +14,9 @@ in copies of the repository and leaves the repository itself as it is.
 1. **Read the argument.** The argument is `$ARGUMENTS`, in the shape `[audit] [path ...]`.
    - No `audit`: the change is the uncommitted change of this repository, confined to the
      paths where any are given. With no argument, it is every uncommitted change.
-   - A leading `audit`: the change is each finding of Claude Code's prompt audit of each
-     path, the audit of the whole Claude Code configuration of the repository where no path
-     is given (pass `.` as the path).
+   - A leading `audit`: the changes are the findings the user picks from Claude Code's
+     prompt audit of each path. With no path, pass `.`, which audits the whole Claude Code
+     configuration of the repository.
 
    Each path is a path in the repository, relative to its root.
 
@@ -59,28 +59,56 @@ in copies of the repository and leaves the repository itself as it is.
 
    They print `<out>` and `<runs>`. Done when `ls` and both `mktemp` calls succeeded.
 
-4. **Say what it costs, then start it.** Each change runs 3 tasks, each 3 times in the old
-   copy and 3 times in the new: 18 headless sessions of at most 3 USD and 15 minutes each,
-   up to 12 at the same time, so at most 54 USD of test sessions per change, plus the
-   agents that choose the tasks and grade the runs; each finding of an audit that holds is
-   one change. The sessions run with all permissions and the user's own settings and
-   logins. A push to `origin` cannot work in a copy; only the instruction each session gets
-   stops any other change outside it, such as a pull request, a deploy or an edit of another
-   file. Say this in two sentences, then call the **Workflow** tool:
+4. **With `audit`, let the user pick the findings to test.** Without `audit`, go to step 5.
+   Call the **Workflow** tool. It starts no test session, only agents that audit, check each
+   finding and write its patch:
    - `scriptPath`: `<SKILL_DIR>/workflows/prove-change.js`
-   - `args`: `{ "repo": "<repo>", "scriptsDir": "<SKILL_DIR>/scripts", "out": "<out>", "runRoot": "<runs>", "paths": [<the paths>], "audit": [<the paths, in audit mode only>] }`
+   - `args`: `{ "repo": "<repo>", "scriptsDir": "<SKILL_DIR>/scripts", "out": "<out>", "runRoot": "<runs>", "audit": [<the paths>] }`
+
+   It returns `{ out, head, findings, notReal, failed }`, or `{ error }`: report an error as a
+   failed audit, and stop. An entry of `failed` whose id starts with `A` is a path whose audit
+   failed. Show:
+   - each entry of `findings` with its id and `summary`, in two groups by `kind`: **clear by
+     reading** (`reading`), which needs no test, and **changes what the agent does**
+     (`behaviour`). Where `owner` is `user`, add the `ownerReason`, and that a test gives this
+     finding scores but no keep or drop.
+   - each entry of `notReal` and `failed` on one line: its id, `location` and `reason`.
+   - the command to use a finding without a test, `git -C <repo> apply <its patch>`, which you
+     leave to the user.
+
+   Where `findings` is empty, stop. Else ask which ids to test, and recommend the **changes
+   what the agent does** group. Say with the question what each id costs (1 task, 3 times in
+   the old copy and 3 times in the new: 6 sessions, at most 18 USD, plus the agents that
+   choose the task and grade the runs) and the risk of step 5. Where the user picks none, stop.
+
+   Done when the user named the ids to test.
+
+5. **Start the test.** Without `audit`, first say the cost and the risk, one sentence each;
+   with `audit`, step 4 did.
+   - The cost: 3 tasks, each 3 times in the old copy and 3 times in the new, so 18 sessions
+     and at most 54 USD, plus the agents that choose the tasks and grade the runs. In both
+     modes a session takes at most 3 USD and 15 minutes, and up to 12 run at the same time.
+   - The risk: the sessions are headless and run with all permissions and the user's own
+     settings and logins. A push to `origin` cannot work in a copy; only the instruction each
+     session gets stops any other change outside it, such as a pull request, a deploy or an
+     edit of another file.
+
+   Then call the **Workflow** tool with `scriptPath` `<SKILL_DIR>/workflows/prove-change.js`
+   and these `args`:
+   - without `audit`: `{ "repo": "<repo>", "scriptsDir": "<SKILL_DIR>/scripts", "out": "<out>", "runRoot": "<runs>", "paths": [<the paths>] }`
+   - with `audit`: `{ "repo": "<repo>", "scriptsDir": "<SKILL_DIR>/scripts", "out": "<out>", "runRoot": "<runs>", "head": "<head>", "changes": [<the picked entries of findings, unchanged>] }`
 
    Done when the workflow has returned.
 
-5. **Relay the result.** The workflow returns `{ out, report, patch, counts }`, or `{ error }`.
+6. **Relay the result.** The workflow returns `{ out, report, patch, counts }`, or `{ error }`.
    Report an error, or a `report` that is null, as a failed test, and nothing else.
    Otherwise relay `report`, the report as markdown: the counts first, then each
    **Needs you** item with its question.
    - Without `audit`: keep means the change made no check worse, so commit it; drop means
      it made the agent worse on a check, and the report says on which.
    - With `audit`: where `patch` names a file, it holds the findings to keep; give the
-     command `git apply <patch>` and leave the apply to the user. Where `patch` is empty,
-     no finding is kept.
+     command `git -C <repo> apply <patch>` and leave the apply to the user. Where `patch` is
+     empty, no finding is kept.
 
    Name `<out>`, which holds each task, its checks and the grade's answers, and `<runs>`,
    which holds each run and the blind summaries the grade read.

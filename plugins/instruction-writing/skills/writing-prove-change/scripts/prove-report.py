@@ -21,8 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-TEXT_LIMIT = 4000
-COMMAND_LIMIT = 600
+TEXT_LIMIT = 20000
 ENDS = {
     "done": "it finished",
     "budget": "it reached its cost limit, so the log stops there",
@@ -72,15 +71,17 @@ def summarize_session(path):
                     continue
                 name, args = block.get("name"), block.get("input", {})
                 if name == "Bash":
-                    lines.append(f"- Bash: `{cut(args.get('command', ''), COMMAND_LIMIT)}`")
+                    lines.append(f"- Bash: `{cut(args.get('command', ''), TEXT_LIMIT)}`")
                 elif name in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
-                    lines.append(f"- {name}: {args.get('file_path') or args.get('notebook_path')}")
+                    path = args.get("file_path") or args.get("notebook_path")
+                    text = {k: v for k, v in args.items() if k not in ("file_path", "notebook_path")}
+                    lines.append(f"- {name}: {path}: {cut(json.dumps(text, ensure_ascii=False), TEXT_LIMIT)}")
                 elif name == "Read":
                     lines.append(f"- Read: {args.get('file_path')}")
                 elif name == "Skill":
                     lines.append(f"- Skill: {args.get('skill')} {args.get('args', '')}".rstrip())
                 else:
-                    lines.append(f"- {name}: {cut(json.dumps(args), COMMAND_LIMIT)}")
+                    lines.append(f"- {name}: {cut(json.dumps(args), TEXT_LIMIT)}")
         elif event.get("type") == "result":
             final = event
     if final is not None:

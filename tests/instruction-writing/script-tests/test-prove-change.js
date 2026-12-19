@@ -126,7 +126,7 @@ function stubRuntime(answers, runArgs) {
     'grade:C1/T2': { failed: [], checks: [check('a', 2, 2)], evidence: 'e' },
   }, { ...ARGS, paths: ['AGENTS.md'] });
   const { ret } = await load(rt.globals);
-  eq('the uncommitted change is kept', { keep: 1, drop: 0, needsYou: 0, notReal: 0 }, ret.counts);
+  eq('the uncommitted change is kept', { keep: 1, drop: 0, needsYou: 0 }, ret.counts);
   eq('one run per task', ['run:C1/T1', 'run:C1/T2'], rt.calls.filter((c) => c.startsWith('run:')).sort());
   eq('the patch is confined to the paths', true, rt.prompts.prepare.includes('-- AGENTS.md'));
   eq('the run command goes into a file', true, rt.prompts['run:C1/T1'].includes('/out/C1/tasks/T1/run.sh') && rt.prompts['run:C1/T1'].includes('--commit abcdef1'));
@@ -138,11 +138,11 @@ function stubRuntime(answers, runArgs) {
 
   const badTask = stubRuntime({ ...base, tasks: { tasks: [task('T1', 'HEAD; rm -rf /')] } }, ARGS);
   const bad = await load(badTask.globals);
-  eq('a task commit that is no hash is not run', [{ keep: 0, drop: 0, needsYou: 1, notReal: 0 }, false],
+  eq('a task commit that is no hash is not run', [{ keep: 0, drop: 0, needsYou: 1 }, false],
     [bad.ret.counts, badTask.calls.some((c) => c.startsWith('run:'))]);
 
   const noTasks = stubRuntime({ ...base, tasks: { reason: 'no session met the file', tasks: [] } }, ARGS);
-  eq('no task: needs you', { keep: 0, drop: 0, needsYou: 1, notReal: 0 }, (await load(noTasks.globals)).ret.counts);
+  eq('no task: needs you', { keep: 0, drop: 0, needsYou: 1 }, (await load(noTasks.globals)).ret.counts);
 
   const refused = stubRuntime({ ...base, tasks: { tasks: [task('T1')] }, run: { done: true, status: 2, logTail: 'bad' } }, ARGS);
   const refusedRet = await load(refused.globals);
@@ -153,21 +153,44 @@ function stubRuntime(answers, runArgs) {
   eq('no uncommitted change: an error, and nothing more runs', ['there is no uncommitted change to test', 1],
     [(await load(noChange.globals)).ret.error, noChange.calls.length]);
 
-  // the flow with audit: three findings, one not real
+  // audit: the findings come back with their patches, and no test session starts
   const finding = (location) => ({ location, evidence: 'e', pattern: '1a', why: 'w', confidence: 'High', action: 'remove', change: '-x' });
   const auditRt = stubRuntime({
-    ...base,
     prepare: { head: 'abcdef1', patch: '', files: [], summary: 'audit' },
-    audit: { findings: [finding('a.md:1'), finding('a.md:2'), finding('a.md:3')] },
-    'verify:F1-1': { real: true, reason: 'r', owner: 'auto' },
-    'verify:F1-2': { real: false, reason: 'needed', owner: 'auto' },
-    'verify:F1-3': { real: true, reason: 'r', owner: 'user', ownerReason: 'a command name' },
+    audit: { findings: [1, 2, 3, 4, 5].map((n) => finding(`a.md:${n}`)) },
+    'verify:F1-1': { real: true, reason: 'r', kind: 'reading', owner: 'auto' },
+    'verify:F1-2': { real: false, reason: 'needed', kind: 'reading', owner: 'auto' },
+    'verify:F1-3': { real: true, reason: 'r', kind: 'behaviour', owner: 'user', ownerReason: 'a command name' },
+    'verify:F1-4': null,
+    'verify:F1-5': { real: true, reason: 'r', kind: 'behaviour', owner: 'auto' },
     edit: { ok: true, patch: '/out/F/change.patch', files: ['a.md'], summary: 'drop x' },
+    'edit:F1-5': { ok: false, reason: 'no diff', patch: '', files: [], summary: '' },
+  }, { ...ARGS, audit: ['.'] });
+  const audited = (await load(auditRt.globals)).ret;
+  eq('the audit returns the findings that hold, with kind and owner', [['F1-1', 'reading', 'auto'], ['F1-3', 'behaviour', 'user']],
+    audited.findings.map((f) => [f.id, f.kind, f.owner]));
+  eq('the audit names what is not real and what failed', [['F1-2'], ['F1-4', 'F1-5']], [audited.notReal.map((f) => f.id), audited.failed.map((f) => f.id).sort()]);
+  eq('the audit starts no task, run, grade or report', false, auditRt.calls.some((c) => /^(tasks|run|grade|report)/.test(c)));
+  eq('a finding that is not real is not edited', false, auditRt.calls.includes('edit:F1-2'));
+  const noAudit = stubRuntime({ prepare: { head: 'abcdef1', patch: '', files: [], summary: 'audit' }, audit: null }, { ...ARGS, audit: ['.'] });
+  eq('an audit with no result is named as failed', ['A1'], (await load(noAudit.globals)).ret.failed.map((f) => f.id));
+
+  // the picked findings, as the audit returned them
+  const picked = { ...ARGS, head: audited.head, changes: audited.findings };
+  const pickRt = stubRuntime({
+    ...base,
     tasks: { tasks: [task('T1')] },
     grade: { failed: [], checks: [check('a', 1, 3)], evidence: 'e' },
-  }, { ...ARGS, audit: ['.'] });
-  eq('the audit flow sorts each finding', { keep: 1, drop: 0, needsYou: 1, notReal: 1 }, (await load(auditRt.globals)).ret.counts);
-  eq('a finding that is not real is not edited', false, auditRt.calls.includes('edit:F1-2'));
+  }, picked);
+  eq('each picked finding is tested and sorted', { keep: 1, drop: 0, needsYou: 1 }, (await load(pickRt.globals)).ret.counts);
+  eq('a test of picked findings audits and prepares nothing', false, pickRt.calls.some((c) => /^(prepare|audit|verify|edit)/.test(c)));
+  eq('a picked finding gets one task', [true, 1], [pickRt.prompts['tasks:F1-1'].includes('Choose 1 task and'), h.normalizeArgs(picked).tasks]);
+  const refuse = (extra) => Boolean(h.normalizeArgs({ ...picked, ...extra }).error);
+  eq('audit and changes together are refused', true, refuse({ audit: ['.'] }));
+  eq('changes without the audited commit are refused', true, refuse({ head: undefined }));
+  eq('a change with another id is refused', true, refuse({ changes: [{ ...audited.findings[0], id: 'F1;rm' }] }));
+  eq('a change with an unsafe patch path is refused', true, refuse({ changes: [{ ...audited.findings[0], patch: '/a b' }] }));
+  eq('a finding given twice is refused', true, refuse({ changes: [audited.findings[0], audited.findings[0]] }));
 
   const badArgs = stubRuntime({}, { repo: 'x' });
   const badRet = await load(badArgs.globals);

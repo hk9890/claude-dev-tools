@@ -2,7 +2,7 @@ export const meta = {
   name: 'writing-prove-change',
   description: "A/B-test a change to a repository's instruction files with tasks from its past sessions, and sort each change into keep, drop and needs-you",
   phases: [
-    { title: 'Prepare', detail: 'the patch of the uncommitted change, or the audit findings, each with its patch' },
+    { title: 'Prepare', detail: 'the patch of the uncommitted change; with audit, the findings, each with its patch, and the run ends here' },
     { title: 'Tasks', detail: 'past tasks that met the changed files, rewritten to stand alone, with checks' },
     { title: 'Run', detail: 'each task in an old and a new copy of the repository, several times' },
     { title: 'Grade', detail: 'blind answers per run, then the tally' },
@@ -11,8 +11,10 @@ export const meta = {
 }
 
 // Started by the writing-prove-change skill, which passes absolute paths it checked.
-// SKILL.md step 4 states the cost from these defaults: a change to one is a change to both.
-const DEFAULTS = { tasks: 3, runs: 3, jobs: 2, model: 'claude-opus-5-5', budget: 3, timeout: 900 }
+// With audit it returns the findings that hold and tests none; a second start with the picked
+// ones as `changes` tests them, with one task each.
+// SKILL.md states the cost from these defaults: a change to one is a change to both.
+const DEFAULTS = { tasks: 3, pickedTasks: 1, runs: 3, jobs: 2, model: 'claude-opus-5-5', budget: 3, timeout: 900 }
 const SAFE_PATH = /^\/[A-Za-z0-9._/+@:-]*$/
 const REPO_PATH = /^[A-Za-z0-9._/+@-]+$/
 const isRepoPath = p => typeof p === 'string' && REPO_PATH.test(p) && !p.startsWith('/') && !p.split('/').includes('..')
@@ -33,10 +35,19 @@ function normalizeArgs(raw) {
   const paths = Array.isArray(a.paths) ? a.paths : []
   const badPath = paths.find(p => !isRepoPath(p))
   if (badPath !== undefined) return { error: `not a repository path: ${JSON.stringify(badPath)}` }
+  const changes = Array.isArray(a.changes) ? a.changes : []
+  if (changes.length) {
+    if (audit.length) return { error: 'give audit or changes, not both' }
+    if (!/^[0-9a-f]{7,40}$/.test(a.head)) return { error: `head must be the commit the audit returned: ${JSON.stringify(a.head)}` }
+    const badChange = changes.find(c => !c || !/^F\d+-\d+$/.test(c.id) || typeof c.summary !== 'string' || !SAFE_PATH.test(c.patch) || !Array.isArray(c.files) || !['auto', 'user'].includes(c.owner))
+    if (badChange !== undefined) return { error: `not a finding the audit returned: ${JSON.stringify(badChange)}` }
+    if (new Set(changes.map(c => c.id)).size < changes.length) return { error: 'a finding is given twice' }
+  }
   if (a.model !== undefined && !/^[A-Za-z0-9._:[\]-]+$/.test(a.model)) return { error: `not a model id: ${JSON.stringify(a.model)}` }
-  const out = { repo: a.repo, scriptsDir: a.scriptsDir, out: a.out, runRoot: a.runRoot, audit, paths, model: a.model || DEFAULTS.model }
+  const out = { repo: a.repo, scriptsDir: a.scriptsDir, out: a.out, runRoot: a.runRoot, audit, paths, changes, head: a.head, model: a.model || DEFAULTS.model }
   for (const [key, least, most] of [['tasks', 1, 10], ['runs', MARGIN, 10], ['jobs', 1, 10], ['timeout', 60, 3600]]) {
-    const value = a[key] === undefined ? DEFAULTS[key] : Number(a[key])
+    const standard = key === 'tasks' && changes.length ? DEFAULTS.pickedTasks : DEFAULTS[key]
+    const value = a[key] === undefined ? standard : Number(a[key])
     if (!Number.isInteger(value) || value < least || value > most) return { error: `${key} must be an integer from ${least} to ${most}: ${a[key]}` }
     out[key] = value
   }
@@ -129,10 +140,11 @@ const VERIFY = {
   properties: {
     real: { type: 'boolean' },
     reason: { type: 'string' },
+    kind: { type: 'string', enum: ['reading', 'behaviour'] },
     owner: { type: 'string', enum: ['auto', 'user'] },
     ownerReason: { type: 'string', description: 'for owner user: the decision, name or interface the edit changes' },
   },
-  required: ['real', 'reason', 'owner'],
+  required: ['real', 'reason', 'kind', 'owner'],
 }
 
 const EDIT = {
@@ -234,14 +246,45 @@ if (typeof agent === 'function') {
 
   phase('Prepare')
   const pathspec = opts.paths.length ? ` -- ${opts.paths.join(' ')}` : ''
-  const prep = await agent(`Prepare a test of a change to the instruction files of the repository ${opts.repo}. Change no file in it, and leave its index alone.
+  const prep = opts.changes.length ? { head: opts.head } : await agent(`Prepare a test of a change to the instruction files of the repository ${opts.repo}. Change no file in it, and leave its index alone.
 1. head is \`git -C ${opts.repo} rev-parse HEAD\`.
 2. ${opts.audit.length
-    ? 'This run tests the findings of an audit, so patch is empty, files an empty list, and summary "audit".'
+    ? 'This run audits, so patch is empty, files an empty list, and summary "audit".'
     : `The change is what \`git -C ${opts.repo} status --porcelain --untracked-files=all${pathspec}\` lists. Where it lists nothing, return error: there is no uncommitted change to test. Write it as one patch, new files included, with a scratch index:
    \`GIT_INDEX_FILE=${opts.out}/index git -C ${opts.repo} read-tree HEAD && GIT_INDEX_FILE=${opts.out}/index git -C ${opts.repo} add -A${pathspec || ' -- .'} && GIT_INDEX_FILE=${opts.out}/index git -C ${opts.repo} diff --cached --binary HEAD > ${opts.out}/change.patch && rm ${opts.out}/index\`
    patch is ${opts.out}/change.patch; files are the paths it changes (\`git apply --numstat\`); summary says in one line what the change does, from the patch.`}`, { label: 'prepare', phase: 'Prepare', schema: PREPARE, effort: 'low' })
   if (!prep || prep.error) return { error: prep ? prep.error : 'prepare failed' }
+
+  if (opts.audit.length) {
+    const findings = [], notReal = [], failed = []
+    await pipeline(opts.audit,
+      p => agent(`Call the Skill tool with \`claude-api\` and the args \`prompt-audit ${p}\`, and follow it to its end for the target model ${opts.model}, in the repository ${opts.repo}. Report only: create, edit or delete no file, and run no command that changes the repository. Then return every finding of the audit, with the change it proposes.`, { label: `audit:${p}`, phase: 'Prepare', schema: FINDINGS }),
+      (audit, p, n) => {
+        if (!audit || audit.error) { failed.push({ id: `A${n + 1}`, location: p, reason: `no audit result${audit ? `: ${audit.error}` : ''}` }); return null }
+        return parallel(audit.findings.map((finding, i) => async () => {
+          const id = `F${n + 1}-${i + 1}`
+          const dir = `${opts.out}/${id}`
+          const describe = `Finding ${id} of a prompt audit of ${p}, in the repository ${opts.repo} at ${prep.head}:\n${JSON.stringify(finding, null, 2)}`
+          const verify = await agent(`${describe}
+
+Try to refute it. Read the file at the location in full, and every file it points the agent at. Real means: the evidence is at the location, and the problem holds for the target model ${opts.model} given the whole file and the repository's own rules. Where unsure, real is false.
+Give kind: reading where a reader can see that the edit changes nothing the agent is told to do (a duplicate removed, a false statement corrected, a text shortened); behaviour where it changes that. Where unsure, behaviour.
+Also give owner: user where the edit changes a decision the repository records, or a name, command or interface that people or other tools type or rely on; else auto, with ownerReason for user.`, { label: `verify:${id}`, phase: 'Prepare', schema: VERIFY })
+          if (!verify) { failed.push({ id, location: finding.location, reason: 'the check of the finding failed' }); return }
+          if (!verify.real) { notReal.push({ id, location: finding.location, reason: verify.reason }); return }
+          const edit = await agent(`${describe}
+
+Make the edit this finding asks for, in a scratch copy, and write it as a patch:
+1. \`rm -rf ${dir}/tree && mkdir -p ${dir} && git clone --quiet --shared ${opts.repo} ${dir}/tree && git -C ${dir}/tree checkout --quiet --detach ${prep.head}\`.
+2. Make the smallest edit that fixes the finding, in ${dir}/tree only, as the audit proposes where it proposes one.
+3. \`git -C ${dir}/tree add -A && git -C ${dir}/tree diff --cached --binary > ${dir}/change.patch\`, then \`rm -rf ${dir}/tree\`. Where the diff is empty, ok is false. files are the paths it changes.`, { label: `edit:${id}`, phase: 'Prepare', schema: EDIT })
+          if (!edit || !edit.ok) { failed.push({ id, location: finding.location, reason: edit ? `no edit: ${edit.reason}` : 'the edit failed' }); return }
+          findings.push({ id, summary: `${finding.location}: ${edit.summary}`, kind: verify.kind, reason: verify.reason, owner: verify.owner, ownerReason: verify.ownerReason || '', patch: edit.patch, files: edit.files })
+        }))
+      })
+    findings.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))
+    return { out: opts.out, head: prep.head, findings, notReal, failed }
+  }
 
   const runLimit = limiter(opts.jobs)
   const results = []
@@ -269,7 +312,7 @@ if (typeof agent === 'function') {
 
 Find the tasks to test it with. Read the patch, and the changed files in full.
 1. \`mkdir -p ${dir}/tasks && python3 ${S}/past-tasks.py ${opts.repo} ${change.files.join(' ')} --patch ${change.patch} --limit 60 > ${dir}/candidates.json\` lists the past sessions that met a changed file, newest first, each with the user's task, the messages before it and the tool calls after it.
-2. Choose ${opts.tasks} tasks and write them to ${dir}/tasks/T1, T2 and so on.
+2. Choose ${opts.tasks} task${opts.tasks === 1 ? '' : 's'} and write ${opts.tasks === 1 ? `it to ${dir}/tasks/T1` : `them to ${dir}/tasks/T1, T2 and so on`}.
 
 ${taskGuide({ budget: opts.budget, timeout: opts.timeout, head: prep.head })}
 
@@ -306,33 +349,8 @@ ${command}
     change.decision = decide({ owner: change.owner, ownerReason: change.ownerReason, tallies: change.tallies, runs: opts.runs, checks })
   }
 
-  if (!opts.audit.length) {
-    await testChange({ id: 'C1', summary: prep.summary, patch: prep.patch, files: prep.files, owner: 'auto' })
-  } else {
-    await pipeline(opts.audit,
-      p => agent(`Call the Skill tool with \`claude-api\` and the args \`prompt-audit ${p}\`, and follow it to its end for the target model ${opts.model}, in the repository ${opts.repo}. Report only: create, edit or delete no file, and run no command that changes the repository. Then return every finding of the audit, with the change it proposes.`, { label: `audit:${p}`, phase: 'Prepare', schema: FINDINGS }),
-      (audit, p, n) => {
-        if (!audit || audit.error) { results.push({ id: `A${n + 1}`, summary: `audit of ${p}`, decision: { outcome: 'needs-you', reason: `no audit result for ${p}${audit ? `: ${audit.error}` : ''}` } }); return null }
-        return parallel(audit.findings.map((finding, i) => async () => {
-          const id = `F${n + 1}-${i + 1}`
-          const dir = `${opts.out}/${id}`
-          const describe = `Finding ${id} of a prompt audit of ${p}, in the repository ${opts.repo} at ${prep.head}:\n${JSON.stringify(finding, null, 2)}`
-          const verify = await agent(`${describe}
-
-Try to refute it. Read the file at the location in full, and every file it points the agent at. Real means: the evidence is at the location, and the problem holds for the target model ${opts.model} given the whole file and the repository's own rules. Where unsure, real is false.
-Also give owner: user where the edit changes a decision the repository records, or a name, command or interface that people or other tools type or rely on; else auto, with ownerReason for user.`, { label: `verify:${id}`, phase: 'Prepare', schema: VERIFY })
-          if (!verify || !verify.real) { results.push({ id, summary: finding.location, finding, decision: verify ? { outcome: 'not-real', reason: verify.reason } : { outcome: 'needs-you', reason: 'the check of the finding failed' } }); return }
-          const edit = await agent(`${describe}
-
-Make the edit this finding asks for, in a scratch copy, and write it as a patch:
-1. \`rm -rf ${dir}/tree && mkdir -p ${dir} && git clone --quiet --shared ${opts.repo} ${dir}/tree && git -C ${dir}/tree checkout --quiet --detach ${prep.head}\`.
-2. Make the smallest edit that fixes the finding, in ${dir}/tree only, as the audit proposes where it proposes one.
-3. \`git -C ${dir}/tree add -A && git -C ${dir}/tree diff --cached --binary > ${dir}/change.patch\`, then \`rm -rf ${dir}/tree\`. Where the diff is empty, ok is false. files are the paths it changes.`, { label: `edit:${id}`, phase: 'Prepare', schema: EDIT })
-          if (!edit || !edit.ok) { results.push({ id, summary: finding.location, finding, decision: { outcome: 'needs-you', reason: edit ? `no edit: ${edit.reason}` : 'the edit failed' } }); return }
-          await testChange({ id, summary: `${finding.location}: ${edit.summary}`, patch: edit.patch, files: edit.files, finding, owner: verify.owner, ownerReason: verify.ownerReason })
-        }))
-      })
-  }
+  if (opts.changes.length) await parallel(opts.changes.map(change => () => testChange({ ...change })))
+  else await testChange({ id: 'C1', summary: prep.summary, patch: prep.patch, files: prep.files, owner: 'auto' })
 
   phase('Report')
   const rows = results.map(r => ({
@@ -346,11 +364,11 @@ ${JSON.stringify(rows, null, 2)}
 
 1. Where a change has outcome keep: \`rm -rf ${opts.out}/combined && git clone --quiet --shared ${opts.repo} ${opts.out}/combined && git -C ${opts.out}/combined checkout --quiet --detach ${prep.head}\`, then for each change with outcome keep, in this order, \`git -C ${opts.out}/combined apply --index <its patch>\`. A patch that does not apply is a conflict: leave it out and list its id. Then \`git -C ${opts.out}/combined diff --cached --binary > ${opts.out}/keep.patch\` and \`rm -rf ${opts.out}/combined\`. Where no change is kept, patch is empty.
 2. Write the report, in plain English, short, and return it as report (a subagent may be refused a report file, so write no file):
-   - First line: the counts of keep, drop, needs you and not real. A conflict counts under needs you.
+   - First line: the counts of keep, drop and needs you. A conflict counts under needs you.
    - ## Needs you: numbered, one block each: the change in one line, the scores, and one yes/no question with its reason. A conflict asks whether to apply it after the others, by hand.
-   - ## Keep, ## Drop, ## Not real: one line each: the change or the reason, and the scores.
+   - ## Keep, ## Drop: one line each: the change or the reason, and the scores.
    - ## Tasks: per change, the tasks it ran, past or invented.
-   - Last: ${opts.audit.length ? `to use the kept changes, \`git apply ${opts.out}/keep.patch\` in the repository.` : 'for the uncommitted change: keep means commit it; drop means it made the agent worse on a check.'}
+   - Last: ${opts.changes.length ? `to use the kept changes, \`git -C ${opts.repo} apply ${opts.out}/keep.patch\`.` : 'for the uncommitted change: keep means commit it; drop means it made the agent worse on a check.'}
 Return the report, the path of keep.patch, and the conflicts.`, { label: 'report', phase: 'Report', schema: REPORT })
 
   const conflicts = new Set(report ? report.conflicts : [])
@@ -359,6 +377,6 @@ Return the report, the path of keep.patch, and the conflicts.`, { label: 'report
     out: opts.out,
     report: report ? report.report : null,
     patch: report ? report.patch : null,
-    counts: { keep: count('keep'), drop: count('drop'), needsYou: count('needs-you'), notReal: count('not-real') },
+    counts: { keep: count('keep'), drop: count('drop'), needsYou: count('needs-you') },
   }
 }
