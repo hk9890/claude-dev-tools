@@ -1,6 +1,6 @@
 // The commands of the werft guide that an agent runs on this host: the agent commands of werft,
-// and ssh, an scp copy into a lease and a tar pipe into a lease, each through the ssh_config of
-// that lease. The skill's allowed-tools hold only for the turn that loaded the skill, and a lease
+// and a port forward, an scp copy into a lease and a tar pipe into a lease, each through the
+// ssh_config of that lease. A command in the VM runs through `werft run`, not ssh. The skill's allowed-tools hold only for the turn that loaded the skill, and a lease
 // answers in a later turn, so the mod allows these commands for the whole session.
 
 type Token = { word: string } | { quoted: string } | { pipe: true }
@@ -59,19 +59,18 @@ const wordOf = (token: Token | undefined) => (token && 'word' in token ? token.w
 const textOf = (token: Token) => ('word' in token ? token.word : 'quoted' in token ? token.quoted : '|')
 const isWords = (list: Token[]) => list.every(token => 'word' in token)
 
-// The werft surface as `werft --json help` prints it from werft v0.10.0
-// on: the global flags, and each command with its flags and whether an agent may run it unasked,
+// The werft surface as `werft --json help` prints it: the global flags, and each command with its flags and whether an agent may run it unasked,
 // with any arguments, and harm no lease of another agent. A flag of the user, such as
 // `images --prune` or `lease --view`, keeps its question.
 type Flag = { name: string; boolean: boolean; user_only: boolean }
-type Command = { name: string; agent: boolean; flags?: Flag[] }
+type Command = { name: string; agent: boolean; flags?: Flag[] | null }
 export type Surface = { flags: Flag[]; commands: Command[] }
 
 const isFlag = (flag: Partial<Flag>) => typeof flag?.name === 'string' && typeof flag.boolean === 'boolean' && typeof flag.user_only === 'boolean'
 const isCommand = (command: Partial<Command>) =>
-  typeof command?.name === 'string' && typeof command.agent === 'boolean' && (command.flags === undefined || (Array.isArray(command.flags) && command.flags.every(isFlag)))
+  typeof command?.name === 'string' && typeof command.agent === 'boolean' && (command.flags == null || (Array.isArray(command.flags) && command.flags.every(isFlag)))
 
-// The surface in the output of `werft --json help`, else undefined, as from an older werft.
+// The surface in the output of `werft --json help`, else undefined.
 export function surfaceIn(stdout: string): Surface | undefined {
   try {
     const { flags, commands } = JSON.parse(stdout) as Partial<Surface>
@@ -84,16 +83,19 @@ export function surfaceIn(stdout: string): Surface | undefined {
 export const namesWerft = (command: string) => wordOf(tokens(command)?.[0]) === 'werft'
 
 // werft <agent command> [words], where werft takes a global flag out as its exact word, anywhere
-// after `werft` and before a `--`. Each flag is one of the command's, and no word names a flag of
-// the user. A new lease takes one owner, which the session end releases. An extend or a release
-// names one lease id, of a lease of the asking agent; `release --owner` keeps its question like
-// every other release form, as the skill has each agent release by id.
+// after `werft` and before a `--`. An argument may be one single-quoted string, such as the command
+// of `werft run` or the text of `werft type`, and counts as the word it holds; a lease, an extend
+// and a release take plain words alone, as the owner a lease takes is rewritten word by word. Each
+// flag is one of the command's, and no word names a flag of the user. A new lease takes one owner,
+// which the session end releases. An extend or a release names one lease id, of a lease of the
+// asking agent; `release --owner` keeps its question like every other release form, as the skill
+// has each agent release by id.
 function werft(list: Token[], surface: Surface | undefined): AgentCommand | undefined {
-  if (!surface || !isWords(list)) {
+  if (!surface || list.some(token => 'pipe' in token)) {
     return undefined
   }
 
-  const words = list.map(token => wordOf(token) ?? '')
+  const words = list.map(textOf)
   const end = words.indexOf('--')
   const globals = surface.flags.filter(flag => flag.boolean && !flag.user_only).map(flag => `--${flag.name}`)
   const userGlobals = surface.flags.filter(flag => flag.user_only).map(flag => `--${flag.name}`)
@@ -108,6 +110,10 @@ function werft(list: Token[], surface: Surface | undefined): AgentCommand | unde
   }
 
   const [id] = parsed.positionals
+
+  if (['lease', 'extend', 'release'].includes(name ?? '') && !isWords(list)) {
+    return undefined
+  }
 
   if (name === 'lease') {
     const owners = parsed.values.owner ?? []
@@ -153,8 +159,9 @@ function flagsOf(args: string[], flags: Flag[]): Parsed | undefined {
   return parsed
 }
 
-// ssh -F <config> [-f] [-N] [-o <safe option>] [-L <forward>] <lease id> [remote command]
-function ssh(list: Token[]): AgentCommand | undefined {
+// ssh -F <config> [-f] [-N] [-o <safe option>] [-L <forward>] <lease id> [remote command], the
+// remote command only where the ssh reads a tar pipe.
+function ssh(list: Token[], takesCommand: boolean): AgentCommand | undefined {
   const [command, flag, config] = list.map(wordOf)
 
   if (command !== 'ssh' || flag !== '-F' || !config) {
@@ -179,8 +186,12 @@ function ssh(list: Token[]): AgentCommand | undefined {
   // ssh reads options after the host too, so nothing there may start with `-`.
   const remote = list.slice(at + 1)
 
-  return id && remote.every(token => !('pipe' in token) && !textOf(token).startsWith('-')) ? { lease: { id, config } } : undefined
+  const isRemoteSafe = takesCommand ? remote.every(token => !('pipe' in token) && !textOf(token).startsWith('-')) : remote.length === 0
+  return id && isRemoteSafe ? { lease: { id, config } } : undefined
 }
+
+// ssh -F <config> -f -N [-o <safe option>] -L <forward> <lease id>: a port forward, with no command.
+const forward = (list: Token[]) => (['-N', '-L'].every(option => list.some(token => wordOf(token) === option)) ? ssh(list, false) : undefined)
 
 // scp -F <config> [-r] <path in the working tree> <lease id>:<path>: a copy into the lease. A copy
 // out of it writes on this host, which the default mode asks for, so it keeps its question.
@@ -207,7 +218,7 @@ function tarInto(list: Token[]): AgentCommand | undefined {
     return undefined
   }
 
-  const into = ssh(list.slice(pipe + 1))
+  const into = ssh(list.slice(pipe + 1), true)
 
   // tar follows a link in `-C` and in the directories on its operand's path, so their parent, which
   // starts with `-C`, is what it reads; the operand itself, and each link under it, it stores as a link.
@@ -224,7 +235,7 @@ export function agentCommand(command: string, surface?: Surface): AgentCommand |
     return undefined
   }
 
-  for (const form of [(words: Token[]) => werft(words, surface), ssh, scpInto, tarInto]) {
+  for (const form of [(words: Token[]) => werft(words, surface), forward, scpInto, tarInto]) {
     const found = form(list)
     if (found) {
       return found

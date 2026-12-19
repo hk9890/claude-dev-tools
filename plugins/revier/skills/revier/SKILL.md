@@ -28,7 +28,7 @@ revier also places and raises windows, and the user is typing in one of them whi
 | `revier agent read` | prints the last message of an agent, or with `--screen` the text of its panel |
 | `revier agent new --no-focus` | adds an agent tab to the open home window and prints the address of the agent |
 
-This skill needs revier 0.22.0 or later: where the "Installed" line above shows an older one, tell the user to update revier, and do nothing else with this skill.
+This skill needs revier 0.36.0 or later: where the "Installed" line above shows an older one, tell the user to update revier, and do nothing else with this skill.
 
 The rest of the CLI is outside this skill. Most of it opens, raises or closes a window: `shell new` raises the tab it adds, and so does `agent new` without `--no-focus`. When the task needs one of those commands, take its syntax from `revier --help` and give the user the exact command to run. A hook of this plugin refuses most of them, also where the user tells you to run one. The hook is best effort, and the rule holds however the command is run.
 
