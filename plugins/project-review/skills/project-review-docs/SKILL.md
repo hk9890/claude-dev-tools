@@ -144,8 +144,8 @@ workflow returns a structured report; relay it, then apply what the user approve
    "The docs audit" is what was reviewed.
 
    Done when each open finding that turns on a fact in the code carries the recommendation
-   that fact picks, the size table is shown, every open item has been put to the user, and the
-   settled batch has been named.
+   that fact picks, the size table is shown and each file still over its limit after the cuts is
+   named, every open item has been put to the user, and the settled batch has been named.
 
 6. Apply what the user approved. After the user's reply, call the Skill tool with
    `instruction-writing:writing-project-docs`, even where it loaded earlier in this session,

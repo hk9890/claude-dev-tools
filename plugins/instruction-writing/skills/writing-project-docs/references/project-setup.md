@@ -57,8 +57,7 @@ rest (*Economy*). Three exclusions bind every `docs/` topic block below, `docs/d
 - **What happened** — incidents, verification records, past experiments, project status — goes
   to git or the PR; a decision record holds only the choice an event forced (*Logbook*).
 - **What one area needs** — the internals of one feature, the recipe of a rare job, the lesson of
-  one past bug — goes to a comment at the code, a decision record, or a doc with its own route;
-  the topic doc keeps a rule only when a typical task of its kind needs it (*Economy*).
+  one past bug — fails the reach test (*Economy*).
 
 A block below with a **Size** line gives the most bytes its file may hold. Bring a file over it
 back under with the exclusions above and *Economy*, never by raising the number; a file that

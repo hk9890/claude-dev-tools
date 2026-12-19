@@ -74,8 +74,8 @@ CANONICAL_DOCS = [
     "OVERVIEW.md", "CODING.md", "DOCUMENTING.md", "TESTING.md", "RELEASING.md",
     "MONITORING.md", "CHANGE-WORKFLOW.md", "REVIEWING.md", "RUNNING.md", DECISIONS_TREE,
 ]
-# The most bytes each file may hold, for every file the standard gives a Size line in
-# instruction-writing's project-setup.md. test-canonical-docs.sh pins the two together.
+# The most bytes each file may hold, for every file the standard gives a Size line.
+# test-canonical-docs.sh pins the two together.
 SIZE_LIMITS = {
     "AGENTS.md": 4000,
     "docs/OVERVIEW.md": 6000,
