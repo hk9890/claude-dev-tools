@@ -411,14 +411,19 @@ def claude_md_invariant(repo_root):
 def private_import(repo_root):
     """The parent's CLAUDE.local.md imports this folder's AGENTS.md, which is what makes it
     private. The import must be absolute: a git worktree gets a copy of CLAUDE.local.md, and
-    a relative import there resolves inside the worktree, which holds no private folder."""
+    a relative import there resolves inside the worktree, which holds no private folder.
+    The file must also import each AGENTS.md of the parent that it would hide."""
     pr = _private_root()
     paths = pr.imports_of(repo_root)
     absolute = [p for p in paths if pr.is_absolute(p)]
+    hidden = pr.hidden_agents_md(repo_root)
+    detail = f"holds @{absolute[0]}" if absolute else f"relative import @{paths[0]}, which fails in a git worktree"
+    if hidden:
+        detail += "; lacks " + " and ".join("@" + p for p in hidden) + ", so Claude Code does not load the parent's own"
     return {"file": "../" + PERSONAL_LOCAL[0],
             "expected": "@" + os.path.join(os.path.abspath(repo_root), "AGENTS.md"),
-            "present": True, "canonical": bool(absolute),
-            "detail": f"holds @{absolute[0]}" if absolute else f"relative import @{paths[0]}, which fails in a git worktree"}
+            "present": True, "canonical": bool(absolute) and not hidden,
+            "detail": detail}
 
 
 def compare_import(abs_path, expected):

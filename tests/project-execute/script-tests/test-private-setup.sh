@@ -85,6 +85,14 @@ test_repository_agents_md() {
   run_bare "$dir" >/dev/null
   assert_eq "AGENTS.md only: the import is added once" "1" "$(grep -cx '@AGENTS.md' "$dir/CLAUDE.local.md")"
 
+  mkdir "$dir/.claude" "$dir/pkg"
+  printf '# rules\n' > "$dir/.claude/AGENTS.md"
+  assert_eq "no nested AGENTS.md: no note" "0" "$(run_bare "$dir" | grep -c '^note')"
+  assert_eq ".claude/AGENTS.md: imported too" "1" "$(grep -cx '@.claude/AGENTS.md' "$dir/CLAUDE.local.md")"
+  printf '# rules\n' > "$dir/pkg/AGENTS.md"
+  git -C "$dir" add pkg/AGENTS.md
+  assert_eq "a nested AGENTS.md: the note names the setting" "1" "$(run_bare "$dir" | grep -c '^note .*claude-md-and-agents-md')"
+
   local claude_md
   for claude_md in CLAUDE.md .claude/CLAUDE.md; do
     dir=$(make_repo)

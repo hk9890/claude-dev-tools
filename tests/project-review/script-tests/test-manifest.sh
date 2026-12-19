@@ -430,6 +430,24 @@ test_private_root() {
   assert_eq "private: the import matches through a symlinked checkout path" "True" "$(json_val "$out" "d['claude_md']['canonical']")"
   rm -rf "$dir" "$dir-link"
 }
+test_private_hidden_agents_md() {
+  local dir; dir=$(make_private_fixture)
+  local parent; parent=$(dirname "$dir")
+  rm -f "$parent/CLAUDE.md"
+  mkdir -p "$parent/.claude"
+  printf '# rules\n' > "$parent/AGENTS.md"
+  printf '# rules\n' > "$parent/.claude/AGENTS.md"
+  printf '@%s/AGENTS.md\n@AGENTS.md\n' "$dir" > "$parent/CLAUDE.local.md"
+  local out; out=$("$SCRIPT" "$dir")
+  assert_eq "private: a hidden AGENTS.md of the parent is non-canonical" "False True" "$(json_val "$out" "str(d['claude_md']['canonical']) + ' ' + str('lacks @.claude/AGENTS.md,' in d['claude_md']['detail'])")"
+  printf '@.claude/AGENTS.md\n' >> "$parent/CLAUDE.local.md"
+  assert_eq "private: each AGENTS.md of the parent imported is canonical" "True" "$(json_val "$("$SCRIPT" "$dir")" "d['claude_md']['canonical']")"
+  printf '@%s/AGENTS.md\n' "$dir" > "$parent/CLAUDE.local.md"
+  printf '@AGENTS.md\n' > "$parent/CLAUDE.md"
+  assert_eq "private: beside a CLAUDE.md of the parent the one import is canonical" "True" "$(json_val "$("$SCRIPT" "$dir")" "d['claude_md']['canonical']")"
+  rm -rf "$parent"
+}
+
 test_private_relative_import() {
   local dir; dir=$(make_private_fixture)
   printf '@my-notes/AGENTS.md\n' > "$dir/CLAUDE.local.md"
@@ -464,6 +482,7 @@ test_routes
 test_brief
 test_text
 test_private_root
+test_private_hidden_agents_md
 test_private_relative_import
 
 echo ""
