@@ -27,7 +27,9 @@ A suite is a `test-*.sh` under `tests/<plugin>/script-tests/` or `tests/marketpl
 
 ### Suites that skip
 
-`tests/marketplace/script-tests/test-claude-plugin.sh` skips rather than fails where its prerequisite is absent. It needs `claude` 2.1.323 or later on PATH, the first release whose `validate --strict` type-checks a hooks module. `REQUIRE_CLAUDE=1` makes it fail instead, and the CI `test` job sets it.
+A suite whose prerequisite is absent skips rather than fails, and prints the reason: `git grep -l 'exit 77' -- tests` lists those that can. Read the skipped count of the summary before you call a run green.
+
+`tests/marketplace/script-tests/test-claude-plugin.sh` needs `claude` 2.1.323 or later on PATH, the first release whose `validate --strict` type-checks a hooks module. `REQUIRE_CLAUDE=1` makes it fail instead, and the CI `test` job sets it.
 
 ## Mod tests — `claude plugin test`
 

@@ -8,10 +8,12 @@ this run matched, for the workflow's match agent. references/triage.md states th
 this implements.
 
 usage: triage-plan.py --tool test-tests|test-app --result <file> --tasks tasks.json
-                      --out <dir> [--prs prs.json] [--pr-base <branch>] [--scope <prefix>]
+                      --out <dir> --guard <bounded-run.py> --run-log <file> [--prs prs.json] [--pr-base <branch>] [--scope <prefix>]
                       [--audited-head <sha>] [--current-head <sha>]
 
 --result takes the audit workflow's task output file, or its `result` value alone.
+--guard and --run-log go to the triage workflow, whose fix agents run the suite: the guard
+holds each run to limits and records it in the run log.
 --scope is the audited path relative to the repository root, so audits of two paths that
 share one taskmgr store keep apart keys.
 Prints the triage workflow's args as JSON. Exit 0 on a plan, 2 when the result holds no
@@ -51,7 +53,8 @@ def dedup_label(key):
 
 
 def survived_mutants(raw, site):
-    """The SURVIVED mutants at file:line, from workers that passed their integrity check."""
+    """The SURVIVED mutants at file:line, from workers that passed their integrity check.
+    A RUNAWAY mutant, whose run the guard ended, proves nothing a fix could build on."""
     path, _, line = (site or '').rpartition(':')
     return [m for worker in (raw or {}).get('workers') or [] if worker and worker.get('integrity_ok') is not False
             for m in worker.get('mutants') or []
@@ -208,8 +211,6 @@ def run_block(result, args):
         return 'no PR base: HEAD has no pushed upstream, or gh is unavailable'
     if not args.audited_head or args.audited_head != args.current_head:
         return 'HEAD moved after the audit started'
-    if result.get('mode') != 'worktree':
-        return 'the audit ran in live-tree mode'
     if ((result.get('raw') or {}).get('baseline') or {}).get('dirty_tree'):
         return 'the audited tree had uncommitted changes'
     return ''
@@ -311,6 +312,8 @@ def main(argv=None):
     ap.add_argument('--current-head', default='')
     ap.add_argument('--scope', default='')
     ap.add_argument('--out', required=True)
+    ap.add_argument('--guard', required=True)
+    ap.add_argument('--run-log', required=True)
     args = ap.parse_args(argv)
 
     try:
@@ -346,9 +349,12 @@ def main(argv=None):
 
     os.makedirs(args.out, exist_ok=True)
     baseline = (result.get('raw') or {}).get('baseline') or {}
+    # What the suite took in a fresh worktree, where a fix agent runs it.
+    cost = baseline.get('worktree_cost') or {}
     context = {'tool': args.tool, 'repoRoot': result.get('repoRoot'), 'level': result.get('level'),
                'verdict': result['report'].get('verdict'), 'headline': result['report'].get('headline'),
                'test_cmd': baseline.get('test_cmd'), 'worktree_setup': baseline.get('worktree_setup', ''),
+               'wall_s': cost.get('wall_s'), 'peak_mb': cost.get('peak_mb'), 'share_mb': baseline.get('memory_limit_mb'),
                'audited_head': args.audited_head, 'pr_base': args.pr_base,
                'build_drift': result.get('build_drift') or '', 'stop_refiling': STOP_REFILING}
     for item in items:
@@ -365,6 +371,7 @@ def main(argv=None):
     print(json.dumps({
         'repoRoot': result.get('repoRoot'), 'scratchDir': result.get('scratchDir'),
         'planDir': os.path.abspath(args.out), 'tool': args.tool,
+        'guard': args.guard, 'runLog': args.run_log,
         # Fixes run the suite in parallel only where the audit proved that safe.
         'serial': not result.get('parallel_workers'),
         'fixes': [i['n'] for i in items if i['action'] == 'fix'],

@@ -8,7 +8,7 @@ export const meta = {
   ],
 }
 
-// args: { repoRoot, scratchDir, planDir, tool, serial, fixes: [n], filed: [n], bodies: [n], match: [n], design: [n], earlier: {id: design} } — printed by
+// args: { repoRoot, scratchDir, planDir, guard, runLog, tool, serial, fixes: [n], filed: [n], bodies: [n], match: [n], design: [n], earlier: {id: design} } — printed by
 // libexec/triage-plan.py. Each n names <planDir>/item-<n>.json.
 
 // ---------------------------------------------------------------------------
@@ -25,6 +25,8 @@ function normalizeArgs(rawArgs) {
   const repoRoot = String(parsed.repoRoot || '')
   const scratchDir = String(parsed.scratchDir || '')
   const planDir = String(parsed.planDir || '')
+  const guard = String(parsed.guard || '')
+  const runLog = String(parsed.runLog || '')
   const tool = String(parsed.tool || '')
   const numbers = v => (Array.isArray(v) ? v : []).map(Number).filter(n => Number.isInteger(n) && n > 0)
   const fixes = numbers(parsed.fixes)
@@ -39,14 +41,15 @@ function normalizeArgs(rawArgs) {
   const serial = parsed.serial !== false
 
   // Each path is interpolated into git and shell commands: an unsubstituted "<…>"
-  // placeholder or a relative path would put worktrees and bodies inside the audited repo.
+  // placeholder or a relative path would put worktrees and bodies inside the audited repo,
+  // and a fix agent would have no guard to start its suite runs through.
   let error = null
-  const relative = Object.entries({ repoRoot, scratchDir, planDir }).find(([, v]) => !v.startsWith('/'))
+  const relative = Object.entries({ repoRoot, scratchDir, planDir, guard, runLog }).find(([, v]) => !v.startsWith('/'))
   if (relative) error = `${relative[0]} must be an absolute path (got ${JSON.stringify(relative[1])})`
   else if (!['test-tests', 'test-app'].includes(tool)) error = `tool must be test-tests or test-app (got ${JSON.stringify(tool)})`
   else if (tool === 'test-app' && fixes.length) error = 'test-app items are never fixed unattended, but fixes is not empty'
 
-  return { repoRoot, scratchDir, planDir, tool, serial, fixes, filed, bodies, match, design, earlier, receivedKeys: Object.keys(parsed), error }
+  return { repoRoot, scratchDir, planDir, guard, runLog, tool, serial, fixes, filed, bodies, match, design, earlier, receivedKeys: Object.keys(parsed), error }
 }
 
 const FIX_SCHEMA = {
@@ -115,10 +118,15 @@ function acceptMatches(cfg, found) {
 function fixPrompt(cfg, n) {
   const item = `${cfg.planDir}/item-${n}.json`
   const wt = `${cfg.scratchDir}/fix-${n}`
+  const guardTool = `python3 "${cfg.guard}"`
+  // The fixes that run at once share the machine's memory.
+  const jobs = cfg.serial ? 1 : cfg.fixes.length
+  const share = jobs === 1 ? '<context.share_mb>' : `<context.share_mb divided by ${jobs}, rounded down>`
+  const guarded = label => `${guardTool} run --log ${cfg.runLog} --label fix-${n}-${label} --time <s> --memory <n>M -- bash -c '<test_cmd>'`
   return (
     `You fix one weakness a test-suite audit proved, and open a pull request for it. Nobody watches this run.\n\n` +
     `Read ${item}. It holds the finding, its one settled proposal, the surviving mutant (mutant.diff, mutant.file, mutant.line), ` +
-    `the dedup key and label, and context: repoRoot, test_cmd, worktree_setup, audited_head, pr_base.\n` +
+    `the dedup key and label, and context: repoRoot, test_cmd, wall_s, peak_mb, share_mb, worktree_setup, audited_head, pr_base.\n` +
     `The mutant SURVIVED: the suite stayed green with it applied. Your test must make the suite fail on it.\n\n` +
     `STEPS — stop at the first that fails, and go to CLEANUP:\n` +
     `1. Branch name: auto-work/<the dedup label without "dedup:">-<the first 7 characters of audited_head>. It exists on origin only: ` +
@@ -127,10 +135,17 @@ function fixPrompt(cfg, n) {
     `3. Write the test the proposal names, following the conventions of the tests next to it. Rules: change test code only, never production code; ` +
     `never skip, disable, quarantine, delete or exclude a test. Stage only your test file (git add <file>), then check ` +
     `git diff --cached --numstat <audited_head>: exactly 1 file, at most 50 added lines.\n` +
-    `4. Proving check, each run wrapped in timeout 590:\n` +
+    `4. Proving check. Each run applies a mutant or a new test, and one that loops can take all memory of the machine, so both runs go through the guard, ` +
+    `which holds a run to a time limit and a memory limit and ends every process the run started.\n` +
+    `   Limits: run \`${guardTool} limits --wall <context.wall_s> --peak-mb <context.peak_mb> --share-mb ${share}\` once. It prints \`time=<s> memory_mb=<n>\`, the limits of both runs. ` +
+    `A run that has ended with no verdict line and no end record started nothing, which fails this step, with its output as the reason. ` +
+    `A test_cmd that holds a single quote goes into a script file, and the guard runs that: \`-- bash ${cfg.scratchDir}/fix-${n}.sh\`.\n` +
+    `   Start each run from ${wt}, with the timeout of the shell tool call at 600000 ms, its maximum. Read the result from the last stdout line, ` +
+    `\`bounded-run: verdict=<ok|failed|timeout|oom> ...\`: ok is exit code 0, failed is any other exit code, timeout and oom mean the guard ended the run at a limit, which fails this step. ` +
+    `Where the shell tool moves the guard to the background, the run goes on under its limits: wait for the end record of that label in ${cfg.runLog} and read the verdict from it. Each label runs once.\n` +
     `   a. Apply the mutant to mutant.file: git apply mutant.diff where it applies as a patch, else make the same edit by hand at ` +
-    `mutant.line, as mutant.diff and mutant.stated_behavior_change describe. Run test_cmd: it MUST fail, and fail in your new test.\n` +
-    `   b. Undo the mutant (git checkout -- <mutant.file>; you changed no production file). Run test_cmd: it MUST pass.\n` +
+    `mutant.line, as mutant.diff and mutant.stated_behavior_change describe. Run \`${guarded('mutant')}\`: it MUST fail (verdict failed), and fail in your new test.\n` +
+    `   b. Undo the mutant (git checkout -- <mutant.file>; you changed no production file). Run \`${guarded('clean')}\`: it MUST pass (verdict ok).\n` +
     `   Remove what worktree_setup added (links, copied files). git status must then show only your test file.\n` +
     `5. Commit only your test file, in the project's commit style (read its contributing or change-workflow doc if it has one). ` +
     `git push origin HEAD:refs/heads/<branch>. Never force it: a rejected push is a failure, and the branch on origin is not yours.\n` +
