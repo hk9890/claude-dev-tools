@@ -40,7 +40,7 @@ script deciding what counts as a claim, which is guessing.
    record's breaches of the shape its contract gives it and the facts of the tree (a number
    two records share, an entry that is no record, a replaced record that is still there;
    the workflow rejects a relayed manifest that lost one of them), line/word/byte
-   counts, link and anchor resolution, reachability from `AGENTS.md` (a link to `docs/decisions/`
+   counts, each sized file's limit and its bytes `GROWTH_DAYS` ago in git, link and anchor resolution, reachability from `AGENTS.md` (a link to `docs/decisions/`
    reaches its records), the `CLAUDE.md` invariant, hollow docs, location violations, injected
    tool-blocks, the personal files with each legacy name's move, and the route list. Scripts do facts; agents do judgment — nothing here
    judges belonging or accuracy.
@@ -69,7 +69,13 @@ script deciding what counts as a claim, which is guessing.
    contract, and accurate-but-misplaced content is a belonging finding. In a file written
    for agents, each unit is also asked whether it only copies what the code already declares. Judged from
    the text alone, this catches a doc that describes the code, not one that repeats a recipe
-   the tests show. Accuracy is judged from the text: docs that contradict each other or
+   the tests show. In a file the standard gives a size limit, each unit is also asked
+   whether it earns its reach: a unit only one feature, rare job or past finding needs moves
+   to the code, a record or a narrower doc, or goes where a check may enforce it, which the
+   maintainer confirms in the code at step 5 of `SKILL.md`. A file over its limit gets a size
+   finding, and every finding estimates the bytes its fix cuts; `sizeTable` adds those up
+   per file after synthesis, so the report shows each file's size now, then, and after the
+   cuts. Accuracy is judged from the text: docs that contradict each other or
    themselves, and the unresolved links the manifest lists. Each agent returns the files it
    reviewed, and a file no agent lists is named in the log and the report.
 
@@ -119,6 +125,7 @@ Change them at the authoritative site. This table is the index, not the source.
 | Severity (`blocker` / `major` / `minor`) and the escalation rule | `batchPrompt` in `review-docs.js` |
 | What a batch agent reads, and how docs are packed | `batchPrompt`, `orderTargets`, `packBatches`, and `BATCH_BYTES` in `review-docs.js` |
 | Use case → doc, and the classifier's label vocabulary | `USE_CASES` in `review-docs.js` and `USE_CASE_DOCS` in `history.py` — two copies, because workflow scripts cannot import; pinned by `test-history.sh` |
+| The size limits, the growth window, and the size table | the **Size** line of each block in the standard; `SIZE_LIMITS` and `GROWTH_DAYS` in `manifest.py`, pinned to those lines by `test-canonical-docs.sh`; the REACH, SIZE and CUT BYTES paragraphs of `batchPrompt` and `sizeTable` in `review-docs.js` |
 | What each level buys | `LEVEL_CONFIG` in `review-docs.js` |
 | History finding floor | `MIN_SEGMENTS_FOR_FINDING` in `review-docs.js` |
 | What a repo's recorded doc decisions may suppress | the decisions blocks in `batchPrompt` and in the synthesis prompt, `review-docs.js`; the standard's contract for `docs/DOCUMENTING.md` states what they may settle |
