@@ -38,7 +38,7 @@ Done when `gh pr view <pr> --json state` prints `MERGED`.
 
 ## 3. Remove the worktree
 
-Where a background command or subagent of this session still runs in the worktree, wait for it to end, or ask the user before you stop it: the removal below takes the worktree from under it. Where the user wants it to go on, keep the worktree and go to step 4. Once it has ended, `git status --porcelain` in the worktree must print nothing again, because it can have written files after step 1; else stop and report them.
+Where a background command or subagent of this session still runs in the worktree, wait for it to end, or ask the user before you stop it: the removal below takes the worktree from under it. Where the user wants it to go on, keep the worktree and go to step 4. Once it has ended, check in the worktree that `git status --porcelain` prints nothing and `git rev-parse HEAD` the `headRefOid` of step 1, because the task can have written or committed after that step; else stop and report what it left.
 
 The removal deletes the gitignored files: `git status --porcelain --ignored` lists them on the `!!` lines. Pass over a symlink the harness added, a file that the setup or build makes again, and a file equal to the one in the main checkout (`diff -rq`). For each other file, ask the user to copy it to the main checkout or to drop it, and name each file there that the copy replaces (`diff -rq`). Onto a directory that exists, copy with `cp -a <entry>/. <path>/`: the plain form puts the copy inside it.
 
