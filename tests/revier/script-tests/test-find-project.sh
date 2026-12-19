@@ -39,7 +39,7 @@ cat > "$FAKE/list" <<'EOF'
 [{"project": {"name": "task-manager", "path": "/src/task-manager", "git_url": "https://github.com/me/task-manager.git"}},
  {"project": {"name": "shop", "path": "/src/webshop/", "git_url": "git@github.com:me/Storefront.git"},
   "agents": [{"target": "home", "panel": "7", "state": {"status": "idle", "activity": "Checkout redesign", "name": "shop-a1"}},
-             {"panel": "9", "state": {"status": "running", "activity": "Checkout tests"}},
+             {"panel": "9", "state": {"status": "working", "activity": "Checkout tests"}},
              {"target": "home", "panel": "8", "state": {"status": "idle", "activity": "Release notes"}}]},
  {"project": {"name": "far", "path": "/src/app", "remote": {"host": "box", "project": "api-v2"}}}]
 EOF
@@ -52,7 +52,7 @@ assert_eq "a part of the name" '["name","dir","repo"]' "$(jq -c 'select(.word ==
 assert_eq "the last part of the checkout path" "shop dir" "$(jq -r 'select(.word == "webshop") | "\(.project) \(.matched | join(" "))"' <<< "$out")"
 assert_eq "the repository name, in any case" "shop repo" "$(jq -r 'select(.word == "storefront") | "\(.project) \(.matched | join(" "))"' <<< "$out")"
 assert_eq "a link's project on its host" "far host_project" "$(jq -r 'select(.word == "api-v2") | "\(.project) \(.matched | join(" "))"' <<< "$out")"
-assert_eq "an activity names the agents it matches, and no other" '[{"address":"shop:home:7","activity":"Checkout redesign","name":"shop-a1","status":"idle"},{"address":null,"activity":"Checkout tests","name":null,"status":"running"}]' "$(jq -c 'select(.word == "checkout") | .agents' <<< "$out")"
+assert_eq "an activity names the agents it matches, and no other" '[{"address":"shop:home:7","activity":"Checkout redesign","name":"shop-a1","status":"idle"},{"address":null,"activity":"Checkout tests","name":null,"status":"working"}]' "$(jq -c 'select(.word == "checkout") | .agents' <<< "$out")"
 assert_eq "an agent with no target has no address" "null" "$(jq -r 'select(.word == "checkout") | .agents[1].address' <<< "$out")"
 assert_eq "the harness's name of an agent" "shop:home:7" "$(jq -r 'select(.word == "shop-a1") | .agents[0].address' <<< "$out")"
 assert_eq "a part of a harness's name matches no agent" '["name","dir"]' "$(jq -c 'select(.word == "shop") | .matched' <<< "$out")"
