@@ -909,6 +909,7 @@ if (typeof agent === 'function') {
       { label: `driver-${i}`, phase: 'Loop', schema: OBSERVATIONS_SCHEMA }
     )
 
+    if (observations && observations.unbounded_start) unboundedStarts.push({ run: `iteration ${i}`, why: observations.unbounded_start })
     if (!observations || !observations.launched) {
       const why = observations ? 'could not launch the application' : 'died mid-run'
       if (observations) (observations.mutating_actions || []).forEach(a => ledger.mutations.push({ iteration: i, action: a }))
@@ -942,7 +943,6 @@ if (typeof agent === 'function') {
     ledger.attempted.push(...batch.map(f => f.id))
     failedStreak = 0
     ledger.builds.push({ iteration: i, build_identity: observations.build_identity || '' })
-    if (observations.unbounded_start) unboundedStarts.push({ run: `iteration ${i}`, why: observations.unbounded_start })
     ;(observations.mutating_actions || []).forEach(a => ledger.mutations.push({ iteration: i, action: a }))
 
     if (!observations.teardown_ok) {
@@ -1084,7 +1084,7 @@ if (typeof agent === 'function') {
         { label: `confirm-${n + 1}`, phase: 'Confirm', schema: CONFIRM_SCHEMA }
       )
       const launched = !!verdict && verdict.launched
-      if (launched && verdict.unbounded_start) unboundedStarts.push({ run: `confirm run ${n + 1}`, why: verdict.unbounded_start })
+      if (verdict && verdict.unbounded_start) unboundedStarts.push({ run: `confirm run ${n + 1}`, why: verdict.unbounded_start })
       // A build is only exercised by a run that launched, as in the drive loop.
       confirmRuns.push({ run: n + 1, title: f.title, died: !verdict, not_launched: !!verdict && !launched, skipped: false, build_identity: (launched && verdict.build_identity) || '' })
       if (!launched || !verdict.teardown_ok) {

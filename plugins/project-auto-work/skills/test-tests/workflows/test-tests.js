@@ -120,7 +120,7 @@ function normalizeArgs(rawArgs) {
     level,
     dial: dialFor(level),
     scratchDir,
-    // Echoed on a bail-out: the error names the two expected keys, so without the keys
+    // Echoed on a bail-out: the error names the expected keys, so without the keys
     // that actually arrived a caller who sent `scripts_dir` cannot tell which one is wrong.
     receivedKeys: Object.keys(parsed),
     validateTool: `python3 "${scriptsDir}/validate-coverage-summary.py"`,
@@ -155,6 +155,7 @@ function guardRules(cfg) {
     `  ${guardedRun(cfg, '<label>', '--time <seconds> --memory <limit>')}\n` +
     `Start it from the directory the command line needs as its working directory, and give each run the label its step names. ` +
     `Its last stdout line is the verdict line: \`bounded-run: verdict=<ok|failed|timeout|oom> rc=<n> wall_s=<x> peak_mb=<n> limit_s=<n> limit_mb=<n> label=<label>\`. ` +
+    `To keep the output, pipe the guard command itself (\`... 2>&1 | tee <log file>\`): a pipe inside the guarded command line hides the exit code of the suite from the guard. ` +
     `Read the result of a run from that line: ok is exit code 0, failed is any other exit code, timeout and oom mean the guard ended the run at a limit. ` +
     `Set the timeout of the shell tool call to 600000 ms, its maximum: at its own timeout that tool moves the command to the background and leaves it running. ` +
     `Where the tool moves the guard to the background, the run goes on under its limits: wait for the end record of that label in ${cfg.runLog} and read verdict, rc, wall_s and peak_mb from it. Each label runs once: a run you must make again takes its label with \`-redo\` added. ` +
@@ -884,7 +885,7 @@ if (typeof agent === 'function') {
     return await abortReport(
       'could not group the codebase into auditable components',
       'Grouping agent returned no components.',
-      'Re-run at level=low (single-component mode) or scope the audit to a subdirectory.'
+      'Re-run at level=low (fewer components) or scope the audit to a subdirectory.'
     )
   }
 
@@ -937,10 +938,11 @@ if (typeof agent === 'function') {
   // The guard is enforced by detection: a mutant run the run log does not hold did not go
   // through it, and the agent that made such a run measured nothing the report may use.
   const guardCheck = async (mutants, name, phaseName) => {
-    const wellFormed = mutants.map(m => String(m.run_label || '')).filter(l => /^\w+-m\d+$/.test(l))
-    if (wellFormed.length === 0) return { missing: [] }
+    // The labels go on a command line; unprovenRuns rejects every label left out here.
+    const labels = mutants.map(m => String(m.run_label || '')).filter(l => /^[\w-]+$/.test(l))
+    if (labels.length === 0) return { missing: [] }
     return agent(
-      `Run this command and return the JSON object it prints, unchanged:\n  ${guardTool} check --log ${runLog} --labels ${wellFormed.join(',')}`,
+      `Run this command and return the JSON object it prints, unchanged:\n  ${guardTool} check --log ${runLog} --labels ${labels.join(',')}`,
       { label: `guard-check:${name}`, phase: phaseName, schema: GUARD_CHECK_SCHEMA, effort: 'low' }
     )
   }

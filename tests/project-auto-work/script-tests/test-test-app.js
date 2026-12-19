@@ -468,7 +468,7 @@ async function main() {
         const run = Number(o.label.split('-')[1]);
         if (opts.confirmDies && opts.confirmDies(run)) return null;
         if (opts.confirmNoLaunch && opts.confirmNoLaunch(run)) {
-          return { launched: false, reproduced: false, evidence: '', notes: 'port 8080 already in use', build_identity: 'n/a: did not start', teardown_ok: true };
+          return { launched: false, reproduced: false, evidence: '', notes: 'port 8080 already in use', build_identity: 'n/a: did not start', teardown_ok: true, unbounded_start: opts.confirmUnboundedStart };
         }
         const leaves = !!(opts.confirmLeavesRunning && opts.confirmLeavesRunning(run));
         return {
@@ -686,6 +686,17 @@ async function main() {
   eq('orchestration: an application another service manager started is in not_checked, once per run that reported it',
     ['the memory limit and the time limit of iteration 1 — the application ran outside the resource guard, so nothing bounded it: docker compose up -d'],
     ((outsideGuard.ret && outsideGuard.ret.report && outsideGuard.ret.report.not_checked) || []).filter((c) => /resource guard/.test(c)));
+  const outsideGuardNoLaunch = await runTest({ level: 'ultra' }, {
+    analyst: finding,
+    driver: (i, prompt) => (i === 2
+      ? { iteration: 2, launched: false, launch_notes: 'not ready', flows: [], teardown_ok: true, unbounded_start: 'docker compose up -d' }
+      : launchedDriver(i, prompt)),
+    confirmNoLaunch: (run) => run === 1, confirmUnboundedStart: 'systemctl start app',
+  });
+  eq('orchestration: a start outside the guard is in not_checked where the application then failed to launch',
+    ['the memory limit and the time limit of iteration 2 — the application ran outside the resource guard, so nothing bounded it: docker compose up -d',
+      'the memory limit and the time limit of confirm run 1 — the application ran outside the resource guard, so nothing bounded it: systemctl start app'],
+    ((outsideGuardNoLaunch.ret && outsideGuardNoLaunch.ret.report && outsideGuardNoLaunch.ret.report.not_checked) || []).filter((c) => /resource guard/.test(c)));
   truthy('orchestration: the janitor ends the guarded runs of this test',
     (isolated.prompts[isolated.labels.indexOf('janitor-1')] || '')
       .includes('python3 "/p/libexec/bounded-run.py" stop-all --log "/tmp/sc/runs.jsonl"'));

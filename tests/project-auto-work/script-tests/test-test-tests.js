@@ -246,6 +246,8 @@ async function main() {
     /timeout of the shell tool call to 600000 ms, its maximum/.test(guardRules(guardCfg)) && helpers.FIRST_RUN_TIME_S <= 560);
   truthy('guard: a run the shell tool moved to the background is read from the run log, not run again',
     /wait for the end record of that label in \/tmp\/x\/runs\.jsonl/.test(guardRules(guardCfg)) && /Each label runs once/.test(guardRules(guardCfg)));
+  truthy('guard: the rules keep a pipe out of the guarded command line, where it would hide a failed suite',
+    /pipe the guard command itself \(`\.\.\. 2>&1 \| tee <log file>`\)/.test(guardRules(guardCfg)));
   truthy('guard: the limits step calls the guard with the measured run and the job count',
     limitsStep(guardCfg, 12, 300, 3, 'STOP').includes('python3 "/g/bounded-run.py" limits --wall 12 --peak-mb 300 --jobs 3'));
   eq('guard: parallel workers share the memory between all of them', 6, workerJobs(true, 6));
@@ -874,6 +876,15 @@ async function main() {
   truthy('guard check: a worker with an unlogged mutant run is reported as not audited',
     bypass.ret.aborted && promptsOf(bypass, 'abort-report').some((p) =>
       /core: not audited — its mutant runs bypassed the guard: .* w0-m1/.test(p)));
+  const redo = await runAudit({ level: 'low' }, {
+    'worker:core': {
+      component: 'core', audited: true, integrity_ok: true, noops: [], delays: [], flakes: [],
+      mutants: [{ file: 'src/a.js', line: 1, diff: 'd', stated_behavior_change: 'b', run_label: 'w0-m1-redo', outcome: 'KILLED', reached: 'yes' }],
+    },
+    'guard-check:core': { missing: ['w0-m1-redo'] },
+  });
+  truthy('guard check: a run made again is looked up in the run log too',
+    redo.ret.aborted && promptsOf(redo, 'guard-check:').some((p) => / --labels w0-m1-redo$/.test(p)));
   eq('guard check: its survivors are not verified',
     0, bypass.labels.filter((l) => l.startsWith('verify-mutant:')).length);
   truthy('guard check: the abort report says what to do where the memory limit stopped the workers',
