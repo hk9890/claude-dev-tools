@@ -23,6 +23,8 @@ This check runs twice with different pass criteria:
 - **Pre-bump (Phase 4)**: all version references MUST agree with each other on the *current* version — no stragglers left behind by a previous release. The release version does not exist in the files yet.
 - **Post-bump (after Phase 5)**: re-run the same grep; all version references MUST now match the *release* version.
 
+Where the version that the files carry, current or release, is a pre-release, the criterion of either run and the README items below hold for the version files only: the rest keeps the last stable version ([Pre-release Versions](version-management.md#pre-release-versions)).
+
 ## README
 
 - [ ] Installation instructions reference current version

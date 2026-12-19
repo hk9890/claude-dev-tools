@@ -46,26 +46,14 @@ Write `docs/RELEASING.md` with confirmed information.
 
 ### 4. Verify Information
 
-Execute every command you documented. A release guide nobody ran is worse than no guide,
-because the next release will trust it:
+Execute the documented build, test and lint commands, and the read-only commands that work
+before the next release exists. Check every other command, such as a version bump, tag, push,
+publish, release or rollback (`gh release delete`), by reading it against the project's scripts
+and CI workflows: running it changes the repository, a registry or a release. A release guide
+nobody checked is worse than no guide, because the next release will trust it.
 
-```bash
-# Verify build works
-<build-command>  # e.g., npm run build
-# Check: Did it succeed? Output created?
-
-# Verify tests work
-<test-command>   # e.g., npm test
-# Check: Do tests run? What's the result?
-
-# Verify version files exist
-ls -la <version-files>  # e.g., package.json src/version.ts
-# Check: Do files exist?
-
-# Verify workflow exists (if applicable)
-ls -la .github/workflows/release.yml
-# Check: Does file exist?
-```
+Check that the build produces its output, every test suite runs and passes, and each version
+file and CI workflow the guide names exists.
 
 **If a verification fails:**
 1. Report to user what failed
@@ -73,43 +61,17 @@ ls -la .github/workflows/release.yml
 3. Update RELEASING.md with correct information
 4. Re-verify
 
-Mark the task complete only when every documented command ran and succeeded.
+Mark the task complete only when each command to execute ran and succeeded, and every other documented command was checked against the project.
 
 ## Update Process
 
 ### 1. Check Current RELEASING.md
 
-Verify all required sections exist:
-
-```bash
-# Check for required sections
-grep -i "## Build" docs/RELEASING.md
-grep -i "## Test" docs/RELEASING.md
-grep -i "## Version" docs/RELEASING.md
-grep -i "## Release" docs/RELEASING.md
-grep -i "## Verif" docs/RELEASING.md
-```
+Read `docs/RELEASING.md` in full and check that it covers each required section, whatever its headings are called.
 
 ### 2. Verify Current Information
 
-**Execute all commands in RELEASING.md:**
-
-```bash
-# Run build command from RELEASING.md
-<build-command-from-file>
-# Check: Does it still work?
-
-# Run every test command from RELEASING.md
-<test-command-from-file>
-# Check: Do they still work? Are there new tests not documented?
-
-# Check version files from RELEASING.md
-ls -la <version-files-from-file>
-# Check: Do files still exist? Are there new version files?
-
-# Check release commands from RELEASING.md
-# Check: Are they still accurate? Has workflow changed?
-```
+**Execute or read each command in RELEASING.md, and make the checks, as [Creation step 4](#4-verify-information) says.**
 
 ### 3. Detect Changes in Project
 
@@ -127,15 +89,6 @@ Apply approved updates.
 
 ### 6. Re-Verify
 
-Execute every documented command again to confirm the updated guide still holds:
+Execute or read each command that step 5 added or changed, as in step 2. Check that each version file and workflow it added exists.
 
-```bash
-# Run all documented commands
-<build-command>
-<all-test-commands>
-# Check version files exist
-# Verify workflow exists
-```
-
-Mark the task complete only when every re-verified command succeeds.
-
+Mark the task complete only when each of these checks succeeds.
