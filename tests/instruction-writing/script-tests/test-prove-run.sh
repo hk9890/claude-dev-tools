@@ -128,6 +128,12 @@ python3 "$REPORT" blind "$out" >/dev/null 2>"$T/err" && ok "blind exits 0" || fa
 [[ "$(find "$out/blind" -name 'R*.md' | wc -l)" -eq 4 ]] && ok "one blind summary per run" || fail "blind: $(ls "$out/blind")"
 grep -rqF "$out/" "$out/blind" && fail "a summary names a run directory" || ok "no summary names a run directory"
 [[ "$(grep -c "xEND" "$out/blind/R1.md")" == 2 ]] && ok "a summary shows a long command and a written file in full" || fail "long text: $(wc -c <"$out/blind/R1.md")"
+jq -nc --arg c "$(printf 'y%.0s' {1..15000})" '{type:"assistant",message:{content:[{type:"tool_use",name:"Edit",input:{file_path:"/x/run/repo/AGENTS.md",old_string:"CHANGED-FILE TEXT"}},{type:"tool_use",name:"Write",input:{file_path:"/x/n.md",content:"half SURROGATE"}}]}}, (range(5) | {type:"assistant",message:{content:[{type:"tool_use",name:"Bash",input:{command:$c}}]}})' |
+  sed 's/SURROGATE/\\ud83d/' >"$T/more.jsonl"
+cp -R "$out" "$T/out-more" && for d in "$T/out-more"/old-1 "$T/out-more"/new-1; do cat "$T/more.jsonl" >>"$d/session.jsonl"; done
+python3 "$REPORT" blind "$T/out-more" >/dev/null 2>"$T/err" && ok "half an emoji in a written file does not stop blind" || fail "surrogate: $(tail -n1 "$T/err")"
+grep -rqF "CHANGED-FILE TEXT" "$T/out-more/blind" && fail "a summary shows the text of a file the patch changes" || ok "the text of a file the patch changes is left out"
+[[ "$(wc -c "$T/out-more/blind"/R*.md | sort -n | tail -n2 | head -n1 | awk '{print $1}')" -le 60000 ]] && ok "a long summary is cut to a size the grader can read" || fail "size: $(wc -c "$T/out-more/blind"/R*.md)"
 grep -qF "Read: <run>/run/repo/AGENTS.md" "$out/blind/R1.md" && ok "the paths are masked" || fail "masking: $(cat "$out/blind/R1.md")"
 ln -s "$T" "$T-link"
 PATH="$T/bin:$PATH" bash "$RUNNER" --repo "$T/repo" --patch "$T/change.patch" --task "$T/task.txt" --out "$T-link/out-link" --runs 2 >/dev/null 2>&1

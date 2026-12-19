@@ -29,7 +29,8 @@ function normalizeArgs(raw) {
   for (const key of ['repo', 'scriptsDir', 'out', 'runRoot']) {
     if (typeof a[key] !== 'string' || !SAFE_PATH.test(a[key])) return { error: `${key} must be an absolute path without spaces or shell characters: ${JSON.stringify(a[key])}` }
   }
-  const audit = Array.isArray(a.audit) ? a.audit : []
+  if (a.audit !== undefined && (!Array.isArray(a.audit) || !a.audit.length)) return { error: `audit must be a list of one or more paths: ${JSON.stringify(a.audit)}` }
+  const audit = a.audit || []
   const bad = audit.find(p => !isRepoPath(p))
   if (bad !== undefined) return { error: `not a repository path: ${JSON.stringify(bad)}` }
   const paths = Array.isArray(a.paths) ? a.paths : []
@@ -141,11 +142,10 @@ const VERIFY = {
   properties: {
     real: { type: 'boolean' },
     reason: { type: 'string' },
-    kind: { type: 'string', enum: ['reading', 'behaviour'] },
     owner: { type: 'string', enum: ['auto', 'user'] },
     ownerReason: { type: 'string', description: 'for owner user: the decision, name or interface the edit changes' },
   },
-  required: ['real', 'reason', 'kind', 'owner'],
+  required: ['real', 'reason', 'owner'],
 }
 
 const EDIT = {
@@ -156,8 +156,9 @@ const EDIT = {
     patch: { type: 'string', description: 'the path of the patch' },
     files: { type: 'array', items: { type: 'string' } },
     summary: { type: 'string', description: 'the edit in one line' },
+    kind: { type: 'string', enum: ['reading', 'behaviour'] },
   },
-  required: ['ok', 'patch', 'files', 'summary'],
+  required: ['ok', 'patch', 'files', 'summary', 'kind'],
 }
 
 const TASKS = {
@@ -269,7 +270,6 @@ if (typeof agent === 'function') {
           const verify = await agent(`${describe}
 
 Try to refute it. Read the file at the location in full, and every file it points the agent at. Real means: the evidence is at the location, and the problem holds for the target model ${opts.model} given the whole file and the repository's own rules. Where unsure, real is false.
-Give kind: reading where a reader can see that the edit changes nothing the agent is told to do (a duplicate removed, a false statement corrected, a text shortened); behaviour where it changes that. Where unsure, behaviour.
 Also give owner: user where the edit changes a decision the repository records, or a name, command or interface that people or other tools type or rely on; else auto, with ownerReason for user.`, { label: `verify:${id}`, phase: 'Prepare', schema: VERIFY })
           if (!verify) { failed.push({ id, location: finding.location, reason: 'the check of the finding failed' }); return }
           if (!verify.real) { notReal.push({ id, location: finding.location, reason: verify.reason }); return }
@@ -278,10 +278,11 @@ Also give owner: user where the edit changes a decision the repository records, 
 Make the edit this finding asks for, in a scratch copy, and write it as a patch:
 1. \`rm -rf ${dir}/tree && mkdir -p ${dir} && git clone --quiet --shared ${opts.repo} ${dir}/tree && git -C ${dir}/tree checkout --quiet --detach ${prep.head}\`.
 2. Make the smallest edit that fixes the finding, in ${dir}/tree only, as the audit proposes where it proposes one.
-3. \`git -C ${dir}/tree add -A && git -C ${dir}/tree diff --cached --binary > ${dir}/change.patch\`, then \`rm -rf ${dir}/tree\`. Where the diff is empty, ok is false. files are the paths it changes.`, { label: `edit:${id}`, phase: 'Prepare', schema: EDIT })
+3. \`git -C ${dir}/tree add -A && git -C ${dir}/tree diff --cached --binary > ${dir}/change.patch\`, then \`rm -rf ${dir}/tree\`. Where the diff is empty, ok is false. files are the paths it changes.
+4. Give kind from the finished diff: reading where a reader can see that it changes nothing the agent is told to do (a duplicate removed, a false statement corrected, a text shortened); behaviour where it changes that. Where unsure, behaviour.`, { label: `edit:${id}`, phase: 'Prepare', schema: EDIT })
           if (!edit || !edit.ok) { failed.push({ id, location: finding.location, reason: edit ? `no edit: ${edit.reason}` : 'the edit failed' }); return }
           if (!SAFE_PATH.test(edit.patch) || !edit.files.length || !edit.files.every(isRepoPath)) { failed.push({ id, location: finding.location, reason: `the edit has no usable patch or file list: ${edit.patch} ${edit.files.join(' ')}` }); return }
-          findings.push({ id, summary: `${finding.location}: ${edit.summary}`, kind: verify.kind, reason: verify.reason, owner: verify.owner, ownerReason: verify.ownerReason || '', patch: edit.patch, files: edit.files })
+          findings.push({ id, summary: `${finding.location}: ${edit.summary}`, kind: edit.kind, reason: verify.reason, owner: verify.owner, ownerReason: verify.ownerReason || '', patch: edit.patch, files: edit.files })
         }))
       })
     findings.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))

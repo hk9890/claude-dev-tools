@@ -74,7 +74,9 @@ in copies of the repository and leaves the repository itself as it is.
      finding scores but no keep or drop.
    - each entry of `notReal` and `failed` on one line: its id, `location` and `reason`.
    - the command to use a finding without a test, `git -C <repo> apply <its patch>`, which you
-     leave to the user.
+     leave to the user. Each patch is made alone against `<head>`: say that a second one in
+     the same file may not apply, so the `keep.patch` of a test goes first, then these one by
+     one.
 
    Where `findings` is empty, stop. Else ask which ids to test, and recommend the **changes
    what the agent does** group. Say with the question the cost and the risk as step 5 gives

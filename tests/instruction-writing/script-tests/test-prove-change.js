@@ -74,6 +74,8 @@ function stubRuntime(answers, runArgs) {
   eq('a repo with a space is refused', true, Boolean(h.normalizeArgs({ ...ARGS, repo: '/a b' }).error));
   eq('a path with .. is refused', true, Boolean(h.normalizeArgs({ ...ARGS, paths: ['docs/../x'] }).error));
   eq('an audit path with a shell character is refused', true, Boolean(h.normalizeArgs({ ...ARGS, audit: ['a;b'] }).error));
+  eq('an empty audit list is refused', true, Boolean(h.normalizeArgs({ ...ARGS, audit: [] }).error));
+  eq('an audit that is no list is refused', true, Boolean(h.normalizeArgs({ ...ARGS, audit: '.' }).error));
   eq('the audit path . is taken', ['.'], h.normalizeArgs({ ...ARGS, audit: ['.'] }).audit);
   eq('runs below the margin are refused', true, Boolean(h.normalizeArgs({ ...ARGS, runs: 1 }).error));
   eq('budget 0 is refused', true, Boolean(h.normalizeArgs({ ...ARGS, budget: 0 }).error));
@@ -158,14 +160,15 @@ function stubRuntime(answers, runArgs) {
   const auditRt = stubRuntime({
     prepare: { head: 'abcdef1', patch: '', files: [], summary: 'audit' },
     audit: { findings: [1, 2, 3, 4, 5, 6].map((n) => finding(`a.md:${n}`)) },
-    'verify:F1-1': { real: true, reason: 'r', kind: 'reading', owner: 'auto' },
-    'verify:F1-2': { real: false, reason: 'needed', kind: 'reading', owner: 'auto' },
-    'verify:F1-3': { real: true, reason: 'r', kind: 'behaviour', owner: 'user', ownerReason: 'a command name' },
+    'verify:F1-1': { real: true, reason: 'r', owner: 'auto' },
+    'edit:F1-1': { ok: true, patch: '/out/F/change.patch', files: ['a.md'], summary: 'drop x', kind: 'reading' },
+    'verify:F1-2': { real: false, reason: 'needed', owner: 'auto' },
+    'verify:F1-3': { real: true, reason: 'r', owner: 'user', ownerReason: 'a command name' },
     'verify:F1-4': null,
-    'verify:F1-5': { real: true, reason: 'r', kind: 'behaviour', owner: 'auto' },
-    'verify:F1-6': { real: true, reason: 'r', kind: 'reading', owner: 'auto' },
+    'verify:F1-5': { real: true, reason: 'r', owner: 'auto' },
+    'verify:F1-6': { real: true, reason: 'r', owner: 'auto' },
     'edit:F1-6': { ok: true, patch: '/a b', files: ['a.md'], summary: 's' },
-    edit: { ok: true, patch: '/out/F/change.patch', files: ['a.md'], summary: 'drop x' },
+    edit: { ok: true, patch: '/out/F/change.patch', files: ['a.md'], summary: 'drop x', kind: 'behaviour' },
     'edit:F1-5': { ok: false, reason: 'no diff', patch: '', files: [], summary: '' },
   }, { ...ARGS, audit: ['.'] });
   const audited = (await load(auditRt.globals)).ret;
