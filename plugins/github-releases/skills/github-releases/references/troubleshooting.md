@@ -2,47 +2,7 @@
 
 ## gh CLI
 
-### Not installed
-
-```bash
-# macOS
-brew install gh
-
-# Linux (Debian/Ubuntu)
-sudo apt install gh
-
-# Linux (Fedora)
-sudo dnf install gh
-
-# Other: https://cli.github.com/
-```
-
-### Not authenticated
-
-```bash
-gh auth login
-# Follow prompts
-```
-
-### Rate limited
-
-```bash
-gh api rate_limit --jq '.rate'
-# Wait for reset, or authenticate for higher limits
-```
-
-### 403 Forbidden
-
-Missing write permissions. Ensure:
-- Token has `repo` scope (check: `gh auth status`)
-- You have push access to the repository
-- Branch protection allows your role
-
-### 404 Not Found
-
-Repository doesn't exist or isn't accessible. Check:
-- `git remote get-url origin` shows correct repo
-- You have read access
+Where `gh` is missing or not signed in, ask the user to install it (https://cli.github.com/) or to run `gh auth login` in their own terminal: the login is interactive. A 403 on a push or a release usually means that the token lacks the `repo` scope (`gh auth status`) or that branch protection blocks the user's role.
 
 ## Git Issues
 
@@ -60,7 +20,7 @@ git rev-parse HEAD
 ```
 
 - No remote tag: the local tag is left over. `git tag -f v1.2.3`, then go on with Phase 7 from `git push origin v1.2.3`.
-- The remote tag is on HEAD: the earlier try pushed it. Skip the tag and the push. Where `gh release view v1.2.3` finds a release, put the notes on it with `gh release edit v1.2.3 --notes-file "<the printed notes path>"`; else run Phase 7's `gh release create`. Then go on with Phase 8.
+- The remote tag is on HEAD: the earlier try pushed it. Skip the tag and the push. Where CI creates the release ([Phase 7](release-workflow.md#phase-7--create-github-release)), wait for its pipeline to succeed. Otherwise, where `gh release view v1.2.3` finds a release, put the notes on it with `gh release edit v1.2.3 --notes-file "<the printed notes path>"`; else run Phase 7's `gh release create`. Then go on with Phase 8.
 - The remote tag is on another commit: stop and report that commit to the user. Never delete or move a pushed tag.
 
 ### Not on default branch
@@ -99,25 +59,25 @@ Report the failing runs to the user and hold the release, as [Gate 5](quality-ga
 
 ### No CI configured
 
-Manually run all quality gates:
-1. Run tests locally
-2. Run build locally
-3. Verify on clean checkout if possible
+Gates 2 to 4 already ran the tests, build and lint locally. Record that the project has no CI and go on, as [Gate 5](quality-gates.md#gate-5-ci-status) says.
+
+Offer the user one optional check: the same gates on a clean checkout of the release commit, which shows a dependency on files that only this checkout has.
 
 ## Release Issues
 
 ### Workflow not triggering
 
 ```bash
-gh workflow list
-cat .github/workflows/release.yml
-grep "workflow_dispatch" .github/workflows/release.yml
+gh workflow list --all   # find the release workflow, and whether it is disabled
+gh workflow view <release workflow> --yaml
 ```
+
+Check that its `on:` trigger matches what the release did, such as a pushed tag that fits the tag pattern.
 
 ### Release created but package not published
 
 ```bash
-gh run list --workflow=release.yml --limit 1
+gh run list --workflow=<release workflow> --limit 1
 gh run view <run-id> --log
 ```
 

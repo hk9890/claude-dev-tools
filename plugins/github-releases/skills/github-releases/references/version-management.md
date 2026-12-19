@@ -1,15 +1,5 @@
 # Version Management
 
-## Semver Rules
-
-`MAJOR.MINOR.PATCH`
-
-| Bump | When | Examples |
-| --------- | ---------------------------- | ------------------------------ |
-| **MAJOR** | Breaking changes | Removed API, changed behavior |
-| **MINOR** | New features (backward-compat) | New endpoint, option, command |
-| **PATCH** | Bug fixes (backward-compat) | Fix crash, typo, regression |
-
 ## Analyzing Changes
 
 ```bash
@@ -26,7 +16,8 @@ if [ -z "$LAST_TAG" ]; then
 else
   git log "$LAST_TAG"..HEAD --oneline
 
-  # Detailed diff
+  # Full commit messages, bodies included; for a removed or changed API that
+  # no message names, read `git diff "$LAST_TAG"..HEAD`
   gh api "repos/{owner}/{repo}/compare/$LAST_TAG...HEAD" \
     --jq '.commits[].commit.message'
 fi
@@ -34,7 +25,7 @@ fi
 
 If `LAST_TAG` is still empty (first release: no GitHub release and no tags), analyze the full history instead: `git log --oneline` and start from the project's current declared version.
 
-**Bump rules:**
+**Semver bump rules:**
 
 - Any commit with "BREAKING" or removed/changed API → MAJOR
 - Any "feat:" or new functionality → MINOR
@@ -48,9 +39,4 @@ Common patterns: `package.json`, `pyproject.toml`, `Cargo.toml`, `VERSION`, `set
 
 ## Pre-release Versions
 
-For pre-release testing: `X.Y.Z-alpha.1`, `X.Y.Z-beta.1`, `X.Y.Z-rc.1`
-
-```bash
-gh release create v2.0.0-rc.1 --prerelease --title "v2.0.0-rc.1" \
-  --notes "Release candidate"
-```
+For pre-release testing: `X.Y.Z-alpha.1`, `X.Y.Z-beta.1`, `X.Y.Z-rc.1`. Run every phase as for any other release, and where [Phase 7](release-workflow.md#phase-7--create-github-release) has you run `gh release create`, add `--prerelease` to it.

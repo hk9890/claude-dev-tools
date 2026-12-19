@@ -4,7 +4,7 @@
 
 ### Highlights (required)
 
-3-5 key changes, one line each:
+The changes a user of the project should know first, one line each. A small release can have one. For example:
 
 ```markdown
 ## Highlights

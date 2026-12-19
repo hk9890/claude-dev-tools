@@ -99,6 +99,11 @@ Gate 5 ran before the bump, so run [Gate 5](quality-gates.md#gate-5-ci-status) a
 
 ## Phase 7 — Create GitHub release
 
+Read the project's CI config for a pipeline that a tag push starts and that creates the GitHub
+release. Where one exists, CI owns the release and its notes: run only
+`git tag v<version> && git push origin v<version>`, wait for that pipeline to succeed, and go to
+Phase 8. Otherwise create the release here, as follows.
+
 Write the release notes first, then create the release from them. Writing them is its own
 tool call, so print the path and substitute it literally afterwards — a variable assigned
 here is gone by the next `Bash` call. `<session-tmp>` is your scratchpad directory, or
@@ -127,11 +132,8 @@ See [release-notes-guide.md](release-notes-guide.md) for the required release no
 ## Phase 8 — Post-release verification
 
 ```bash
-# Confirm release is live
+# Confirm that the release is live, with the intended title, notes and assets
 gh release view v<version>
-
-# Verify the tag exists on remote
-git ls-remote --tags origin v<version>
 ```
 
 ## Phase 9 — Cleanup
