@@ -134,6 +134,19 @@ class BoundedRunTest(unittest.TestCase):
         self.assertEqual((proc.returncode, line['verdict'], line['rc']), (137, 'oom', 137))
         self.assertLess(line['elapsed'], 2.5)
 
+    def test_command_that_kills_the_measuring_process_is_not_oom(self):
+        proc, line = self.bounded(['sh', '-c', 'kill -9 $PPID; sleep 1'])
+        self.assertEqual((proc.returncode, line['verdict'], line['rc']), (137, 'failed', 137))
+
+    def test_runs_where_a_scope_takes_no_oom_policy(self):
+        # systemd before 253.
+        real = shutil.which('systemd-run')
+        env = self.stub_systemd_run('case "$*" in *OOMPolicy*) echo "Unknown assignment: OOMPolicy=continue" >&2; exit 1;; esac\n'
+                                    f'exec {real} "$@"')
+        self.assertEqual(guard('probe', env=env).stdout, 'bounded-run: ok\n')
+        _, line = self.bounded(['true'], env=env)
+        self.assertEqual(line['verdict'], 'ok')
+
     def test_no_scope_ends_as_oom_kill(self):
         # GNOME shows the user a notification for each unit that ends with this result.
         seen = self.path('systemctl.out')

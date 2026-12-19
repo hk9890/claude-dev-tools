@@ -35,7 +35,7 @@ import sys
 import tempfile
 import time
 
-REQUIREMENT = 'Linux with systemd 253 or later, a systemd user manager and a delegated memory controller is required'
+REQUIREMENT = 'Linux with a systemd user manager and a delegated memory controller is required'
 UNIT_NAME = re.compile(r'bounded-run-\d+-[0-9a-f]+\.scope')
 MIB = 1024 * 1024
 PROBE_LIMIT = 64 * MIB
@@ -47,7 +47,8 @@ MIN_MEMORY_MB = 1024
 EXIT_USAGE, EXIT_NO_SCOPE, EXIT_TIMEOUT, EXIT_OOM = 2, 3, 124, 137
 EXIT_STOPPED = 128 + signal.SIGTERM
 # With the default policy a scope ends as "oom-kill", and GNOME shows the user a notification for
-# each one. The guard stops the run after a kill itself. A scope takes this policy from systemd 253.
+# each one. The guard stops the run after a kill itself. Before systemd 253 a scope has no policy:
+# it refuses the property, and does not end as "oom-kill" either.
 QUIET_OOM = ('-p', 'OOMPolicy=continue')
 # memory.peak needs Linux 5.19.
 READ_OWN_MEMORY_MAX = 'cd "/sys/fs/cgroup$(sed -n s/^0:://p /proc/self/cgroup)" && cat memory.peak >/dev/null && cat memory.max'
@@ -92,10 +93,10 @@ def unit_property(unit, name):
     return systemctl('show', unit, '-p', name, '--value').stdout.strip()
 
 
-def probe_failure():
+def scope_failure(options):
     if shutil.which('systemd-run') is None:
         return f'systemd-run is not on PATH. {REQUIREMENT}.'
-    proc = subprocess.run(['systemd-run', '--user', '--scope', '--quiet', *QUIET_OOM,
+    proc = subprocess.run(['systemd-run', '--user', '--scope', '--quiet', *options,
                            '-p', f'MemoryMax={PROBE_LIMIT}', '--', 'sh', '-c', READ_OWN_MEMORY_MAX],
                           capture_output=True, text=True, stdin=subprocess.DEVNULL)
     if proc.returncode != 0:
@@ -106,8 +107,17 @@ def probe_failure():
     return None
 
 
+def probed_scope():
+    """The options a scope takes here beside its limits, and why no scope works, if none does."""
+    for options in (QUIET_OOM, ()):
+        failure = scope_failure(options)
+        if not failure:
+            break
+    return options, failure
+
+
 def probe(_args):
-    failure = probe_failure()
+    _, failure = probed_scope()
     if failure:
         print(f'bounded-run: {failure}')
         return EXIT_NO_SCOPE
@@ -136,21 +146,20 @@ def records(log, event):
         return [record for record in map(parsed_record, fh) if record.get('event') == event]
 
 
-def own_cgroup_value(name):
+def own_cgroup():
     with open('/proc/self/cgroup') as fh:
-        cgroup = next(line.split('::', 1)[1].strip() for line in fh if line.startswith('0::'))
-    with open(f'/sys/fs/cgroup{cgroup}/{name}') as fh:
-        return fh.read()
+        return next(line.split('::', 1)[1].strip() for line in fh if line.startswith('0::'))
 
 
-def own_oom_kills():
-    return int(re.search(r'^oom_kill (\d+)$', own_cgroup_value('memory.events'), re.M)[1])
+def oom_kills(cgroup):
+    with open(f'/sys/fs/cgroup{cgroup}/memory.events') as fh:
+        return int(re.search(r'^oom_kill (\d+)$', fh.read(), re.M)[1])
 
 
 def rc_or_oom(argv):
     """The command's rc, or EXIT_OOM as soon as the kernel killed any process of the scope."""
     command = subprocess.Popen(argv)
-    while own_oom_kills() == 0:
+    while oom_kills(own_cgroup()) == 0:
         try:
             return command.wait(OOM_POLL_S)
         except subprocess.TimeoutExpired:
@@ -177,7 +186,8 @@ def measure(args):
         print(f'bounded-run: cannot start {argv[0]}: {error.strerror}', file=sys.stderr)
         rc = 127
     rc = 128 - rc if rc < 0 else rc
-    measurement = {'rc': rc, 'peak_bytes': int(own_cgroup_value('memory.peak')), 'oom_kills': own_oom_kills()}
+    with open(f'/sys/fs/cgroup{own_cgroup()}/memory.peak') as fh:
+        measurement = {'rc': rc, 'peak_bytes': int(fh.read()), 'oom_kills': oom_kills(own_cgroup())}
     with open(args.handover, 'w') as fh:
         json.dump(measurement, fh)
     return rc
@@ -193,7 +203,7 @@ def run(args):
     limit_mb = memory_limit_mb(args.memory)
     if limit_mb < 1:
         usage_error(f'--memory {args.memory} gives a limit below 1 MiB')
-    failure = probe_failure()
+    options, failure = probed_scope()
     if failure:
         print(f'bounded-run: {failure}')
         return EXIT_NO_SCOPE
@@ -210,9 +220,12 @@ def run(args):
         json.dump(args.argv, fh)
     handover = fh.name
     sys.stdout.flush()
+    # The count of the user manager covers every scope below it, and outlives them.
+    manager_cgroup = systemctl('show', '-p', 'ControlGroup', '--value').stdout.strip()
+    kills_before = oom_kills(manager_cgroup)
     started = time.monotonic()
     scope = subprocess.Popen(
-        ['systemd-run', '--user', '--scope', '--quiet', f'--unit={unit}', *QUIET_OOM,
+        ['systemd-run', '--user', '--scope', '--quiet', f'--unit={unit}', *options,
          '-p', f'MemoryMax={limit_mb}M', '-p', 'MemorySwapMax=0', '-p', f'RuntimeMaxSec={args.time}',
          '-p', f'TasksMax={TASKS_MAX}', '-p', f'TimeoutStopSec={STOP_TIMEOUT_S}',
          '--', sys.executable, os.path.abspath(__file__), 'measure', handover])
@@ -235,8 +248,9 @@ def run(args):
     # the result from before the guard's own stop shows that the run hit its time limit.
     result_of_run = unit_property(unit, 'Result')
     systemctl('stop', unit)
-    # Where neither a stop nor the time limit killed the measuring process, the memory limit did.
-    measure_oom_killed = scope_rc == -signal.SIGKILL and not stopped_during_run and result_of_run != 'timeout'
+    # The command can kill the measuring process too: only the kernel's count tells the two apart.
+    measure_oom_killed = (scope_rc == -signal.SIGKILL and not stopped_during_run and result_of_run != 'timeout'
+                          and oom_kills(manager_cgroup) > kills_before)
     with open(handover) as fh:
         handed_back = fh.read()
     os.unlink(handover)
