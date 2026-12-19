@@ -21,8 +21,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-TEXT_LIMIT = 4000
-COMMAND_LIMIT = 600
+# Per command, written text or final message: the first limit that keeps a run's summary within
+# SUMMARY_LIMIT, else the last, so that the grader can read every summary of a task in full.
+TEXT_LIMITS = (20000, 4000, 600)
+SUMMARY_LIMIT = 60000
 ENDS = {
     "done": "it finished",
     "budget": "it reached its cost limit, so the log stops there",
@@ -56,7 +58,7 @@ def git(args, cwd):
     return done.stdout.strip()
 
 
-def summarize_session(path):
+def summarize_session(path, changed, limit):
     lines = []
     if not path.exists():
         return ["(no log)"]
@@ -72,26 +74,32 @@ def summarize_session(path):
                     continue
                 name, args = block.get("name"), block.get("input", {})
                 if name == "Bash":
-                    lines.append(f"- Bash: `{cut(args.get('command', ''), COMMAND_LIMIT)}`")
+                    lines.append(f"- Bash: `{cut(args.get('command', ''), limit)}`")
                 elif name in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
-                    lines.append(f"- {name}: {args.get('file_path') or args.get('notebook_path')}")
+                    path = args.get("file_path") or args.get("notebook_path")
+                    text = {k: v for k, v in args.items() if k not in ("file_path", "notebook_path")}
+                    # The text of a file the patch changes would tell the copies apart.
+                    if any(str(path).endswith("/" + file) for file in changed):
+                        lines.append(f"- {name}: {path} (a file the change is in: text left out)")
+                    else:
+                        lines.append(f"- {name}: {path}: {cut(json.dumps(text, ensure_ascii=False), limit)}")
                 elif name == "Read":
                     lines.append(f"- Read: {args.get('file_path')}")
                 elif name == "Skill":
                     lines.append(f"- Skill: {args.get('skill')} {args.get('args', '')}".rstrip())
                 else:
-                    lines.append(f"- {name}: {cut(json.dumps(args), COMMAND_LIMIT)}")
+                    lines.append(f"- {name}: {cut(json.dumps(args), limit)}")
         elif event.get("type") == "result":
             final = event
     if final is not None:
-        lines += ["", f"Final message ({final.get('num_turns')} turns):", "", cut(final.get("result", ""), TEXT_LIMIT)]
+        lines += ["", f"Final message ({final.get('num_turns')} turns):", "", cut(final.get("result", ""), limit)]
     return lines
 
 
-def summarize_run(run):
+def summarize_run(run, changed, limit):
     end = end_of(run)
     lines = ["", f"## The session ({ENDS.get(end, end)})", "", "Tool calls:"]
-    lines += summarize_session(run / "session.jsonl")
+    lines += summarize_session(run / "session.jsonl", changed, limit)
     work = run / "run"
     repo = work / "repo"
     if repo.is_dir():
@@ -123,10 +131,15 @@ def blind(out):
     for old in target.glob("R*.md"):
         old.unlink()
     key = {}
+    changed = (out / "changed").read_text().split("\n")[:-1] if (out / "changed").exists() else []
     for k, run in enumerate(dirs, 1):
         label = f"R{k}"
         key[label] = run.name
-        (target / f"{label}.md").write_text(mask("\n".join([f"# {label}", *summarize_run(run)]), pairs) + "\n")
+        for limit in TEXT_LIMITS:
+            text = mask("\n".join([f"# {label}", *summarize_run(run, changed, limit)]), pairs) + "\n"
+            if len(text) <= SUMMARY_LIMIT:
+                break
+        (target / f"{label}.md").write_text(text, encoding="utf-8", errors="replace")
     (out / "blind-key.json").write_text(json.dumps(key, indent=2) + "\n")
     print(f"{len(key)} runs in {target}")
 
