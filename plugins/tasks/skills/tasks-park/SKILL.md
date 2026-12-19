@@ -56,7 +56,7 @@ A park is a task with the label `kind:park`: an agent that picks it brings this 
    gone and names your session, then continue from this summary in your own session.
 
    ## Acceptance criteria
-   - [ ] revier agent wait <address> --until idle --json prints <id> as its session
+   - [ ] revier agent wait <address> --until stopped --timeout 30 --json prints <id> as its session
    ```
 
    Fill every placeholder but `<address>`, which only the resuming agent knows. The `Session:` line, the request to `revier:revier`, and the resume command with the same id are a copy of "Filing a park" in `taskmgr guide filing`, from the task-writing package. A change to them in one is a change to both.
