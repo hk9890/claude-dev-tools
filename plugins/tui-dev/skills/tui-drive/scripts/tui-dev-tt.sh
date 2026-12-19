@@ -64,14 +64,14 @@ state="${XDG_CACHE_HOME:-$HOME/.cache}/tui-dev/$CLAUDE_CODE_SESSION_ID"
 [ -d "$HOME/.local/share/fonts" ] && [ ! -e "$state/home/.local/share/fonts" ] && ln -sfn "$HOME/.local/share/fonts" "$state/home/.local/share/fonts"
 
 # The subcommand is the first word that is not an option or the value of one; a bare `--` there is
-# tui-test's shorthand for run. A word that names no subcommand of tui-test 0.1.1 is refused, so an
+# tui-test's shorthand for run. A word that names no subcommand of tui-test 0.1.2 is refused, so an
 # option this loop does not know cannot hide a run from the sandbox below.
-SUBCOMMANDS=" open run restart close sessions daemon state text screenshot record cells get type submit key mouse scroll resize write signal kill wait expect find click highlight get-recording monitor usage agent-context skill help "
+SUBCOMMANDS=" open run restart close sessions daemon state text screenshot record cells get type submit key mouse scroll resize write signal kill wait expect find click highlight get-recording monitor usage agent-context skill help resolve interrupt packed-screen trace tape "
 command=""
 args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do
   case "${args[i]}" in
-    --session | --failure-artifacts | --failure-artifact-mode | --diagnostic-context) i=$((i + 1)) ;;
+    --session | --failure-artifacts | --failure-artifact-mode | --diagnostic-context | --context-file | --operation-name) i=$((i + 1)) ;;
     --) command=run; break ;;
     -*) ;;
     *) command="${args[i]}"; break ;;
@@ -89,6 +89,7 @@ for arg in "$@"; do
 done
 case "$command" in
   monitor) refuse "monitor prints the app's raw output into this terminal; read the screen with text, cells or screenshot" ;;
+  tape) refuse "tape runs a shell outside the sandbox; drive the app with run and key" ;;
 esac
 
 # tui-test types an unknown key name as literal text and still exits 0.
@@ -107,7 +108,7 @@ if [ "$command" = key ]; then
       continue
     fi
     case "$arg" in
-      --session | --failure-artifacts | --failure-artifact-mode | --diagnostic-context) skip_value=1; continue ;;
+      --session | --failure-artifacts | --failure-artifact-mode | --diagnostic-context | --context-file | --operation-name) skip_value=1; continue ;;
       -*) continue ;;
     esac
     key="${arg##*+}"

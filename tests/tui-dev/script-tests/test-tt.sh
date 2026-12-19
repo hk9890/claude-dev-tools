@@ -72,6 +72,9 @@ assert_contains "refuses a writable dir that does not exist" "--writable names n
 assert_contains "takes --writable=DIR" "ARG: text" "$(run --writable="$WORK/data" --session claude-s1 text)"
 assert_contains "refuses skill --add" "writes into the project" "$(run skill --add)"
 assert_contains "refuses monitor" "monitor prints the app's raw output" "$(run --session claude-s1 monitor)"
+assert_contains "refuses tape" "tape runs a shell outside the sandbox" "$(run --session claude-s1 tape run x.tape)"
+assert_contains "reads --context-file before the subcommand as a value" "ARG: packed-screen" "$(run --context-file "$WORK/ctx.json" --session claude-s1 packed-screen)"
+assert_contains "reads --operation-name after the key action as a value" "ARG: enter" "$(run --session claude-s1 key press --operation-name submit-form enter)"
 
 out=$(run --no-sandbox --session claude-s1 run -- ./app --flag)
 assert_contains "runs the program unwrapped with --no-sandbox" "ARG: ./app" "$out"
