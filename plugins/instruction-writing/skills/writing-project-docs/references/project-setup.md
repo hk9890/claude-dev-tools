@@ -67,7 +67,7 @@ rest (*Economy*). Two exclusions bind every `docs/` topic block below, `docs/dec
 
 - **Inside**: personal/local context — Claude preferences, machine-specific paths, scratch notes.
 - **Not inside**: shared/team guidance, routing, anything the canonical doc flows write.
-- Gitignored; never written by canonical doc flows (the user edits it directly), except the private layout's import line, which `/project-execute:project-exec-init private` adds. A `.claude.local.md` is the same file under a name Claude Code never loads: it is a finding, and the fix moves its notes into `CLAUDE.local.md` (merged where that file exists) and keeps `CLAUDE.local.md` in `.gitignore`.
+- Gitignored; never written by canonical doc flows (the user edits it directly), except the private layout's import lines, which `/project-execute:project-exec-init private` adds. A `.claude.local.md` is the same file under a name Claude Code never loads: it is a finding, and the fix moves its notes into `CLAUDE.local.md` (merged where that file exists) and keeps `CLAUDE.local.md` in `.gitignore`.
 - Present only in the checkout that holds it, so a git worktree starts without it. List `CLAUDE.local.md` in a committed `.worktreeinclude`: Claude Code then copies it into each worktree it creates with git (a `WorktreeCreate` hook copies it itself). Each copy is a snapshot; for notes that stay the same in every checkout, keep them in a file under your home directory and make `CLAUDE.local.md` the one line `@~/<that file>`, so every copy imports the same notes. Approve the external-import dialog Claude Code shows the first time: a declined import stays off.
 
 ### `README.md`
@@ -196,7 +196,7 @@ The same set for a repository the user cannot commit to, kept in files git never
 
 | File | Holds |
 |---|---|
-| `CLAUDE.local.md` | the line `@<absolute path of the checkout>/<private>/AGENTS.md`, beside any personal notes. Absolute, because a worktree gets a copy of this file and a relative import there resolves inside the worktree, which has no `<private>/` |
+| `CLAUDE.local.md` | the line `@<absolute path of the checkout>/<private>/AGENTS.md`, beside any personal notes. Absolute, because a worktree gets a copy of this file and a relative import there resolves inside the worktree, which has no `<private>/`. Where the repository has no `CLAUDE.md` and no `.claude/CLAUDE.md`, also `@AGENTS.md` and `@.claude/AGENTS.md`, each where that file exists: a `CLAUDE.local.md` keeps Claude Code from reading any `AGENTS.md` by itself. Those of subdirectories load only with the user's **Project instructions** setting at `claude-md-and-agents-md` |
 | `.worktreeinclude` | the line `CLAUDE.local.md`, so each worktree Claude Code creates gets the import. A committed one that already lists it does the job |
 | `<private>/AGENTS.md` | the routing, under the `AGENTS.md` contract. The one required file |
 | `<private>/docs/<TOPIC>.md` | the topic docs, under the canonical names and contracts |

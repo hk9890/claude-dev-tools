@@ -93,9 +93,9 @@ is `open`: building it is the user's call.
 **A problem no rule names.** A finding rests on a rule that names the thing the subject
 got wrong. A problem no document states, or one that only a rule naming no specific
 thing covers — "code must be correct", "keep it simple" — is real, but it backs no
-finding: it never changes the verdict and gets no recommended action. Name the bug, the
-missing test, the duplicate or the simpler form in one line, as routed to the general
-code review; name a wrong fact in a document as routed to `project-review-docs`, which
+finding: it never changes the verdict and gets no recommended action. Name the bug or
+the missing test in one line, as routed to `code-review`, and the duplicate or the simpler
+form as routed to `simplify`; name a wrong fact in a document as routed to `project-review-docs`, which
 the user starts with `/project-review:project-review-docs`. Propose no new rule for a
 document: every line a document gains is read by every later session.
 
