@@ -23,7 +23,6 @@ from pathlib import Path
 
 TEXT_LIMIT = 4000
 COMMAND_LIMIT = 600
-LOG_LIMIT = 3000
 ENDS = {
     "done": "it finished",
     "budget": "it reached its cost limit, so the log stops there",
@@ -94,8 +93,6 @@ def summarize_run(run):
     lines = ["", f"## The session ({ENDS.get(end, end)})", "", "Tool calls:"]
     lines += summarize_session(run / "session.jsonl")
     work = run / "run"
-    for log in sorted(work.glob("*.log")) if work.is_dir() else []:
-        lines += ["", f"## {log.name}", "", "```", cut(log.read_text(errors="replace"), LOG_LIMIT), "```"]
     repo = work / "repo"
     if repo.is_dir():
         lines += ["", "## The repository after the run", "", "```",

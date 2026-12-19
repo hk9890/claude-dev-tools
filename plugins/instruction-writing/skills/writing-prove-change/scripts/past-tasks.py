@@ -22,7 +22,6 @@ Prints JSON, newest session first, at most --limit (default 40):
      `/name args`),
      "earlier" (the user messages before that one, newest last, at most 3),
      "after" (the tool calls after the task message, at most 40),
-     "commands" (the first word of each Bash command the session ran, without repeats),
      "applies" (with --patch: whether the patch applies at "commit")}]}
 
 Exits 0 with an empty list where the repository has no sessions; 2 on bad input.
@@ -209,15 +208,9 @@ def read_session(path, changed):
             task_index, task_time = event[1], event[2]
     start = next(i for i, e in enumerate(events) if e[0] == "user" and e[1] == task_index)
     after = [e[1] for e in events[start + 1:] if e[0] == "tool"][:AFTER_LIMIT]
-    commands = []
-    for e in events:
-        if e[0] == "tool" and e[2][0] == "Bash":
-            word = str(e[2][1].get("command", "")).strip().split(" ")[0]
-            if word and word not in commands:
-                commands.append(word)
     return {"session": sid, "date": task_time, "met": sorted(met), "position": task_index,
             "task": messages[task_index],
-            "earlier": messages[max(0, task_index - 3):task_index], "after": after, "commands": commands}
+            "earlier": messages[max(0, task_index - 3):task_index], "after": after}
 
 
 def applies(root, commit, patch):

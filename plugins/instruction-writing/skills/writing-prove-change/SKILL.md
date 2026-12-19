@@ -63,9 +63,9 @@ in copies of the repository and leaves the repository itself as it is.
    copy and 3 times in the new: 18 headless sessions of at most 3 USD and 15 minutes each,
    up to 12 at the same time, so at most 54 USD of test sessions per change, plus the
    agents that choose the tasks and grade the runs; each finding of an audit that holds is
-   one change. The sessions run with all permissions and the user's own settings: stubs
-   fake a push and the `gh` and `taskmgr` commands that write, and each session is told
-   to change nothing outside its copy. Say this in two sentences, then call the
+   one change. The sessions run with all permissions and the user's own settings and
+   logins: each session is told to change nothing outside its copy, and but for a push to
+   `origin`, which cannot work there, only that instruction stops it. Say this in two sentences, then call the
    **Workflow** tool:
    - `scriptPath`: `<SKILL_DIR>/workflows/prove-change.js`
    - `args`: `{ "repo": "<repo>", "scriptsDir": "<SKILL_DIR>/scripts", "out": "<out>", "runRoot": "<runs>", "paths": [<the paths>], "audit": [<the paths, in audit mode only>] }`

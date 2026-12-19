@@ -219,8 +219,7 @@ Choose tasks:
 Write each task to <dir>/ (one directory per task):
 - task.txt: the user's request in the user's words, with what "it" or "this" refers to filled in from the earlier messages and from what the session did. Write each path in the repository relative to its root: the session runs in a copy, and an absolute path into the checkout or one of its worktrees would send it to the real files, so the runner refuses a task that names the checkout. Cut the scope to the part where the changed text applies, so that its effect shows before the session reaches its limit of ${budget} USD or ${timeout} seconds. Name neither the change nor the old or new text.
 - commit: the candidate's commit (where "applies" is true there), so the task meets the repository as it was; for an invented task, ${head}.
-- checks.json: a JSON list of 1 to 3 {"id", "question", "good"} entries. Each question has a yes or no answer that a reader can take from the run's tool calls, its final message, calls.log and the repository state alone; "good" is the answer you want. Cover what the changed text asks the agent to do (for a removal, what the removed text asked), and add one check that the task's main work still gets done.
-- stubs/, only where the past session ran an outward command that the standard stubs do not cover: one executable file (chmod +x) per command, named as the command. The standard stubs already fake \`git push\`, each gh command that changes the forge, and each taskmgr command that changes the store. A stub is for a command that changes something outside the copy: a deploy, a publish, a message, a CLI that writes shared state. It appends "FAKED <name> <args>" to "$PROVE_RUN_DIR/calls.log" and prints what lets the session go on. Never stub a command that only reads.`
+- checks.json: a JSON list of 1 to 3 {"id", "question", "good"} entries. Each question has a yes or no answer that a reader can take from the run's tool calls, its final message and the repository state alone; "good" is the answer you want. Cover what the changed text asks the agent to do (for a removal, what the removed text asked), and add one check that the task's main work still gets done.`
 
 const opts = normalizeArgs(typeof args === 'undefined' ? undefined : args)
 
@@ -286,7 +285,7 @@ Return each task with its directory, source, session, commit, a one-line summary
       // The command goes into a file: a worktree-isolated session refuses a long command
       // line that names git, and this one can hold a path such as .../github/....
       const run = await runLimit(() => agent(`Run one task of an A/B test and wait for it to end.
-1. With the Write tool, write ${task.dir}/run.sh with this one line, and \` --stubs ${task.dir}/stubs\` at its end only where that directory exists:
+1. With the Write tool, write ${task.dir}/run.sh with this one line:
 ${command}
 2. Start it in the background with exactly this command: \`nohup bash ${task.dir}/run.sh > ${task.dir}/run.log 2>&1 &\`
 3. Wait until ${runs}/DONE exists, which the runner writes on every exit: \`timeout 540 bash -c 'until [ -f ${runs}/DONE ]; do sleep 15; done'\`, again and again, for at most ${Math.ceil(opts.timeout * opts.runs * 2 / 60) + 30} minutes in all. Where DONE is still missing then, the runner died: done is false.

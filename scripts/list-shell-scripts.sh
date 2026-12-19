@@ -5,8 +5,8 @@
 #
 # Every tracked *.sh, plus any plugin libexec/ or skill scripts/ file without that
 # extension whose shebang names a POSIX-family shell. A plain `*.sh` glob misses the
-# latter: a bash script named as the command it is, the way a libexec/ command or a stub
-# that stands in for a command is named.
+# latter: a bash script named as the command it is, the way a libexec/ command is
+# named.
 set -uo pipefail
 
 git ls-files '*.sh'
