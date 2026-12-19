@@ -71,10 +71,10 @@ To bring back a Claude Code conversation in a new agent tab, take its session `<
    ```
 
 6. A stderr line with "was not resumed" or "has written no transcript" is a failed resume, also with exit 0: the tab holds an empty agent. Report the line, tell the user to close that tab, because a hook of this plugin refuses `agent close`, and stop here. On another non-zero exit, report the message of revier and stop here.
-7. Confirm the conversation with `revier agent wait <agent> --until idle --timeout 30 --json`. It ends in one of these ways:
-   - It prints `idle` with a `.session` equal to `<id>`: the resume holds. Report the address.
-   - It prints `idle` with an empty `.session`: revier has not matched the agent yet, so run the `wait` again, for up to one minute. After one minute, report the address and that revier has not matched the session: a failed resume. Stop here.
-   - It prints `idle` with another `.session`: the resume failed. Report both ids and the address, tell the user to close that tab as in step 6, and stop here.
-   - It prints `blocked` or `unknown`, or exits 2 with the agent at one of them in `revier list --json <project>`: the tab can show a dialog of the harness, such as a trust question for the directory. Read it with `revier agent read <agent> --screen`, ask the user to answer it in that tab, then run the `wait` again.
+7. Confirm the conversation with `revier agent wait <agent> --until stopped --timeout 30 --json`. It ends in one of these ways:
+   - It prints `idle` or `done` with a `.session` equal to `<id>`: the resume holds. Report the address.
+   - It prints `idle` or `done` with an empty `.session`: revier has not matched the agent yet, so run the `wait` again, for up to one minute. After one minute, report the address and that revier has not matched the session: a failed resume. Stop here.
+   - It prints `idle` or `done` with another `.session`: the resume failed. Report both ids and the address, tell the user to close that tab as in step 6, and stop here.
+   - It prints `blocked` or `error`, or exits 2 with the agent at `unknown` in `revier list --json <project>`: the tab can show a dialog of the harness, such as a trust question for the directory, or an error. Read it with `revier agent read <agent> --screen`, ask the user to act on it in that tab, then run the `wait` again.
    - It exits 2 with the agent at `working`: the harness still loads the conversation, so run the `wait` again.
    - It fails with another error, or exits 2 while `revier list --json <project>` shows no agent at that address: the harness has not started, so run the `wait` again. After one minute of that error, report the message of revier and stop here.
