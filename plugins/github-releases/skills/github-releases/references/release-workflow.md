@@ -49,11 +49,11 @@ See [quality-gates.md](quality-gates.md) for the full checklist.
 
 Verify version consistency across all project files that reference the version number. At this point the files still carry the *current* version — the pass criterion is that they all agree with each other, not that they match the release version.
 
-See [documentation-checklist.md](documentation-checklist.md) for the full checklist.
+See [documentation-checklist.md](documentation-checklist.md) for the full checklist, and for what the criterion covers after a pre-release.
 
 ## Phase 5 — Version bump
 
-Determine the new version using semver rules, and check that it is free: `git ls-remote origin refs/tags/v<version>` prints nothing, and `gh release view v<version>` reports "release not found". Where either finds it, ask the user for another version. Then update all version references in project files. Afterwards re-run the Phase 4 consistency check — now every reference must match the *release* version. For a pre-release, [Pre-release Versions](version-management.md#pre-release-versions) narrows both.
+Determine the new version using semver rules, and the tag form: `v<version>`, unless the project's release guide or the trigger of its tag pipeline uses another. Use that form in place of `v<version>` in every command from here on. Check that the version is free: `git ls-remote origin refs/tags/v<version>` prints nothing, and `gh release view v<version>` reports "release not found". Where either finds it, ask the user for another version. Then update all version references in project files. Afterwards re-run the Phase 4 consistency check — now every reference must match the *release* version. For a pre-release, [Pre-release Versions](version-management.md#pre-release-versions) narrows both.
 
 See [version-management.md](version-management.md) for semver rules and which files to update.
 
@@ -68,7 +68,7 @@ git remote set-head origin -a >/dev/null 2>&1   # refresh origin/HEAD; plain fet
 DEFAULT_BRANCH=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|origin/||')
 DEFAULT_BRANCH=${DEFAULT_BRANCH:-$(git remote show origin | sed -n 's/.*HEAD branch: //p')}
 
-git add <bumped version files>
+git add <bumped version files>   # and the notes file, where CI reads the notes from one
 git commit -m "Bump version to <version>"
 git push origin "$DEFAULT_BRANCH"
 
@@ -106,16 +106,17 @@ release. Where one exists, CI creates the release, and the source of its notes d
 them:
 
 - CI generates them, for example with `--generate-notes`: write none.
-- CI reads them from a file in the repository: Phase 6 committed them.
+- CI reads them from a file in the repository: Phase 6 committed them. Check that
+  `git show "HEAD:<notes file>"` prints them.
 - CI reads them from the tag message: write them to a notes path as below, and tag with
   `git tag -a v<version> --cleanup=whitespace -F "<the printed notes path>"`.
 - CI sets no notes: write them to a notes path as below, and once the run succeeds, add them with
   `gh release edit v<version> --notes-file "<the printed notes path>"`.
 
 Then tag, with `git tag v<version>` unless the notes go into the tag message, run
-`git push origin v<version>`, and wait for the pipeline's run to complete. Once it succeeds, go to
-Phase 8. Where the pipeline's trigger matches another tag form, use that tag in place of
-`v<version>`, here and in every later command, after Phase 5's check that it is free.
+`git push origin v<version>`, and wait for the pipeline's run to complete:
+`gh run list --workflow=<release workflow> --commit "$(git rev-parse HEAD)"` prints its `<run-id>`.
+Once it succeeds, go to Phase 8.
 
 Where the run fails, show the user the failure. Once the user has fixed a cause outside the commit,
 such as a secret, and agrees, run `gh run rerun <run-id> --failed` and wait again. A fix that needs
@@ -137,7 +138,8 @@ mktemp "<session-tmp>/release-notes-XXXXXX"
 Write the structured notes to the printed path. Where `mktemp` fails or Write refuses the path,
 remove any printed file and stop before the tag: tell the user the reason, that the version bump
 is already pushed, and that the release resumes at Phase 7 with the same version once a path is
-writable. Once Write succeeds, run:
+writable. Once Write succeeds, run this, with the flag that
+[Pre-release Versions](version-management.md#pre-release-versions) adds for a pre-release:
 
 ```bash
 # Tag the release and create it from the notes; a failed step stops the chain
@@ -152,7 +154,7 @@ See [release-notes-guide.md](release-notes-guide.md) for the required release no
 ## Phase 8 — Post-release verification
 
 ```bash
-# Confirm that the release is live, with the intended title, notes and assets
+# Confirm that the release is live, with the intended title, notes, assets and pre-release flag
 gh release view v<version>
 ```
 

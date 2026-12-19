@@ -71,10 +71,7 @@ Read `docs/RELEASING.md` in full and check that it covers each required section,
 
 ### 2. Verify Current Information
 
-**Execute or read each command in RELEASING.md, as [Creation step 4](#4-verify-information) says.**
-
-Check that the build and every test suite still succeed, each version file still exists, and
-the commands you only read still match the project's scripts and CI workflows.
+**Execute or read each command in RELEASING.md, and make the checks, as [Creation step 4](#4-verify-information) says.**
 
 ### 3. Detect Changes in Project
 

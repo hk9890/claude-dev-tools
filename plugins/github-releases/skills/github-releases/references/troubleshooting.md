@@ -19,7 +19,7 @@ git ls-remote origin refs/tags/v1.2.3 'refs/tags/v1.2.3^{}'  # the remote tag's 
 git rev-parse HEAD
 ```
 
-- No remote tag: the local tag is left over. `git tag -f v1.2.3`, then go on with Phase 7 from `git push origin v1.2.3`.
+- No remote tag: the local tag is left over. Tag HEAD again with Phase 7's `git tag` command and `-f`, the tag message included where CI reads the notes from it, then go on with Phase 7 from `git push origin v1.2.3`.
 - The remote tag is on HEAD: the earlier try pushed it. Skip the tag and the push. Where CI creates the release ([Phase 7](release-workflow.md#phase-7--create-github-release)), continue there from the wait for its run, which may already have failed. Otherwise, where `gh release view v1.2.3` finds a release, put the notes on it with `gh release edit v1.2.3 --notes-file "<the printed notes path>"`; else run Phase 7's `gh release create`. Then go on with Phase 8.
 - The remote tag is on another commit: stop and report that commit to the user. Never delete or move a pushed tag.
 
@@ -70,7 +70,7 @@ gh workflow list --all   # find the release workflow, and whether it is disabled
 gh workflow view <release workflow> --yaml
 ```
 
-Check that its `on:` trigger matches what the release did, such as a pushed tag that fits the tag pattern.
+Check that its `on:` trigger matches what the release did, such as a pushed tag that fits the tag pattern. Once the cause is fixed, the pushed tag starts no run by itself. Ask the user how to go on: `gh workflow run <release workflow> --ref v<version>` where the workflow has a `workflow_dispatch` trigger, Phase 7's `gh release create`, or a new patch version.
 
 ### Release created but package not published
 
