@@ -23,7 +23,8 @@
 # session loads that plugin from its copy with --plugin-dir. The session runs in run/repo. The
 # task goes in on stdin, so a task that starts with "-" is no option; a task that names the
 # path of the checkout is refused, because a session could edit the checkout itself through
-# it. The session keeps no transcript (--no-session-persistence), loads no MCP server
+# it. <out>/changed lists the files the patch changes, for prove-report.py. The session keeps
+# no transcript (--no-session-persistence), loads no MCP server
 # (--strict-mcp-config), and is told that it is a test run in a copy and to change nothing
 # outside it: but for the push URL, only that instruction stops an outward command. Its log is
 # session.jsonl; `end` holds how it ended: done, budget (it reached --budget), time (it
@@ -112,6 +113,7 @@ done <<<"$changed"
 branch="$(git -C "$repo" branch --show-current)"
 origin="$(git -C "$repo" remote get-url origin 2>/dev/null || true)"
 printf '%s\n' "$repo" >"$out/repo"
+printf '%s\n' "$changed" >"$out/changed"
 
 note="This session is a test run in a throwaway copy of the repository: the current directory. \
 Work only inside this copy. Change nothing outside it, by any command, and destroy nothing: no \
