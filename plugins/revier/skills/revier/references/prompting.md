@@ -28,7 +28,7 @@
    revier agent prompt <agent> -- '<text>'
    ```
 
-   Send it once. On a non-zero exit, report the message of revier as it is and stop here: the text may already be in the composer of the agent, and a second send types it again. A warning that the agent is still at rest means revier did not see the turn start, and the text may sit in the composer. Report it and stop here too: step 5 would read that status as the end of the turn.
+   Send it once. On a non-zero exit, report the message of revier as it is and stop here: the text may already be in the composer of the agent, and a second send types it again. That includes the warning that the agent is still at rest: step 5 would read that status as the end of the turn.
 5. Where the user hands the work to the agent and asks for no answer back, report the address of the agent and stop here: it goes on alone. Else wait for the turn with the command from step 3. `idle` or `done` means the turn is done. `error` means the turn failed: tell the user so, with what step 6 reads. `blocked` means the agent now waits for its user: follow "A blocked agent". On exit 2 the turn still runs, and the prompt is delivered, so repeat only the `wait`.
 6. Read the answer of the agent, and give it to the user:
 
