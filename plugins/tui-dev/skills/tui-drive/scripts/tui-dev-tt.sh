@@ -99,10 +99,6 @@ if [ "$command" = key ]; then
   past_action=0
   skip_value=0
   for arg in "$@"; do
-    if [ "$past_action" = 0 ]; then
-      case "$arg" in press | down | up | repeat) past_action=1 ;; esac
-      continue
-    fi
     if [ "$skip_value" = 1 ]; then
       skip_value=0
       continue
@@ -111,6 +107,10 @@ if [ "$command" = key ]; then
       --session | --failure-artifacts | --failure-artifact-mode | --diagnostic-context | --context-file | --operation-name) skip_value=1; continue ;;
       -*) continue ;;
     esac
+    if [ "$past_action" = 0 ]; then
+      case "$arg" in press | down | up | repeat) past_action=1 ;; esac
+      continue
+    fi
     key="${arg##*+}"
     [ -z "$key" ] && key=+
     lower=$(printf '%s' "$key" | tr '[:upper:]' '[:lower:]')
