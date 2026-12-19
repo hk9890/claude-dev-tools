@@ -733,7 +733,7 @@ if (typeof agent === 'function') {
     `(for a command-line application that exits on its own, the readiness check is "the process exits" and teardown is "none needed" — say so).\n` +
     `Keep each field to its own job — several agents follow this contract independently, and a field that carries someone else's content gets read past:\n` +
     `  - build_cmd: the one-time build or install step, if the project documents one. Empty when the app runs without one.\n` +
-    `  - start_cmd: the command that runs the application. A command, not a procedure.\n` +
+    `  - start_cmd: the command that runs the application. A command, not a procedure. Where the docs give a form that stays in the foreground while the application runs and one that detaches, take the foreground form: every process the start command leaves behind is ended with it.\n` +
     `  - version_check: a command printing which build is running (a version flag, a build stamp). Every iteration and confirm run runs this and reports the result, ` +
     `so a run cannot silently test two different builds and compare their findings. Empty only if the project exposes no such command.\n` +
     `  - isolation: how to exercise the app WITHOUT writing into the user's real data, when the project's own docs establish that risk and the way around it ` +

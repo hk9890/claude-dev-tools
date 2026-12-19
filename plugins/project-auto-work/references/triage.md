@@ -93,7 +93,7 @@ python3 "<PLUGIN>/libexec/triage-plan.py" --tool <tool> --out "<scratch>/triage"
   [--prs "<scratch>/prs.json"] [--pr-base "<pr-base>"]
 ```
 
-A fix agent starts each suite run of its proving check through `<guard>`, which records it in that run log. Pass `--prs` where `prs.json` was written, and `--pr-base` where it is not empty. Exit 1 or 2: relay
+Pass `--prs` where `prs.json` was written, and `--pr-base` where it is not empty. Exit 1 or 2: relay
 its stderr, stop the triage, and relay the items as `decision-split.md` describes. Exit 0 prints one JSON line, `<triage-args>`.
 
 ## 4. Fix, match and write bodies

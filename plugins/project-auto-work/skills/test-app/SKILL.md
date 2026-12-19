@@ -13,8 +13,8 @@ has a taskmgr store, file its items there.
 
 **This runs the application for real.** Every iteration launches it against whatever
 environment it is configured for and uses it as a user would — creating, changing, deleting
-and sending real data. The skill applies no safety constraints and cannot: it has no way to
-know what the app reaches. Point it at an environment whose data you can afford to lose.
+and sending real data. Beyond a memory limit and a time limit the skill applies no safety
+constraints and cannot: it has no way to know what the app reaches. Point it at an environment whose data you can afford to lose.
 
 ## Run the workflow
 
@@ -22,8 +22,8 @@ know what the app reaches. Point it at an environment whose data you can afford 
    the skill loads. It is absolute and install-correct — build every path below from it.
    `<guard>` is `<SKILL_DIR>/../../libexec/bounded-run.py` (plugin-root layout: `../..` is
    correct). It runs each application start under a memory limit and a time limit, and
-   needs Linux with a systemd user manager. Run `python3 "<guard>" probe`. Where it exits
-   non-zero, stop and relay the line it printed. Done when it prints `bounded-run: ok`.
+   needs Linux with a systemd user manager. Run `python3 "<guard>" probe`. Continue only
+   where it prints `bounded-run: ok`. Else stop and relay the line it printed.
 
 2. Parse `$ARGUMENTS` as `[low|medium|high|ultra] [focus-or-doc]`. Both are optional. A
    leading `low` | `medium` | `high` | `ultra` token is the **level**. Everything left is
@@ -80,12 +80,9 @@ know what the app reaches. Point it at an environment whose data you can afford 
    that failed, and every application start that ran outside the guard lands in
    `not_checked`.
 
-   Every application start runs through `<guard>` under a fixed time limit and memory
-   limit, set in the workflow, and is recorded in `<scratch>/runs.jsonl`.
-
-   When the workflow has returned or failed, and `<scratch>/runs.jsonl` exists, run
-   `python3 "<guard>" stop-all --log "<scratch>/runs.jsonl"` once, to end an application
-   that outlived its driver. Done when it prints how many runs it stopped.
+   When the workflow has returned or failed, end an application that outlived its driver:
+   `python3 "<guard>" stop-all --log "<scratch>/runs.jsonl"`. Done when it prints how many
+   runs it stopped.
 
 5. Relay the report. The workflow returns
    `{ report: { verdict, evidence_basis, headline, findings[], questions[], checked[], not_checked[], proposals[], stop_reason, report_markdown }, raw, … }`,
@@ -121,7 +118,9 @@ would find them:
 - **How to run it** — the start command, how to tell it is ready, how to stop it. This is a
   hard prerequisite. Undocumented, the run stops before launching anything and returns a
   `not-runnable` report naming exactly what to write down. There is no inference from
-  manifests, no project-type guessing, no fallback.
+  manifests, no project-type guessing, no fallback. Where the start command detaches, the
+  project documents a foreground form too: the guard ends every process that the start
+  command leaves behind.
 - **How to read its monitoring** — logs, metrics, traces, however this project exposes
   them. Optional. Without it the run still happens, but only surface behaviour is visible:
   the report is marked `surface-only` and says plainly that a failure swallowed into a log

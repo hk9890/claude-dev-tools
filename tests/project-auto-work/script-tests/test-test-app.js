@@ -679,6 +679,8 @@ async function main() {
     foreground.test(isolatedDriver) && foreground.test(isolatedConfirm));
   truthy('orchestration: the driver and the confirm agent report a start that another service manager runs',
     unbounded.test(isolatedDriver) && unbounded.test(isolatedConfirm));
+  truthy('orchestration: recon takes the foreground form of the start command',
+    /take the foreground form: every process the start command leaves behind is ended with it/.test(isolated.prompts[isolated.labels.indexOf('recon')] || ''));
   const outsideGuard = await runTest({ level: 'medium' }, {
     analyst: finding,
     driver: (i, prompt) => ({ ...launchedDriver(i, prompt), ...(i === 1 ? { unbounded_start: 'docker compose up -d' } : {}) }),

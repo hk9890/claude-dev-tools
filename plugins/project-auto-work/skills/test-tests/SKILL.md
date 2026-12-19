@@ -32,7 +32,7 @@ correct).
    ```
 
    Continue only where the second command prints `bounded-run: ok`. Else stop and relay
-   the line it printed: the audit starts no run that the guard cannot limit.
+   the line it printed.
 
 2. Parse `$ARGUMENTS` as `[low|medium|high|ultra] [path]`. Both are optional. A leading
    `low` | `medium` | `high` | `ultra` token is the **level**. Everything left is the
@@ -72,14 +72,8 @@ correct).
    runs in another session: show the user `<dir>` and the last write time of its run log
    (`stat -c '%y' "<dir>/runs.jsonl"`, of `<dir>` itself where it has none), and ask with
    `AskUserQuestion` (header "Leftover") whether to stop its runs and remove its
-   worktrees. `<dir>` itself stays, with the report of that run. On yes:
-
-   ```bash
-   python3 "<guard>" stop-all --log "<dir>/runs.jsonl"
-   git -C "<path>" worktree list --porcelain | sed -n 's|^worktree \(<dir>/.*\)|\1|p' \
-     | xargs -r -n1 git -C "<path>" worktree remove --force
-   git -C "<path>" worktree prune
-   ```
+   worktrees. `<dir>` itself stays, with the report of that run. On yes, run the first
+   block of step 6 with `<dir>` in place of `<scratch>`. On no, go on and leave it as it is.
 
    Done when the list command prints no line, or only dirs the user chose to keep.
 
@@ -152,9 +146,14 @@ correct).
      && echo "integrity: no drift" || echo "integrity: DRIFT"
    ```
 
-   On `integrity: DRIFT`: the audit edits only its worktrees, so the change came from a
-   defect of the run or from an edit made beside it. Tell the user each file that differs
-   between the `pre-` and `post-` files and how; what to restore is theirs to decide.
+   On `integrity: DRIFT`: the audit mutates only its worktrees, but the baseline and the
+   isolation probe run the suite in this tree. The change is a file the suite wrote, an
+   edit made beside the run, or a defect of the run. Tell the user each file that differs
+   between the `pre-` and `post-` files and how; what to restore is theirs to decide. Then
+   go on: the triage works from `<audited-head>` in worktrees of its own.
+
+   Done when `git -C "<path>" worktree list` shows no entry under `<scratch>`, the
+   integrity line is printed, and on `DRIFT` the user has the list of files.
 
 7. Relay the report. The workflow returns
    `{ report: { verdict, headline, scores, findings[], proposals[], … }, raw, … }`,
@@ -164,13 +163,13 @@ correct).
    really check X?" follow-up, **re-run the skill**; never answer from the report
    alone.
 
-   Where the report carries a site no test reaches, an `inconclusive` site, a
-   `runaway_mutants` count above zero, a component not audited or a coverage-truth probe
-   not run because its runs bypassed the guard, a coverage command proven to
-   under-report, or a unit test that fails once its environment is denied, the probe
-   behind it is in
-   [`references/how-the-audit-measures.md`](references/how-the-audit-measures.md). Read
-   it before you explain such a result or answer how the audit reached it.
+   Read [`references/how-the-audit-measures.md`](references/how-the-audit-measures.md)
+   before you explain one of these results or answer how the audit reached it:
+   - a site no test reaches, or an `inconclusive` site
+   - a `runaway_mutants` count above zero
+   - a component or a coverage-truth probe whose runs bypassed the guard
+   - a coverage command proven to under-report
+   - a unit test that fails once its environment is denied
 
 8. **Triage** — after the step-6 integrity check, never before it. Follow
    `<SKILL_DIR>/../../references/triage.md` (plugin-root layout: `../..` is correct)
@@ -182,7 +181,7 @@ correct).
 Where the workflow cannot launch, report that and stop: only the workflow audits. If
 `result` holds an object with `error` and no `report` (bad arguments, or the baseline
 agent died), relay the error verbatim, state that the audit did not run, and do not improvise
-findings — still run the step-6 integrity check. When the error carries `got`, the
+findings — still run all of step 6. When the error carries `got`, the
 run never started: surface `got.keys`, the arguments that arrived. A null `report`
 with no `error` means the abort-report or synthesis agent died: say so, and relay
 `abort_reason` where set, else `raw`, as not synthesized.
