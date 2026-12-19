@@ -70,7 +70,7 @@ Read `docs/RELEASING.md` in full and check that it covers each required section,
 
 ### 2. Verify Current Information
 
-**Execute the commands in RELEASING.md, except those that tag, push, publish or create a release.**
+**Execute the commands in RELEASING.md, with the exception that [Creation step 4](#4-verify-information) states.**
 
 Check that the build and every test suite still succeed, each version file still exists, and
 the release commands still match the project's scripts and CI workflows.
@@ -91,6 +91,6 @@ Apply approved updates.
 
 ### 6. Re-Verify
 
-Execute each command that step 5 added or changed, except commands that tag, push, publish or create a release: check those against the project, as in step 2. Check that each version file and workflow it added exists.
+Execute each command that step 5 added or changed, with the same exception as step 2, and check each changed release command against the project. Check that each version file and workflow it added exists.
 
 Mark the task complete only when each of these checks succeeds.
