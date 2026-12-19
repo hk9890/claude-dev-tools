@@ -129,6 +129,24 @@ class BoundedRunTest(unittest.TestCase):
         self.assertLess(line['elapsed'], 2.5)
         self.assertGreaterEqual(line['peak_mb'], 90)
 
+    def test_oom_kill_of_a_child_ends_the_run(self):
+        proc, line = self.bounded(['sh', '-c', '"$@"; sleep 10', 'sh', *MEMORY_HOG], seconds=15)
+        self.assertEqual((proc.returncode, line['verdict'], line['rc']), (137, 'oom', 137))
+        self.assertLess(line['elapsed'], 2.5)
+
+    def test_no_scope_ends_as_oom_kill(self):
+        # GNOME shows the user a notification for each unit that ends with this result.
+        seen = self.path('systemctl.out')
+        self.stub('systemctl', f'{shutil.which("systemctl")} "$@" | tee -a {seen}')
+        env = {**os.environ, 'PATH': f'{self.dir.name}:{os.environ["PATH"]}'}
+        for argv, memory in ((MEMORY_HOG, '100M'), (['true'], '4M')):
+            _, line = self.bounded(argv, memory=memory, env=env)
+            self.assertEqual(line['verdict'], 'oom')
+        with open(seen) as fh:
+            results = fh.read()
+        self.assertIn('success', results)
+        self.assertNotIn('oom-kill', results)
+
     def test_endless_loop_is_timeout(self):
         proc, line = self.bounded(['sh', '-c', 'while :; do :; done'], seconds=1)
         self.assertEqual((proc.returncode, line['verdict']), (124, 'timeout'))
@@ -284,11 +302,13 @@ class BoundedRunTest(unittest.TestCase):
             proc = guard('limits', *args)
             self.assertEqual((proc.returncode, proc.stdout), (0, expected), args)
 
-    def stub_systemd_run(self, body):
-        stub = self.path('systemd-run')
-        with open(stub, 'w') as fh:
+    def stub(self, name, body):
+        with open(self.path(name), 'w') as fh:
             fh.write(f'#!/bin/sh\n{body}\n')
-        os.chmod(stub, 0o755)
+        os.chmod(self.path(name), 0o755)
+
+    def stub_systemd_run(self, body):
+        self.stub('systemd-run', body)
         return {**os.environ, 'PATH': f'{self.dir.name}:{os.environ["PATH"]}'}
 
     def test_a_run_systemd_never_started_has_no_verdict_and_no_end_record(self):
@@ -302,6 +322,7 @@ class BoundedRunTest(unittest.TestCase):
     def test_a_limit_too_small_to_start_the_command_is_oom(self):
         proc, line = self.bounded(['true'], memory='4M')
         self.assertEqual((proc.returncode, line['verdict']), (137, 'oom'))
+        self.assertEqual(line['peak_mb'], 4)
         self.assertEqual([r['event'] for r in self.log_records()], ['start', 'end'])
 
     def test_probe_fails_where_the_scope_has_no_peak_memory(self):
