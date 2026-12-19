@@ -40,4 +40,7 @@ Common patterns: `package.json`, `pyproject.toml`, `Cargo.toml`, `VERSION`, `set
 
 ## Pre-release Versions
 
-For pre-release testing: `X.Y.Z-alpha.1`, `X.Y.Z-beta.1`, `X.Y.Z-rc.1`. Run every phase as for any other release, and where [Phase 7](release-workflow.md#phase-7--create-github-release) has you run `gh release create`, add `--prerelease` to it. Where CI creates the release, run `gh release view v<version> --json isPrerelease --jq .isPrerelease` after its pipeline succeeds, and where that prints `false`, run `gh release edit v<version> --prerelease`.
+For pre-release testing: `X.Y.Z-alpha.1`, `X.Y.Z-beta.1`, `X.Y.Z-rc.1`. Run every phase as for any other release, with two differences:
+
+- Bump only the version files. Every other version reference, the README's install instructions included, keeps the last stable version.
+- Where [Phase 7](release-workflow.md#phase-7--create-github-release) has you run `gh release create`, add `--prerelease` to it. Where CI creates the release, run `gh release view v<version> --json isPrerelease --jq .isPrerelease` after its pipeline succeeds, and where that prints `false`, run `gh release edit v<version> --prerelease`.

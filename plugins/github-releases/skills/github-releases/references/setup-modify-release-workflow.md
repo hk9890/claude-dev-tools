@@ -46,10 +46,11 @@ Write `docs/RELEASING.md` with confirmed information.
 
 ### 4. Verify Information
 
-Execute every documented command except those that tag, push, publish or create a release.
-Check those by reading them against the project's scripts and CI workflows, because running
-them cuts a release. A release guide nobody ran is worse than no guide, because the next
-release will trust it.
+Execute the documented build, test and lint commands, and the read-only commands that work
+before the next release exists. Check every other command, such as a version bump, tag, push,
+publish, release or rollback (`gh release delete`), by reading it against the project's scripts
+and CI workflows: running it changes the repository, a registry or a release. A release guide
+nobody checked is worse than no guide, because the next release will trust it.
 
 Check that the build produces its output, every test suite runs and passes, and each version
 file and CI workflow the guide names exists.
@@ -60,7 +61,7 @@ file and CI workflow the guide names exists.
 3. Update RELEASING.md with correct information
 4. Re-verify
 
-Mark the task complete only when every documented command outside that exception ran and succeeded, and each release command was checked against the project.
+Mark the task complete only when each command to execute ran and succeeded, and every other documented command was checked against the project.
 
 ## Update Process
 
@@ -70,10 +71,10 @@ Read `docs/RELEASING.md` in full and check that it covers each required section,
 
 ### 2. Verify Current Information
 
-**Execute the commands in RELEASING.md, with the exception that [Creation step 4](#4-verify-information) states.**
+**Execute or read each command in RELEASING.md, as [Creation step 4](#4-verify-information) says.**
 
 Check that the build and every test suite still succeed, each version file still exists, and
-the release commands still match the project's scripts and CI workflows.
+the commands you only read still match the project's scripts and CI workflows.
 
 ### 3. Detect Changes in Project
 
@@ -91,6 +92,6 @@ Apply approved updates.
 
 ### 6. Re-Verify
 
-Execute each command that step 5 added or changed, with the same exception as step 2, and check each changed release command against the project. Check that each version file and workflow it added exists.
+Execute or read each command that step 5 added or changed, as in step 2. Check that each version file and workflow it added exists.
 
 Mark the task complete only when each of these checks succeeds.

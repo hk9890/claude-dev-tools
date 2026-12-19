@@ -53,13 +53,13 @@ See [documentation-checklist.md](documentation-checklist.md) for the full checkl
 
 ## Phase 5 — Version bump
 
-Determine the new version using semver rules, and check that it is free: `git ls-remote origin refs/tags/v<version>` prints nothing, and `gh release view v<version>` reports "release not found". Where either finds it, ask the user for another version. Then update all version references in project files. Afterwards re-run the Phase 4 consistency check — now every reference must match the *release* version.
+Determine the new version using semver rules, and check that it is free: `git ls-remote origin refs/tags/v<version>` prints nothing, and `gh release view v<version>` reports "release not found". Where either finds it, ask the user for another version. Then update all version references in project files. Afterwards re-run the Phase 4 consistency check — now every reference must match the *release* version. For a pre-release, [Pre-release Versions](version-management.md#pre-release-versions) narrows both.
 
 See [version-management.md](version-management.md) for semver rules and which files to update.
 
 ## Phase 6 — Commit and push the version bump
 
-The tag must point at a commit that contains the version bump. Commit the Phase 5 changes and push them to the default branch before tagging:
+The tag must point at a commit that contains the version bump. Commit the Phase 5 changes and push them to the default branch before tagging. Where a tag pipeline reads the release notes from a file in the repository ([Phase 7](#phase-7--create-github-release)), write them into that file first and commit it with the bump:
 
 ```bash
 # Re-derive in case this runs in a fresh shell (same sequence as Phase 1)
@@ -97,12 +97,24 @@ git show "origin/$DEFAULT_BRANCH:<a version file>" | grep -q "<the release versi
 
 Gate 5 ran before the bump, so run [Gate 5](quality-gates.md#gate-5-ci-status) again on the bump commit before Phase 7 tags it. On the version-bump-PR path, first bring HEAD to that commit: `git checkout <default branch>`, then `git pull --ff-only origin <default branch>`. Its runs can take a minute to appear after the push: list again before you ask the user.
 
+Where the project has no CI, run Gates 2 to 4 once more on the bump commit instead, and treat a failure as Gate 5 says. Offer the user to run them on a clean checkout of that commit, which shows a dependency on files that only this checkout has.
+
 ## Phase 7 — Create GitHub release
 
 Read the project's CI config for a pipeline that a tag push starts and that creates the GitHub
-release. Where one exists, CI owns the release and its notes: run only
-`git tag v<version> && git push origin v<version>`, wait for its run to complete, and go to Phase 8
-once it succeeds. Where the pipeline's trigger matches another tag form, use that tag in place of
+release. Where one exists, CI creates the release, and the source of its notes decides who writes
+them:
+
+- CI generates them, for example with `--generate-notes`: write none.
+- CI reads them from a file in the repository: Phase 6 committed them.
+- CI reads them from the tag message: write them to a notes path as below, and tag with
+  `git tag -a v<version> --cleanup=whitespace -F "<the printed notes path>"`.
+- CI sets no notes: write them to a notes path as below, and once the run succeeds, add them with
+  `gh release edit v<version> --notes-file "<the printed notes path>"`.
+
+Then tag, with `git tag v<version>` unless the notes go into the tag message, run
+`git push origin v<version>`, and wait for the pipeline's run to complete. Once it succeeds, go to
+Phase 8. Where the pipeline's trigger matches another tag form, use that tag in place of
 `v<version>`, here and in every later command, after Phase 5's check that it is free.
 
 Where the run fails, show the user the failure. Once the user has fixed a cause outside the commit,

@@ -59,9 +59,7 @@ Report the failing runs to the user and hold the release, as [Gate 5](quality-ga
 
 ### No CI configured
 
-Gates 2 to 4 already ran the tests, build and lint locally. Record that the project has no CI and go on, as [Gate 5](quality-gates.md#gate-5-ci-status) says.
-
-Offer the user one optional check: the same gates on a clean checkout of the release commit, which shows a dependency on files that only this checkout has.
+Record that the project has no CI and go on, as [Gate 5](quality-gates.md#gate-5-ci-status) says. The local gates run again only on the version-bump commit ([Phase 6](release-workflow.md#phase-6--commit-and-push-the-version-bump)).
 
 ## Release Issues
 
