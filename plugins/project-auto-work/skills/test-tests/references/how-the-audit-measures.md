@@ -19,7 +19,7 @@ more:
 |---|---|---|
 | a test fails | the line executes | a blind spot: the tests run this code and pin none of the behavior the mutation changed |
 | the slice stays green, and a control throw on a line the tests do reach turns it red | no test executes the line | untested code — the fix is a new test, never a stronger one |
-| it will not compile, or the control throw stays green too | nothing | `inconclusive`, and it stays in the pessimistic half of the score |
+| it will not compile, the control throw stays green too, or the guard ends the run at a limit | nothing | `inconclusive`, and it stays in the pessimistic half of the score |
 
 The marker is a convenience, not the signal. Plenty of harnesses never echo it — a browser
 runner with no `pageerror` handler, anything that swallows a subprocess's stderr — so a red
@@ -39,6 +39,33 @@ could not prove them absent, and the pessimistic reading is the honest one.
 A throw needs no instrumentation, no coverage tooling and no install, and it behaves the
 same in any language. That is what keeps the audit portable now that nothing is read on
 trust.
+
+## Every run is bounded, and a runaway mutant measures nothing
+
+A mutant can make the code loop or allocate without end. So every run of the suite, a
+slice or a probe goes through the plugin's guard, `libexec/bounded-run.py`, which holds it
+to a time limit and a memory limit in a systemd scope and ends every process the run
+started. The limits come from a measured run: for the full suite the larger of the
+baseline and the workspace probe, which runs it in a fresh worktree, and each worker's first green run for its slice. The first run of each kind
+has no measurement, so it takes a fixed time limit and its whole memory share. The share is
+set once: half of the memory that was available at the baseline, divided by the number of
+runs at once. Only as many workers run at once as fit in it.
+
+The guard reaches only the processes a run starts. Where the test command hands its work to
+a container runtime, a build daemon or a system service, the baseline names it and the
+report lists it in `not_checked`: nothing bounds that work.
+
+Before a worker picks a mutation site it reads the whole enclosing function, and it leaves
+the exit condition of a loop, the base case of a recursion and the bound of a retry alone.
+A mutant whose run the guard still ends, at either limit, has the outcome **RUNAWAY**. The
+run says nothing about the tests, so the mutant leaves `kill_rate` on both sides, gets no
+throw probe, and is no finding. The report counts it in `scores.runaway_mutants`, and where
+a third of the mutants or more end so, the verdict is at most `adequate`.
+
+Each run writes a start and an end record to `runs.jsonl` in the scratch dir. After a
+worker or the coverage-truth probe returns, the audit looks up the label of each of its
+mutant runs there. Where a mutant run has no end record, nothing proves the run was
+bounded: the worker is reported as not audited, and the probe as not run.
 
 ## The coverage report is an optional input
 

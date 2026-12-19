@@ -9,7 +9,7 @@ correct. Placeholders:
 
 - `<PLUGIN>` — `<SKILL_DIR>/../..`
 - `<tool>` — `test-tests` or `test-app`
-- `<path>` and `<scratch>` — the skill's own
+- `<path>`, `<scratch>` and `<guard>` — the skill's own
 - `<audited-head>` — the commit the skill printed before the audit
 - `<output-file>` — the audit workflow's task output file
 
@@ -89,6 +89,7 @@ item is filed instead of fixed: the fix agent pushes to `origin`.
 python3 "<PLUGIN>/libexec/triage-plan.py" --tool <tool> --out "<scratch>/triage" \
   --result "<output-file>" --tasks "<scratch>/tasks.json" \
   --audited-head "<audited-head>" --current-head "<current-head>" --scope "<scope>" \
+  --guard "<guard>" --run-log "<scratch>/runs.jsonl" \
   [--prs "<scratch>/prs.json"] [--pr-base "<pr-base>"]
 ```
 

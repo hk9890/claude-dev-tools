@@ -25,6 +25,8 @@
 //   - evidenceBasis / stampBasis: the surface-only caveat cannot be dropped from a headline
 //   - the loop: ceiling, dry early-exit, leads becoming assigned flows, a driver that
 //     cannot launch, and the janitor that follows it
+//   - the resource guard: its path is validated, every driver and confirm prompt starts the
+//     application through it, and every janitor prompt ends its runs
 //   - the bad-args bailout returns the diagnostic error object without spawning agents
 //   - a dead synthesis agent returns an error whose raw keeps the mutating actions
 //   - a driver that dies or does not launch: the fallback document names its iteration
@@ -136,7 +138,7 @@ async function main() {
   ok('test-app.js exposes its pure helpers');
 
   // ── normalizeArgs ────────────────────────────────────────────────────────────
-  const good = normalizeArgs({ repoRoot: '/r', referencesDir: '/s/references' });
+  const good = normalizeArgs({ repoRoot: '/r', referencesDir: '/s/references', guard: '/p/libexec/bounded-run.py' });
   eq('normalizeArgs: a valid config carries no error', null, good.error);
   eq('normalizeArgs: level defaults to medium', 'medium', good.level);
   eq('normalizeArgs: an absent focus is empty, not an error', '', good.focus);
@@ -170,7 +172,15 @@ async function main() {
   truthy('normalizeArgs: a relative scratchDir is rejected before any evidence is written',
     /absolute path/.test(normalizeArgs({ repoRoot: '/r', referencesDir: '/s', scratchDir: '<SCRATCH>' }).error || ''));
   eq('normalizeArgs: an absolute scratchDir is accepted', null,
-    normalizeArgs({ repoRoot: '/r', referencesDir: '/s', scratchDir: '/tmp/x' }).error);
+    normalizeArgs({ repoRoot: '/r', referencesDir: '/s', guard: '/g.py', scratchDir: '/tmp/x' }).error);
+  truthy('normalizeArgs: a relative scratchDir is rejected where the guard is valid',
+    /scratchDir must be an absolute path/.test(normalizeArgs({ repoRoot: '/r', referencesDir: '/s', guard: '/g.py', scratchDir: '<SCRATCH>' }).error || ''));
+  truthy('normalizeArgs: a missing guard is rejected before any launch',
+    /guard must be an absolute path/.test(normalizeArgs({ repoRoot: '/r', referencesDir: '/s' }).error || ''));
+  truthy('normalizeArgs: an unsubstituted placeholder guard is rejected',
+    /guard must be an absolute path/.test(normalizeArgs({ repoRoot: '/r', referencesDir: '/s', guard: '<SKILL_DIR>/../../libexec/bounded-run.py' }).error || ''));
+  eq('normalizeArgs: the run log sits in the scratch dir', '/tmp/x/runs.jsonl',
+    normalizeArgs({ repoRoot: '/r', referencesDir: '/s', guard: '/g.py', scratchDir: '/tmp/x/' }).runLog);
   eq('normalizeArgs: the received keys are echoed for diagnosis',
     ['repoRoot', 'references_dir'], normalizeArgs({ repoRoot: '/r', references_dir: '/s' }).receivedKeys);
 
@@ -458,7 +468,7 @@ async function main() {
         const run = Number(o.label.split('-')[1]);
         if (opts.confirmDies && opts.confirmDies(run)) return null;
         if (opts.confirmNoLaunch && opts.confirmNoLaunch(run)) {
-          return { launched: false, reproduced: false, evidence: '', notes: 'port 8080 already in use', build_identity: 'n/a: did not start', teardown_ok: true };
+          return { launched: false, reproduced: false, evidence: '', notes: 'port 8080 already in use', build_identity: 'n/a: did not start', teardown_ok: true, unbounded_start: opts.confirmUnboundedStart };
         }
         const leaves = !!(opts.confirmLeavesRunning && opts.confirmLeavesRunning(run));
         return {
@@ -489,7 +499,7 @@ async function main() {
     };
     const { ret: r } = await load({
       agent,
-      args: { repoRoot: '/repo', referencesDir: '/s/references', scratchDir: '/tmp/sc', ...over },
+      args: { repoRoot: '/repo', referencesDir: '/s/references', guard: '/p/libexec/bounded-run.py', scratchDir: '/tmp/sc', ...over },
       log: () => {},
       phase: () => {},
     });
@@ -651,16 +661,63 @@ async function main() {
   const scoped = /stop only the test's processes\. Where the documented teardown stops only those, run it under the same isolation; otherwise stop the test's own processes directly/;
   truthy('orchestration: the driver and the confirm agent tear down only the test\'s processes',
     scoped.test(isolated.prompts[isolated.labels.indexOf('driver-1')] || '') && scoped.test(isolatedConfirm));
+  const guardRun = (label) => `python3 "/p/libexec/bounded-run.py" run --log "/tmp/sc/runs.jsonl" --label ${label} --time 1800 --memory 25% -- <start command>`;
+  const limitMeaning = (recordIn, limitNoteIn) => (p) =>
+    p.includes(`verdict=oom means the application went over the memory limit under the load you drove: the limit_mb in that line is the limit of this test, not of the application. It is evidence of a leak only where memory grew while you repeated the same action. verdict=timeout on a start command that is meant to end by itself is evidence of a hang. Record either line verbatim in ${recordIn}. `
+      + `verdict=timeout on an application that runs until it is stopped means only that your run outlasted the 1800 s limit: that is a limit of this test, and it goes in ${limitNoteIn} alone.`);
+  const driverLimit = limitMeaning('the observed field of the flow you were in, and in anomalies_noted', 'launch_notes');
+  const confirmLimit = limitMeaning('evidence', 'notes');
+  const foreground = /the guarded command must stay in the foreground for as long as the application runs\. Where the documented start command returns while the application runs on, use the foreground form the project documents; where it documents none, set launched=false and say that the start command detaches\./;
+  const unbounded = /hands the application to another service manager \(a container runtime, a system service\), the application runs outside the guard with no limit: name that service manager in unbounded_start\./;
+  const isolatedDriver = isolated.prompts[isolated.labels.indexOf('driver-1')] || '';
+  truthy('orchestration: the driver starts the application through the guard and reports a limit verdict as an observation',
+    isolatedDriver.includes(guardRun('iter-1')) && driverLimit(isolatedDriver)
+      && /Launch the application per the contract, through the resource guard/.test(isolatedDriver), isolatedDriver);
+  truthy('orchestration: the confirm agent starts the application through the guard',
+    isolatedConfirm.includes(guardRun('confirm-1')) && confirmLimit(isolatedConfirm), isolatedConfirm);
+  truthy('orchestration: the driver and the confirm agent keep the guarded start command in the foreground',
+    foreground.test(isolatedDriver) && foreground.test(isolatedConfirm));
+  truthy('orchestration: the driver and the confirm agent report a start that another service manager runs',
+    unbounded.test(isolatedDriver) && unbounded.test(isolatedConfirm));
+  truthy('orchestration: the isolation goes inside the guarded command, so the guard still reaches systemd',
+    [isolatedDriver, isolatedConfirm].every((p) => p.includes('inside the guarded command: -- env NAME=value <start command>')));
+  truthy('orchestration: the analyst knows that a verdict line and a time limit are of the test, not of the application',
+    /comes from the guard this test runs the application under, not from the application\. verdict=timeout on an application that runs until it is stopped is the time limit of this test, and no finding/.test(isolated.prompts[isolated.labels.indexOf('analyst-1')] || ''));
+  truthy('orchestration: an application that still runs is not read as a start that failed',
+    [isolatedDriver, isolatedConfirm].every((p) => /Where the guard command has ended and printed no verdict line, it started nothing/.test(p)));
+  truthy('orchestration: recon takes the foreground form of the start command',
+    /take the foreground form: every process the start command leaves behind is ended with it/.test(isolated.prompts[isolated.labels.indexOf('recon')] || ''));
+  const outsideGuard = await runTest({ level: 'medium' }, {
+    analyst: finding,
+    driver: (i, prompt) => ({ ...launchedDriver(i, prompt), ...(i === 1 ? { unbounded_start: 'docker compose up -d' } : {}) }),
+  });
+  eq('orchestration: an application another service manager started is in not_checked, once per run that reported it',
+    ['the memory limit and the time limit of iteration 1 — the application ran outside the resource guard, so nothing bounded it: docker compose up -d'],
+    ((outsideGuard.ret && outsideGuard.ret.report && outsideGuard.ret.report.not_checked) || []).filter((c) => /resource guard/.test(c)));
+  const outsideGuardNoLaunch = await runTest({ level: 'ultra' }, {
+    analyst: finding,
+    driver: (i, prompt) => (i === 2
+      ? { iteration: 2, launched: false, launch_notes: 'not ready', flows: [], teardown_ok: true, unbounded_start: 'docker compose up -d' }
+      : launchedDriver(i, prompt)),
+    confirmNoLaunch: (run) => run === 1, confirmUnboundedStart: 'systemctl start app',
+  });
+  eq('orchestration: a start outside the guard is in not_checked where the application then failed to launch',
+    ['the memory limit and the time limit of iteration 2 — the application ran outside the resource guard, so nothing bounded it: docker compose up -d',
+      'the memory limit and the time limit of confirm run 1 — the application ran outside the resource guard, so nothing bounded it: systemctl start app'],
+    ((outsideGuardNoLaunch.ret && outsideGuardNoLaunch.ret.report && outsideGuardNoLaunch.ret.report.not_checked) || []).filter((c) => /resource guard/.test(c)));
+  truthy('orchestration: the janitor ends the guarded runs of this test',
+    (isolated.prompts[isolated.labels.indexOf('janitor-1')] || '')
+      .includes('python3 "/p/libexec/bounded-run.py" stop-all --log "/tmp/sc/runs.jsonl"'));
   truthy('orchestration: the driver is told that "for real" means under the isolation',
     /under the isolation above, which is what "for real" means here/.test(isolated.prompts[isolated.labels.indexOf('driver-1')] || ''));
   const isolatedJanitor = isolated.prompts[isolated.labels.indexOf('janitor-1')] || '';
   truthy('orchestration: the janitor is given the start command and the isolation, and told to stop only the test instance',
     /Started with: taskmgr list/.test(isolatedJanitor) && /Isolation: APP_HOME=\/tmp\/scratch/.test(isolatedJanitor)
       && /Stop everything this test left running/.test(isolatedJanitor) && scoped.test(isolatedJanitor)
-      && /stop nothing, say so, and set still_running=true/.test(isolatedJanitor)
+      && /stop none of them, say so, and set still_running=true/.test(isolatedJanitor)
       && /anything the test's own commands started/.test(isolatedJanitor)
       && /Where the isolation leaves a location to choose, the test chose one under \S+: a process that uses a location there is the test's/.test(isolatedJanitor)
-      && /First check what is running: where nothing of the test's is, stop nothing/.test(isolatedJanitor), isolatedJanitor);
+      && /Then check what is running: where nothing of the test's is, stop nothing more/.test(isolatedJanitor), isolatedJanitor);
   // A driver that died in iteration 1 says nothing about the launch command.
   const firstDriverDies = await runTest({ level: 'medium' }, {
     analyst: finding, driver: (i, prompt) => (i === 1 ? null : launchedDriver(i, prompt)),

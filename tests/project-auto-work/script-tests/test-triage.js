@@ -9,6 +9,7 @@
 //   - normalizeArgs rejects relative paths, an unknown tool, and fixes for test-app
 //   - each fix agent's prompt names its own item and worktree, the proving check and the
 //     never-merge rule
+//   - both proving runs go through the guard, and the fix prompt names no bare run
 //   - a fix agent works in a detached worktree and pushes to origin, so no local branch is left
 //   - a failed fix gets a body written with its reason; a PR gets none
 //   - a dead fix agent is recorded as failed, not dropped
@@ -47,7 +48,7 @@ function eq(label, expected, actual) {
 }
 function truthy(label, value, detail) { if (value) ok(label); else bad(label, detail); }
 
-const GOOD = { repoRoot: '/repo', scratchDir: '/tmp/s', planDir: '/tmp/s/triage', tool: 'test-tests', fixes: [1, 2, 3], bodies: [4] };
+const GOOD = { repoRoot: '/repo', scratchDir: '/tmp/s', planDir: '/tmp/s/triage', guard: '/g/bounded-run.py', runLog: '/tmp/s/runs.jsonl', tool: 'test-tests', fixes: [1, 2, 3], bodies: [4] };
 
 // Workflow hooks: pipeline runs each item through its stages, parallel runs the thunks.
 const hooks = (agentImpl) => ({
@@ -69,6 +70,8 @@ const hooks = (agentImpl) => ({
     eq('valid args', null, h.normalizeArgs(GOOD).error);
     eq('string args parsed', [1, 2, 3], h.normalizeArgs(JSON.stringify(GOOD)).fixes);
     truthy('relative planDir rejected', /planDir must be an absolute path/.test(h.normalizeArgs({ ...GOOD, planDir: '<plan>' }).error));
+    truthy('missing guard rejected', /guard must be an absolute path/.test(h.normalizeArgs({ ...GOOD, guard: undefined }).error));
+    truthy('placeholder run log rejected', /runLog must be an absolute path/.test(h.normalizeArgs({ ...GOOD, runLog: '<scratch>/runs.jsonl' }).error));
     truthy('unknown tool rejected', /tool must be/.test(h.normalizeArgs({ ...GOOD, tool: 'x' }).error));
     truthy('test-app fixes rejected', /never fixed unattended/.test(h.normalizeArgs({ ...GOOD, tool: 'test-app' }).error));
     eq('non-integer item numbers dropped', [2], h.normalizeArgs({ ...GOOD, fixes: [0, 'x', 2] }).fixes);
@@ -78,6 +81,19 @@ const hooks = (agentImpl) => ({
     truthy('fix prompt names its item', fix.includes('/tmp/s/triage/item-2.json'));
     truthy('fix prompt names its worktree', fix.includes('/tmp/s/fix-2'));
     truthy('fix prompt demands the mutant fail the suite', /it MUST fail/.test(fix));
+    // A run of mutated code or of a new test can loop and take all memory of the machine.
+    const guardedRun = (label) => `Run \`python3 "/g/bounded-run.py" run --log /tmp/s/runs.jsonl --label fix-2-${label} --time <s> --memory <n>M -- bash -c '<test_cmd>'\``;
+    truthy('fix prompt runs the mutant through the guard', fix.includes(`${guardedRun('mutant')}: it MUST fail (verdict failed)`));
+    truthy('fix prompt runs the clean tree through the guard', fix.includes(`${guardedRun('clean')}: it MUST pass (verdict ok)`));
+    truthy('fix prompt names no bare run', !/Run test_cmd|timeout \d+/.test(fix) && (fix.match(/\bRun `/g) || []).length === 2);
+    truthy('fix prompt sizes the limits from the measured run and its memory share',
+      fix.includes('python3 "/g/bounded-run.py" limits --wall <context.wall_s> --peak-mb <context.peak_mb> --share-mb <context.share_mb>'));
+    truthy('fixes that run side by side share the memory',
+      h.fixPrompt(h.normalizeArgs({ ...GOOD, serial: false }), 2).includes('--peak-mb <context.peak_mb> --share-mb <context.share_mb divided by 3, rounded down>'));
+    truthy('fix prompt fails the step where the guard ended a run or cannot set limits',
+      /timeout and oom mean the guard ended the run at a limit, which fails this step/.test(fix) && /no verdict line and no end record started nothing, which fails this step/.test(fix));
+    truthy('fix prompt reads a run the shell tool moved to the background from the run log',
+      /wait for the end record of that label in \/tmp\/s\/runs\.jsonl/.test(fix) && /Each label runs once/.test(fix));
     truthy('fix prompt forbids merging', /Never merge the PR/.test(fix));
     truthy('fix prompt forbids skipping tests', /never skip, disable, quarantine/.test(fix));
     truthy('fix prompt counts a new file in the size limit', fix.includes('git diff --cached --numstat'));
