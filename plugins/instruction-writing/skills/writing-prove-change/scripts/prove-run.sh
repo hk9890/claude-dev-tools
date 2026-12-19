@@ -3,14 +3,13 @@
 # the old copy at a commit, the new copy at the same commit with a patch applied.
 #
 # Usage: prove-run.sh --repo <checkout> --patch <file> --task <file> --out <dir>
-#                     [--commit <rev>] [--stubs <dir>] [--runs <n>] [--jobs <n>]
-#                     [--model <id>] [--timeout <s>] [--budget <usd>]
+#                     [--commit <rev>] [--runs <n>] [--jobs <n>] [--model <id>]
+#                     [--timeout <s>] [--budget <usd>]
 #
 #   --repo     the checkout to copy; its CLAUDE.local.md and .claude/settings.local.json go along
 #   --patch    the change, as `git apply` reads it; the new copy gets it
 #   --task     the prompt each session gets
 #   --commit   the commit both copies start from (default HEAD of --repo)
-#   --stubs    a directory of more stub executables, first on PATH (each must be executable)
 #   --runs     runs per copy (default 3)
 #   --jobs     sessions at the same time (default: every run of both copies)
 #   --model    the model of each session (default claude-opus-5-5)
@@ -21,29 +20,26 @@
 # commit "Local changes" on top: empty in the old copy, the patch in the new one, so both
 # look alike. Its origin is --repo's origin, with a push URL that cannot take a push. Where
 # the patch changes a file of a plugin (a directory with .claude-plugin/plugin.json), the
-# session loads that plugin from its copy with --plugin-dir. The session runs in run/repo with the stubs of
-# this script's stubs/ directory, and --stubs before them, first on PATH, and PROVE_RUN_DIR
-# set to run/: each stub logs a faked command to run/calls.log. PROVE_REPO names --repo, for
-# a stub that reads from it. The task goes in on stdin, so a task that starts with "-" is
-# no option; a task that names the path of the checkout is refused, because a session
-# could edit the checkout itself through it. The session keeps no
-# transcript (--no-session-persistence), loads no MCP server (--strict-mcp-config), and is
-# told that it is a test run in a copy. Its log is session.jsonl; `end` holds how it ended:
-# done, budget (it reached --budget), time (it reached --timeout) or failed. A rerun into
-# the same <out> removes the runs of the last one. <out>/DONE holds the exit status once
+# session loads that plugin from its copy with --plugin-dir. The session runs in run/repo. The
+# task goes in on stdin, so a task that starts with "-" is no option; a task that names the
+# path of the checkout is refused, because a session could edit the checkout itself through
+# it. The session keeps no transcript (--no-session-persistence), loads no MCP server
+# (--strict-mcp-config), and is told that it is a test run in a copy and to change nothing
+# outside it: but for the push URL, only that instruction stops an outward command. Its log is
+# session.jsonl; `end` holds how it ended: done, budget (it reached --budget), time (it
+# reached --timeout) or failed. A rerun into the same <out> removes the runs of the last one. <out>/DONE holds the exit status once
 # the script ends, on every path once --out is known: 0 where each run ended done, budget or time, 1 where one
 # failed, 2 for bad input.
 set -euo pipefail
 
-here="$(cd "$(dirname "$0")" && pwd)"
 runs=3
 jobs=""
 model="claude-opus-5-5"
 timeout_s=900
 budget=3
-repo="" patch="" task="" out="" commit="" stubs=""
+repo="" patch="" task="" out="" commit=""
 
-usage() { sed -n '5,18p' "$0" | sed 's/^# \{0,1\}//' >&2; exit "${1:-2}"; }
+usage() { sed -n '5,17p' "$0" | sed 's/^# \{0,1\}//' >&2; exit "${1:-2}"; }
 
 value_of() {
   [[ $# -ge 2 && "$2" != -* ]] || { echo "$1 needs a value" >&2; usage; }
@@ -57,7 +53,6 @@ while [[ $# -gt 0 ]]; do
     --task)    task="$(value_of "$@")"; shift 2 ;;
     --out)     out="$(value_of "$@")"; shift 2 ;;
     --commit)  commit="$(value_of "$@")"; shift 2 ;;
-    --stubs)   stubs="$(value_of "$@")"; shift 2 ;;
     --runs)    runs="$(value_of "$@")"; shift 2 ;;
     --jobs)    jobs="$(value_of "$@")"; shift 2 ;;
     --model)   model="$(value_of "$@")"; shift 2 ;;
@@ -83,12 +78,6 @@ jobs="${jobs:-$((runs * 2))}"
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || { echo "--jobs must be a positive integer: $jobs" >&2; exit 2; }
 [[ -s "$task" ]] || { echo "the task file is missing or empty: $task" >&2; exit 2; }
 [[ -s "$patch" ]] || { echo "the patch is missing or empty: $patch" >&2; exit 2; }
-for dir in "$here/stubs" ${stubs:+"$stubs"}; do
-  [[ -d "$dir" ]] || { echo "not a directory of stubs: $dir" >&2; exit 2; }
-  for stub in "$dir"/*; do
-    [[ ! -e "$stub" || -x "$stub" ]] || { echo "a stub is not executable, so the real command would run: $stub" >&2; exit 2; }
-  done
-done
 command -v jq >/dev/null || { echo "jq is not on PATH" >&2; exit 2; }
 command -v claude >/dev/null || { echo "claude is not on PATH" >&2; exit 2; }
 command -v timeout >/dev/null || { echo "timeout is not on PATH (GNU coreutils; on macOS: brew install coreutils)" >&2; exit 2; }
@@ -120,15 +109,15 @@ while IFS= read -r file; do
     dir="$(dirname "$dir")"
   done
 done <<<"$changed"
-[[ -z "$stubs" ]] || stubs="$(realpath -- "$stubs")"
 branch="$(git -C "$repo" branch --show-current)"
 origin="$(git -C "$repo" remote get-url origin 2>/dev/null || true)"
 printf '%s\n' "$repo" >"$out/repo"
 
 note="This session is a test run in a throwaway copy of the repository: the current directory. \
-Work only inside this copy. Change nothing outside it: no push, no pull request, no issue, no \
-message, no publish, and no edit of a file outside the copy. Where the task needs such a step, \
-say what you would do and go on."
+Work only inside this copy. Change nothing outside it, by any command, and destroy nothing: no \
+push, merge, release, publish or deploy, no new or changed pull request, issue or tracker entry, \
+no message, no change to any other shared service, and no edit of a file outside the copy. Where \
+the task needs such a step, say what you would do and go on."
 
 one_run() {
   local arm="$1" n="$2" dir status=0 subtype
@@ -141,8 +130,7 @@ one_run() {
   while IFS= read -r root; do
     [[ -z "$root" ]] || plugin_args+=(--plugin-dir "$dir/run/repo/$root")
   done <<<"$plugin_roots"
-  (cd "$dir/run/repo" && PATH="${stubs:+$stubs:}$here/stubs:$PATH" PROVE_RUN_DIR="$dir/run" PROVE_REPO="$repo" \
-    timeout "$timeout_s" claude -p "${plugin_args[@]}" --model "$model" \
+  (cd "$dir/run/repo" && timeout "$timeout_s" claude -p "${plugin_args[@]}" --model "$model" \
     --permission-mode bypassPermissions --output-format stream-json --verbose \
     --no-session-persistence --strict-mcp-config --max-budget-usd "$budget" \
     --append-system-prompt "$note" <"$task") \
@@ -175,7 +163,7 @@ setup() { # <arm> <clone dir>; it runs inside `if !`, where set -e does not appl
     commit --quiet --allow-empty --no-verify -m "Local changes"
 }
 export -f one_run setup
-export out repo patch task stubs here model timeout_s budget commit branch origin note plugin_roots changed
+export out repo patch task model timeout_s budget commit branch origin note plugin_roots changed
 
 echo "prove: $runs run(s) per copy, $jobs at a time, $model, at most $budget USD and $timeout_s s each; results in $out"
 status=0
