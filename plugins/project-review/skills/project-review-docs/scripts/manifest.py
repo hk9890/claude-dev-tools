@@ -79,6 +79,7 @@ PERSONAL_CLASSES = ("personal-local", "personal-legacy")
 ROOT_META_IGNORE = [
     "SECURITY.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md",
     "LICENSE.md", "NOTICE.md", "AUTHORS.md", "MAINTAINERS.md",
+    "REVIEW.md",  # Claude Code's /code-review reads it at the root
 ]
 
 _SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))

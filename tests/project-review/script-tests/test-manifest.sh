@@ -104,7 +104,7 @@ test_classification() {
   printf '# Personal\n\nMy sandbox URL. See [scratch](../scratch.md).\n' > "$dir/CLAUDE.local.md"
   printf '# Personal\n' > "$dir/docs/CLAUDE.local.md"
   local base_dir; base_dir=$(make_fixture)
-  local base; base=$("$SCRIPT" "$base_dir"); rm -rf "$base_dir"
+  local base; base=$("$SCRIPT" "$base_dir")
   local out; out=$("$SCRIPT" "$dir")
   local readme; readme=$(json_val "$out" "[f['classification'] for f in d['files'] if f['path']=='README.md'][0]")
   assert_eq "classify: README = canonical-root" "canonical-root" "$readme"
@@ -114,6 +114,10 @@ test_classification() {
   assert_eq "classify: docs/DOCUMENTING.md = canonical" "canonical" "$documenting"
   local notes; notes=$(json_val "$out" "[f['classification'] for f in d['files'] if f['path']=='docs/NOTES.md'][0]")
   assert_eq "classify: docs/NOTES.md = non-standard" "non-standard" "$notes"
+  printf '# Review\n\nReport each missing test.\n' > "$base_dir/REVIEW.md"
+  local review; review=$(json_val "$("$SCRIPT" "$base_dir")" "[f['classification'] for f in d['files'] if f['path']=='REVIEW.md'][0]")
+  rm -rf "$base_dir"
+  assert_eq "classify: root REVIEW.md = meta" "meta" "$review"
   local personal; personal=$(json_val "$out" "[f['classification'] for f in d['files'] if f['path']=='CLAUDE.local.md'][0]")
   assert_eq "classify: CLAUDE.local.md = personal-local" "personal-local" "$personal"
   local nested; nested=$(json_val "$out" "[f['classification'] for f in d['files'] if f['path']=='docs/CLAUDE.local.md'][0]")
