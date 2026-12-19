@@ -3,7 +3,7 @@ import type { EngineInterface, Register, ToolCheckResult } from 'claude-code'
 const OPENS_WINDOW =
   "This command opens a browser window on the user's screen, and web-dev runs every browser of its own headless. Where the app needs the user's own sign-in, use the user's Chrome through the chrome-devtools MCP tools, in a tab you open in the background."
 const DEVTOOLS_WINDOW =
-  'This chrome-devtools command opens a visible Chrome on the user\'s screen, or attaches to one that runs. Start it as `chrome-devtools start --headless --isolated --performanceCrux=false`.'
+  'This chrome-devtools command opens a visible Chrome on the user\'s screen, or attaches to one that runs. Start it as `chrome-devtools start --sessionId=<your session id> --headless --isolated --performanceCrux=false`, with the same --sessionId on each later call.'
 const BROWSER_WINDOW =
   'This command opens a browser window on the user\'s screen. Start the browser with `--headless=new`, or drive the page with playwright-cli.'
 const LIGHTHOUSE_HEADED =
