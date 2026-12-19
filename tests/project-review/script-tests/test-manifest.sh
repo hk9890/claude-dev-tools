@@ -104,7 +104,7 @@ test_classification() {
   printf '# Personal\n\nMy sandbox URL. See [scratch](../scratch.md).\n' > "$dir/CLAUDE.local.md"
   printf '# Personal\n' > "$dir/docs/CLAUDE.local.md"
   local base_dir; base_dir=$(make_fixture)
-  local base; base=$("$SCRIPT" "$base_dir"); rm -rf "$base_dir"
+  local base; base=$("$SCRIPT" "$base_dir")
   local out; out=$("$SCRIPT" "$dir")
   local readme; readme=$(json_val "$out" "[f['classification'] for f in d['files'] if f['path']=='README.md'][0]")
   assert_eq "classify: README = canonical-root" "canonical-root" "$readme"
@@ -114,6 +114,10 @@ test_classification() {
   assert_eq "classify: docs/DOCUMENTING.md = canonical" "canonical" "$documenting"
   local notes; notes=$(json_val "$out" "[f['classification'] for f in d['files'] if f['path']=='docs/NOTES.md'][0]")
   assert_eq "classify: docs/NOTES.md = non-standard" "non-standard" "$notes"
+  printf '# Review\n\nReport each missing test.\n' > "$base_dir/REVIEW.md"
+  local review; review=$(json_val "$("$SCRIPT" "$base_dir")" "[f['classification'] for f in d['files'] if f['path']=='REVIEW.md'][0]")
+  rm -rf "$base_dir"
+  assert_eq "classify: root REVIEW.md = meta" "meta" "$review"
   local personal; personal=$(json_val "$out" "[f['classification'] for f in d['files'] if f['path']=='CLAUDE.local.md'][0]")
   assert_eq "classify: CLAUDE.local.md = personal-local" "personal-local" "$personal"
   local nested; nested=$(json_val "$out" "[f['classification'] for f in d['files'] if f['path']=='docs/CLAUDE.local.md'][0]")
@@ -426,6 +430,24 @@ test_private_root() {
   assert_eq "private: the import matches through a symlinked checkout path" "True" "$(json_val "$out" "d['claude_md']['canonical']")"
   rm -rf "$dir" "$dir-link"
 }
+test_private_hidden_agents_md() {
+  local dir; dir=$(make_private_fixture)
+  local parent; parent=$(dirname "$dir")
+  rm -f "$parent/CLAUDE.md"
+  mkdir -p "$parent/.claude"
+  printf '# rules\n' > "$parent/AGENTS.md"
+  printf '# rules\n' > "$parent/.claude/AGENTS.md"
+  printf '@%s/AGENTS.md\n@AGENTS.md\n' "$dir" > "$parent/CLAUDE.local.md"
+  local out; out=$("$SCRIPT" "$dir")
+  assert_eq "private: a hidden AGENTS.md of the parent is non-canonical" "False True" "$(json_val "$out" "str(d['claude_md']['canonical']) + ' ' + str('lacks @.claude/AGENTS.md,' in d['claude_md']['detail'])")"
+  printf '@.claude/AGENTS.md\n' >> "$parent/CLAUDE.local.md"
+  assert_eq "private: each AGENTS.md of the parent imported is canonical" "True" "$(json_val "$("$SCRIPT" "$dir")" "d['claude_md']['canonical']")"
+  printf '@%s/AGENTS.md\n' "$dir" > "$parent/CLAUDE.local.md"
+  printf '@AGENTS.md\n' > "$parent/CLAUDE.md"
+  assert_eq "private: beside a CLAUDE.md of the parent the one import is canonical" "True" "$(json_val "$("$SCRIPT" "$dir")" "d['claude_md']['canonical']")"
+  rm -rf "$parent"
+}
+
 test_private_relative_import() {
   local dir; dir=$(make_private_fixture)
   printf '@my-notes/AGENTS.md\n' > "$dir/CLAUDE.local.md"
@@ -460,6 +482,7 @@ test_routes
 test_brief
 test_text
 test_private_root
+test_private_hidden_agents_md
 test_private_relative_import
 
 echo ""

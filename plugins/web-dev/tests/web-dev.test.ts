@@ -248,7 +248,7 @@ const ALLOWED = [
   'playwright-cli -s=claude-s1 video-start demo.webm --size=1280x720',
   'playwright-cli --help',
   'playwright-cli list',
-  'chrome-devtools start --headless --isolated --performanceCrux=false',
+  'chrome-devtools start --sessionId=0b9f6c1e-1c1d-4c39-9a55-3f1f0a6f2f11 --headless --isolated --performanceCrux=false',
   'chrome-devtools start --autoConnect=false',
   'chrome-devtools navigate_page 1 --url http://localhost:4173',
   'lighthouse http://localhost:4173 --only-categories=performance --chrome-flags="--headless=new" --output=json',
