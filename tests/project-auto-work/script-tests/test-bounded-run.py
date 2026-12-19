@@ -176,6 +176,10 @@ class BoundedRunTest(unittest.TestCase):
         proc = guard(*self.run_args(['cat']), input='piped\n')
         self.assertEqual(proc.stdout.splitlines()[0], 'piped')
 
+    def test_verdict_has_its_own_line_after_output_with_no_line_break(self):
+        proc, _ = self.bounded(['printf', 'abc'])
+        self.assertEqual(proc.stdout.splitlines()[0], 'abc')
+
     def test_log_has_a_start_and_an_end_record(self):
         self.bounded(['sh', '-c', 'exit 3'], label='mutant 1', seconds=4, memory='120M')
         start, end = self.log_records()

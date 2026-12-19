@@ -256,7 +256,8 @@ def run(args):
     peak_mb = math.ceil(measured['peak_bytes'] / MIB)
     append_record(args.log, event='end', label=args.label, unit=unit, verdict=verdict, rc=rc,
                   wall_s=round(wall_s, 2), peak_mb=peak_mb, limit_mb=limit_mb)
-    print(f'bounded-run: verdict={verdict} rc={rc} wall_s={wall_s:.2f} peak_mb={peak_mb} '
+    # The command's output can end with no line break.
+    print(f'\nbounded-run: verdict={verdict} rc={rc} wall_s={wall_s:.2f} peak_mb={peak_mb} '
           f'limit_s={args.time} limit_mb={limit_mb} label={args.label}')
     return exit_code
 
