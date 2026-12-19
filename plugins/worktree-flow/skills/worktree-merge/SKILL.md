@@ -46,7 +46,7 @@ Then `ExitWorktree` with `action: "remove"` and `discard_changes: true`: without
 
 Where git refuses because the worktree is locked, read the lock reason on its `locked` line in `git worktree list --porcelain`. Where the reason names the id of an agent this session started, that agent has returned, and `git -C <worktree> status --porcelain` prints nothing, run `git worktree remove -f -f <worktree>` from the main checkout. For any other lock, ask the user whether to keep the worktree or remove it.
 
-Done when the worktree is gone, or kept with its reason on the user's word, and each of the user's files is copied or dropped.
+Done when the worktree is gone and each of the user's files is copied or dropped, or the worktree is kept with its reason on the user's word.
 
 ## 4. Update the default branch
 
@@ -64,9 +64,9 @@ fi
 
 Where the fast-forward stops because untracked or ignored files of the main checkout would be overwritten, compare each file git names: it is the same where `git hash-object <path>` prints what `git rev-parse <remote>/<default>:<path>` prints. Remove each one that is the same. For each one that differs, name it and ask the user whether to move it to `<path>.orig`; move it on a yes. Once no named file is left, run the whole block above again, so that it prints the `fast-forward from` line; where one is left, `<default>` stays behind.
 
-`ExitWorktree` with `remove` can have deleted the PR's local branch with the worktree: delete it where `git branch --list <branch>` still prints it, with the name the worktree's branch had, which can differ from the PR's head branch (`-D` after a squash or rebase merge). Delete its remote branch where it still exists. The dependencies were installed in the removed worktree only: where the fast-forward ran and the PR's files or `git diff --name-only <recorded> HEAD` hold a dependency manifest, lockfile or tool-version pin, run the project's install step, and nothing else of its setup, in the main checkout. `<recorded>` is the commit the `fast-forward from` line printed.
+Where step 3 kept the worktree, keep its local branch too: git refuses to delete a branch that is checked out. Else `ExitWorktree` with `remove` can have deleted the PR's local branch with the worktree: delete it where `git branch --list <branch>` still prints it, with the name the worktree's branch had, which can differ from the PR's head branch (`-D` after a squash or rebase merge). Delete its remote branch where it still exists. The dependencies were installed in the removed worktree only: where the fast-forward ran and the PR's files or `git diff --name-only <recorded> HEAD` hold a dependency manifest, lockfile or tool-version pin, run the project's install step, and nothing else of its setup, in the main checkout. `<recorded>` is the commit the `fast-forward from` line printed.
 
-Done when `<default>` is at `<remote>/<default>`, or git refused with its reason and each file it names, the merged branches are deleted, and the install ran, is not needed, or is left to the user.
+Done when `<default>` is at `<remote>/<default>`, or git refused with its reason and each file it names, the merged branches are deleted, except the local branch of a kept worktree, and the install ran, is not needed, or is left to the user.
 
 ## 5. Close the resolved issues
 
