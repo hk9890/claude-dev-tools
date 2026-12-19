@@ -110,9 +110,18 @@ accuracy — it buries the procedure it exists to document, and the next reader 
 that mattered. Judge it by naming the spans you would cut, so the claim is falsifiable rather than a
 verdict on the file's feel.
 
-The test for each line: **an agent acts differently without it, and nothing the agent reads before
-acting — code, source comment, test, `--help`, task-runner description — already tells it.**
-A line that is true and anchored can still fail it.
+The test for each line has two parts, and a line that is true and anchored can still fail either:
+
+- **It changes what the agent does.** An agent acts differently without it, and nothing the agent
+  reads before acting — code, source comment, test, `--help`, task-runner description — already
+  tells it. A check that fails on a breach and names the fix — a test, a linter rule, a script —
+  tells it too.
+- **It earns its reach.** The doc loads on every task of its kind, so a typical task of that kind
+  needs the line, or a change anywhere can break what it guards with no check to say so. A line
+  that only one feature, one rare job or one past finding needs goes where that one reader meets
+  it: a comment at the code it guards, a decision record for a choice, or a doc of its own behind
+  a route that fires only for that work. A route in `AGENTS.md` and a decision in
+  `docs/DOCUMENTING.md` pass: each serves one case by its contract.
 
 Replace a hand-written list of files, functions or tests with the search expression that finds
 them: the list goes stale when the code grows, the expression does not. Write each expression so
@@ -169,5 +178,5 @@ set's version of sediment is the routing file swelling into a handbook.
 3. The change is an **edit, not an append** — it names what the new text replaces, or says why
    nothing is superseded. Rounds of pure addition are each locally reasonable and leave the doc set
    permanently longer.
-4. Every line you added passes the *Cache* rule of
+4. Every line you added passes the *Economy* test, its reach included, and the *Cache* rule of
    [`../../../references/writing-hygiene.md`](../../../references/writing-hygiene.md).

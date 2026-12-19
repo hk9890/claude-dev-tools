@@ -107,10 +107,13 @@ workflow returns a structured report; relay it, then apply what the user approve
    - The read-review reads the live working tree, so it audits your uncommitted doc edits,
      not `HEAD`.
 
-5. Relay the report. The workflow returns `{ report: { verdict, headline, findings[], … }, raw, … }`,
+5. Relay the report. The workflow returns `{ report: { verdict, headline, findings[], … }, sizes, growth_base, raw, … }`,
    under `result` in its task output file — surface `.report`, and do not re-derive it beyond the code read below.
    `raw.not_reviewed` names any file no review agent reported back on; when it is
-   non-empty, say which files went unreviewed, whatever the report says. Each finding is tagged `settled`
+   non-empty, say which files went unreviewed, whatever the report says. Show `sizes` as a table:
+   each file the standard gives a size limit, its bytes now and on `growth_base.date` (`bytes_then`,
+   null where git holds no size from then), its limit, and its bytes after the cuts the findings
+   propose, an estimate; name each file still over its limit after those cuts. Each finding is tagged `settled`
    or `open` — read `<SKILL_DIR>/../../references/decision-split.md`
    for what those mean and how to relay them (the plugin-root layout applies, so
    `../..` is correct here). For a "did you really check X?" follow-up, **re-run
@@ -141,8 +144,8 @@ workflow returns a structured report; relay it, then apply what the user approve
    "The docs audit" is what was reviewed.
 
    Done when each open finding that turns on a fact in the code carries the recommendation
-   that fact picks, every open item has been put to the user, and the settled batch has been
-   named.
+   that fact picks, the size table is shown and each file still over its limit after the cuts is
+   named, every open item has been put to the user, and the settled batch has been named.
 
 6. Apply what the user approved. After the user's reply, call the Skill tool with
    `instruction-writing:writing-project-docs`, even where it loaded earlier in this session,
