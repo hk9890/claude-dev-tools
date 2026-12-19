@@ -76,6 +76,26 @@ test_existing_notes() {
   assert_eq "notes: .worktreeinclude keeps its line" "other.env|CLAUDE.local.md" "$(paste -sd'|' "$dir/.worktreeinclude")"
 }
 
+test_repository_agents_md() {
+  local dir; dir=$(make_repo)
+  run_in "$dir" >/dev/null
+  printf '# rules\n' > "$dir/AGENTS.md"
+  run_bare "$dir" >/dev/null
+  assert_eq "AGENTS.md only: a rerun adds its import" "@$dir/my-notes/AGENTS.md|@AGENTS.md" "$(grep -v '^$' "$dir/CLAUDE.local.md" | paste -sd'|')"
+  run_bare "$dir" >/dev/null
+  assert_eq "AGENTS.md only: the import is added once" "1" "$(grep -cx '@AGENTS.md' "$dir/CLAUDE.local.md")"
+
+  local claude_md
+  for claude_md in CLAUDE.md .claude/CLAUDE.md; do
+    dir=$(make_repo)
+    mkdir -p "$dir/.claude"
+    printf '# rules\n' > "$dir/AGENTS.md"
+    printf '@AGENTS.md\n' > "$dir/$claude_md"
+    run_in "$dir" >/dev/null
+    assert_eq "AGENTS.md beside $claude_md: only the private import" "@$dir/my-notes/AGENTS.md" "$(cat "$dir/CLAUDE.local.md")"
+  done
+}
+
 test_not_ignored() {
   local dir; dir=$(make_repo)
   printf 'CLAUDE.local.md\n.worktreeinclude\n' > "$SANDBOX/ignore"
@@ -192,6 +212,7 @@ test_outside_git
 test_setup
 test_name_needed
 test_existing_notes
+test_repository_agents_md
 test_not_ignored
 test_worktreeinclude_excluded
 test_refusals

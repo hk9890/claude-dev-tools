@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Set up the private layout of the standard in the git checkout of the current directory:
 # <folder>/ with AGENTS.md and docs/ as a local git repository, the absolute import in
-# CLAUDE.local.md, and CLAUDE.local.md in .worktreeinclude. Writes only what is absent,
+# CLAUDE.local.md, beside @AGENTS.md where only CLAUDE.local.md would keep Claude Code from
+# reading the repository's own, and CLAUDE.local.md in .worktreeinclude. Writes only what is absent,
 # prints one line per file, and exits 1 without writing where a check fails.
 #
 # Usage: private-setup.sh [<folder>]
@@ -77,7 +78,10 @@ if [[ "$include_done" == no ]] && ! git check-ignore -q --no-index .worktreeincl
   echo "added   .worktreeinclude to $exclude"
 fi
 
-import="@$top/$folder/AGENTS.md"
+imports=("@$top/$folder/AGENTS.md")
+# Claude Code reads AGENTS.md by itself only where no CLAUDE.md and no CLAUDE.local.md exists.
+# Relative, so a worktree loads its own copy.
+if [[ -f AGENTS.md && ! -e CLAUDE.md && ! -e .claude/CLAUDE.md ]]; then imports+=("@AGENTS.md"); fi
 
 mkdir -p "$folder/docs"
 if [[ -f "$folder/AGENTS.md" ]]; then
@@ -105,15 +109,17 @@ else
   echo "created $folder/.git (local, no remote)"
 fi
 
-if [[ ! -f CLAUDE.local.md ]]; then
-  printf '%s\n' "$import" > CLAUDE.local.md
-  echo "created CLAUDE.local.md"
-elif has_line CLAUDE.local.md "$import"; then
-  echo "kept    CLAUDE.local.md"
-else
-  printf '\n%s\n' "$import" >> CLAUDE.local.md
-  echo "added   the import to CLAUDE.local.md"
-fi
+for import in "${imports[@]}"; do
+  if [[ ! -f CLAUDE.local.md ]]; then
+    printf '%s\n' "$import" > CLAUDE.local.md
+    echo "created CLAUDE.local.md with $import"
+  elif has_line CLAUDE.local.md "$import"; then
+    echo "kept    $import in CLAUDE.local.md"
+  else
+    printf '\n%s\n' "$import" >> CLAUDE.local.md
+    echo "added   $import to CLAUDE.local.md"
+  fi
+done
 
 if [[ "$include_done" == yes ]] || has_line .worktreeinclude CLAUDE.local.md /CLAUDE.local.md; then
   echo "kept    .worktreeinclude"

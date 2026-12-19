@@ -196,7 +196,7 @@ The same set for a repository the user cannot commit to, kept in files git never
 
 | File | Holds |
 |---|---|
-| `CLAUDE.local.md` | the line `@<absolute path of the checkout>/<private>/AGENTS.md`, beside any personal notes. Absolute, because a worktree gets a copy of this file and a relative import there resolves inside the worktree, which has no `<private>/` |
+| `CLAUDE.local.md` | the line `@<absolute path of the checkout>/<private>/AGENTS.md`, beside any personal notes. Absolute, because a worktree gets a copy of this file and a relative import there resolves inside the worktree, which has no `<private>/`. Where the repository has an `AGENTS.md` and no `CLAUDE.md`, also the line `@AGENTS.md`: a `CLAUDE.local.md` keeps Claude Code from reading `AGENTS.md` by itself |
 | `.worktreeinclude` | the line `CLAUDE.local.md`, so each worktree Claude Code creates gets the import. A committed one that already lists it does the job |
 | `<private>/AGENTS.md` | the routing, under the `AGENTS.md` contract. The one required file |
 | `<private>/docs/<TOPIC>.md` | the topic docs, under the canonical names and contracts |
