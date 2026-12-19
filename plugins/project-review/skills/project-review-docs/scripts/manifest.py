@@ -47,7 +47,7 @@ import sys
 # ---------------------------------------------------------------------------
 # Canonical doc taxonomy. A new canonical doc has to be
 # registered in three plugins; see "Adding a canonical doc" in the
-# claude-dev-tools repo's docs/CODING.md.
+# claude-dev-tools repo's docs/MARKETPLACE.md.
 # ---------------------------------------------------------------------------
 
 CANONICAL_ROOT = ["README.md", "AGENTS.md", "CLAUDE.md"]  # required at repo root
