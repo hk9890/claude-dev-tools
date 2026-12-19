@@ -36,7 +36,8 @@ function normalizeArgs(raw) {
   const badPath = paths.find(p => !isRepoPath(p))
   if (badPath !== undefined) return { error: `not a repository path: ${JSON.stringify(badPath)}` }
   const changes = Array.isArray(a.changes) ? a.changes : []
-  if (changes.length) {
+  if (a.changes !== undefined) {
+    if (!changes.length) return { error: 'changes holds no finding' }
     if (audit.length) return { error: 'give audit or changes, not both' }
     if (!/^[0-9a-f]{7,40}$/.test(a.head)) return { error: `head must be the commit the audit returned: ${JSON.stringify(a.head)}` }
     const badChange = changes.find(c => !c || !/^F\d+-\d+$/.test(c.id) || typeof c.summary !== 'string' || !SAFE_PATH.test(c.patch) || !Array.isArray(c.files) || !['auto', 'user'].includes(c.owner))
@@ -279,6 +280,7 @@ Make the edit this finding asks for, in a scratch copy, and write it as a patch:
 2. Make the smallest edit that fixes the finding, in ${dir}/tree only, as the audit proposes where it proposes one.
 3. \`git -C ${dir}/tree add -A && git -C ${dir}/tree diff --cached --binary > ${dir}/change.patch\`, then \`rm -rf ${dir}/tree\`. Where the diff is empty, ok is false. files are the paths it changes.`, { label: `edit:${id}`, phase: 'Prepare', schema: EDIT })
           if (!edit || !edit.ok) { failed.push({ id, location: finding.location, reason: edit ? `no edit: ${edit.reason}` : 'the edit failed' }); return }
+          if (!SAFE_PATH.test(edit.patch) || !edit.files.length || !edit.files.every(isRepoPath)) { failed.push({ id, location: finding.location, reason: `the edit has no usable patch or file list: ${edit.patch} ${edit.files.join(' ')}` }); return }
           findings.push({ id, summary: `${finding.location}: ${edit.summary}`, kind: verify.kind, reason: verify.reason, owner: verify.owner, ownerReason: verify.ownerReason || '', patch: edit.patch, files: edit.files })
         }))
       })

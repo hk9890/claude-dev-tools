@@ -157,19 +157,21 @@ function stubRuntime(answers, runArgs) {
   const finding = (location) => ({ location, evidence: 'e', pattern: '1a', why: 'w', confidence: 'High', action: 'remove', change: '-x' });
   const auditRt = stubRuntime({
     prepare: { head: 'abcdef1', patch: '', files: [], summary: 'audit' },
-    audit: { findings: [1, 2, 3, 4, 5].map((n) => finding(`a.md:${n}`)) },
+    audit: { findings: [1, 2, 3, 4, 5, 6].map((n) => finding(`a.md:${n}`)) },
     'verify:F1-1': { real: true, reason: 'r', kind: 'reading', owner: 'auto' },
     'verify:F1-2': { real: false, reason: 'needed', kind: 'reading', owner: 'auto' },
     'verify:F1-3': { real: true, reason: 'r', kind: 'behaviour', owner: 'user', ownerReason: 'a command name' },
     'verify:F1-4': null,
     'verify:F1-5': { real: true, reason: 'r', kind: 'behaviour', owner: 'auto' },
+    'verify:F1-6': { real: true, reason: 'r', kind: 'reading', owner: 'auto' },
+    'edit:F1-6': { ok: true, patch: '/a b', files: ['a.md'], summary: 's' },
     edit: { ok: true, patch: '/out/F/change.patch', files: ['a.md'], summary: 'drop x' },
     'edit:F1-5': { ok: false, reason: 'no diff', patch: '', files: [], summary: '' },
   }, { ...ARGS, audit: ['.'] });
   const audited = (await load(auditRt.globals)).ret;
   eq('the audit returns the findings that hold, with kind and owner', [['F1-1', 'reading', 'auto'], ['F1-3', 'behaviour', 'user']],
     audited.findings.map((f) => [f.id, f.kind, f.owner]));
-  eq('the audit names what is not real and what failed', [['F1-2'], ['F1-4', 'F1-5']], [audited.notReal.map((f) => f.id), audited.failed.map((f) => f.id).sort()]);
+  eq('the audit names what is not real and what failed', [['F1-2'], ['F1-4', 'F1-5', 'F1-6']], [audited.notReal.map((f) => f.id), audited.failed.map((f) => f.id).sort()]);
   eq('the audit starts no task, run, grade or report', false, auditRt.calls.some((c) => /^(tasks|run|grade|report)/.test(c)));
   eq('a finding that is not real is not edited', false, auditRt.calls.includes('edit:F1-2'));
   const noAudit = stubRuntime({ prepare: { head: 'abcdef1', patch: '', files: [], summary: 'audit' }, audit: null }, { ...ARGS, audit: ['.'] });
@@ -186,6 +188,7 @@ function stubRuntime(answers, runArgs) {
   eq('a test of picked findings audits and prepares nothing', false, pickRt.calls.some((c) => /^(prepare|audit|verify|edit)/.test(c)));
   eq('a picked finding gets one task', [true, 1], [pickRt.prompts['tasks:F1-1'].includes('Choose 1 task and'), h.normalizeArgs(picked).tasks]);
   const refuse = (extra) => Boolean(h.normalizeArgs({ ...picked, ...extra }).error);
+  eq('an empty list of changes is refused', true, refuse({ changes: [] }));
   eq('audit and changes together are refused', true, refuse({ audit: ['.'] }));
   eq('changes without the audited commit are refused', true, refuse({ head: undefined }));
   eq('a change with another id is refused', true, refuse({ changes: [{ ...audited.findings[0], id: 'F1;rm' }] }));

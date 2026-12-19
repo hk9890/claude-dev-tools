@@ -60,8 +60,8 @@ in copies of the repository and leaves the repository itself as it is.
    They print `<out>` and `<runs>`. Done when `ls` and both `mktemp` calls succeeded.
 
 4. **With `audit`, let the user pick the findings to test.** Without `audit`, go to step 5.
-   Call the **Workflow** tool. It starts no test session, only agents that audit, check each
-   finding and write its patch:
+   Say that the audit starts no test session, but is paid too: one agent for each path and up
+   to two for each finding. Then call the **Workflow** tool:
    - `scriptPath`: `<SKILL_DIR>/workflows/prove-change.js`
    - `args`: `{ "repo": "<repo>", "scriptsDir": "<SKILL_DIR>/scripts", "out": "<out>", "runRoot": "<runs>", "audit": [<the paths>] }`
 
@@ -77,17 +77,17 @@ in copies of the repository and leaves the repository itself as it is.
      leave to the user.
 
    Where `findings` is empty, stop. Else ask which ids to test, and recommend the **changes
-   what the agent does** group. Say with the question what each id costs (1 task, 3 times in
-   the old copy and 3 times in the new: 6 sessions, at most 18 USD, plus the agents that
-   choose the task and grade the runs) and the risk of step 5. Where the user picks none, stop.
+   what the agent does** group. Say with the question the cost and the risk as step 5 gives
+   them. Where the user picks none, stop.
 
    Done when the user named the ids to test.
 
 5. **Start the test.** Without `audit`, first say the cost and the risk, one sentence each;
-   with `audit`, step 4 did.
-   - The cost: 3 tasks, each 3 times in the old copy and 3 times in the new, so 18 sessions
-     and at most 54 USD, plus the agents that choose the tasks and grade the runs. In both
-     modes a session takes at most 3 USD and 15 minutes, and up to 12 run at the same time.
+   with `audit`, the user heard both in step 4.
+   - The cost: each task runs 3 times in the old copy and 3 times in the new, in sessions of
+     at most 3 USD and 15 minutes, up to 12 at the same time. Without `audit`, 3 tasks: 18
+     sessions, at most 54 USD. With `audit`, 1 task for each picked id: 6 sessions, at most
+     18 USD. The agents that choose the tasks and grade the runs come on top.
    - The risk: the sessions are headless and run with all permissions and the user's own
      settings and logins. A push to `origin` cannot work in a copy; only the instruction each
      session gets stops any other change outside it, such as a pull request, a deploy or an
