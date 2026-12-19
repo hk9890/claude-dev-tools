@@ -59,7 +59,7 @@ Each `Bash` call starts a fresh shell: a variable a skill assigns in one call is
 
 ## SKILL.md conventions
 
-Load the authoring rubric first, by the [Writing skills route](../AGENTS.md#writing-skills). The directory name and the frontmatter `name:` match; choose the name by the naming rule in [REVIEWING.md](REVIEWING.md#quality-rules).
+Load the authoring rubric first, by the [Writing skills route](../AGENTS.md#writing-skills). Choose the name by the naming rule in [REVIEWING.md](REVIEWING.md#quality-rules).
 
 **Schema A — user-only.** The default; nearly every skill here uses it.
 
@@ -82,7 +82,6 @@ when_to_use: "Use when … Triggers on '…', '…'. Also loaded by name when �
 ---
 ```
 
-- Never mix them: `disable-model-invocation: true` contradicts `when_to_use:`.
 - Where an argument opens a branch, name that branch in `when_to_use` in the user's words (`--all` as 'for every package').
 - Where a Schema B skill's domain overlaps a sibling's, disambiguate in **both** directions in the same change: exclude the sibling here, add the reverse pointer there.
-- Declare `argument-hint` and consume `$ARGUMENTS` together, and say what an empty argument does ([REVIEWING.md](REVIEWING.md#quality-rules)).
+- Say what an empty argument does ([REVIEWING.md](REVIEWING.md#quality-rules)).
