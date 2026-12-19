@@ -15,10 +15,10 @@ meet it, duplicates, blocking edges that are not real ordering constraints, and 
 no longer exists. A doc (type `doc`) gets every check, with one body check in place of the store's
 standard: text a cold reader cannot follow, claims that are no longer true, and text that changes
 nothing. A doc stays open when the work it describes is done. Judge whether each open issue other
-than a doc is real and worth doing: list those that are not, each with a one-line reason, and count
-the rest. Check every finding, these verdicts included, and the tracker change you propose for it
-against the code and the tracker as they stand now, and try to refute both. Report only the findings
-that survive, each with its evidence, the branch and commit you checked, and that change; replace a
-change that fails. List apart, with the reason, each finding you can neither confirm nor refute.
-Change only the tracker, and only once I approve. $ARGUMENTS narrows the set — with no argument,
-everything open.
+than a doc is real and worth doing: list those that are not, each with a one-line reason. Check
+every finding, these verdicts included, and the tracker change you propose for it against the code
+and the tracker as they stand now, and try to refute both. Report only the findings that survive,
+each with its evidence, the branch and commit you checked, and that change; replace a change that
+fails with one that passes. List apart, with the reason, each finding you can neither confirm nor
+refute, then count the issues still judged real and worth doing. Change only the tracker, and only
+once I approve. $ARGUMENTS narrows the set — with no argument, everything open.
