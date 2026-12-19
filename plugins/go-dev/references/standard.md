@@ -27,6 +27,7 @@ A tier tag is a build tag that selects a test tier: `integration` or `live`. A c
 The depguard traps that make a rule check something other than it says:
 
 - `deny` matches by import-path prefix: `example.com/m/internal/core` also denies `example.com/m/internal/coreutil`, today or when such a package is added later. End the path with `$` to deny one exact package. To deny a package and its subtree, write two entries, `<path>$` and `<path>/`.
+- Below golangci-lint 2.16.0, an `allow` or `deny` list that holds a path and a longer path under it (`core/` and `core/a/`) does not apply the shorter one to an import that sorts after the longer one, such as `core/z`: a banned import passes. Pin 2.16.0 or later, or give the longer path a rule of its own.
 - `files` globs match the absolute path. `**/internal/core/**` matches every file of a checkout that sits under a directory `.../internal/core/`, and a relative glob such as `internal/core/**` matches nothing. Start each glob with `${base-path}`, the directory of the config file; where the config is in a parent directory of `go.mod`, follow it with the path of the module under that directory (`${base-path}/svc/internal/core/**`).
 - A rule without `files` covers every file, the tests included, because tests are linted.
 - A `files` glob `${base-path}/<dir>/**` covers each subpackage of `<dir>` and their tests too. It is a fault only where the rule's `desc` or comment names one package, or says the tests are out: use `${base-path}/<dir>/*.go` for one package, and add `!$test` to leave the tests out.
