@@ -70,7 +70,7 @@ To act on an audit, run the saved Workflow `.claude/workflows/prompt-audit-ab.js
 
 ## Docs validation
 
-Neither validator runs in CI — run both locally on any change to `AGENTS.md`, `CLAUDE.md`, `README.md`, or a file under `docs/`, from the repo root:
+Neither validator runs in CI, the size limits excepted (`test-doc-sizes.sh`) — run both locally on any change to `AGENTS.md`, `CLAUDE.md`, `README.md`, or a file under `docs/`, from the repo root:
 
 ```bash
 SCR=plugins/project-review/skills/project-review-docs/scripts
@@ -81,7 +81,7 @@ python3 "$SCR/manifest.py" . --format=text           # CLAUDE.md invariant, miss
 The manifest is informational — check its summary line for a false `claude_md_ok`, missing canonical docs, or unresolved links.
 ## CI — `.github/`
 
-`ci.yml` runs five jobs on every PR against `master` and every push to `master`; all five must be green to merge. Four have a local equivalent; the doc validators above run in no job.
+`ci.yml` runs five jobs on every PR against `master` and every push to `master`; all five must be green to merge. Four have a local equivalent; the doc validators above run in no job, the size limits excepted.
 
 | Job | What it checks | Locally |
 |---|---|---|

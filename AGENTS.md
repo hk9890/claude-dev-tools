@@ -22,7 +22,7 @@ Every route below is **mandatory, not advisory**. Load the document BEFORE the f
 
 ### Changing a mod
 
-**MUST read [docs/MODS.md](docs/MODS.md) before editing ANY file under a plugin's `hooks/`, `types/` or `tests/`.** It owns the mod conventions.
+**MUST read [docs/MODS.md](docs/MODS.md) before creating or editing ANY file under a plugin's `hooks/`, `types/` or `tests/`.** It owns the mod conventions.
 
 ### Changing a decided design
 

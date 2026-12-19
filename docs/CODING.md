@@ -44,7 +44,7 @@ Every skill is loaded with a `Base directory for this skill: <absolute path>` li
 
 Reach another plugin's files only where that plugin's skill names them: its install directory is not derivable from this one's. `project-review:project-review-docs` is the worked example.
 
-1. Declare the plugin in `dependencies`, and say in the skill that a missing one is a broken install.
+1. Declare the plugin in `dependencies`, and tell the skill to stop and report a broken install when it is missing.
 2. Call the Skill tool with its skill, even where it loaded earlier in the session, and say in plain words which of the files it names the caller wants.
 3. Make each path absolute against the `Base directory for this skill:` line of that load; where the call answers that the skill is already loaded, take the line of the earlier load.
 4. Pass the paths in explicitly (a workflow arg, a script flag) and validate them there.
@@ -54,7 +54,7 @@ Reach another plugin's files only where that plugin's skill names them: its inst
 Each `Bash` call starts a fresh shell: a variable a skill assigns in one call is empty in the next.
 
 - Print every value a later step needs, and name it in later steps with one placeholder, defined at the step that prints it (`<scratch>` in `test-tests`).
-- Make a scratch dir under the session scratchpad, or `${TMPDIR:-/tmp}` where the session has none: the file tools can be barred from `/tmp`. A dir that a project's test suite runs in stays under `/tmp`: the long scratchpad path pushes a socket the suite binds past the 108-byte limit.
+- Make a scratch dir or a temp file under the session scratchpad, or `${TMPDIR:-/tmp}` where the session has none: the file tools can be barred from `/tmp`. A dir that a project's test suite runs in stays under `/tmp`: the long scratchpad path pushes a socket the suite binds past the 108-byte limit.
 - Stop a process started with `run_in_background` by calling `TaskStop` with the task id the start returned. No later shell holds its PID.
 
 ## SKILL.md conventions
