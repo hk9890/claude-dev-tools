@@ -498,6 +498,31 @@ test_growth() {
   rm -rf "$dir"
 }
 
+# The base is the commit the main line stood at: an old commit of a branch merged later is not it.
+test_growth_merged_branch() {
+  local dir; dir=$(make_fixture)
+  local g=(git -C "$dir" -c user.name=t -c user.email=t@t)
+  at() { GIT_AUTHOR_DATE="$1" GIT_COMMITTER_DATE="$1" "${g[@]}" "${@:2}"; }
+  git init -q -b main "$dir"; git -C "$dir" add -A; at 2026-01-01T12:00:00 commit -qm old
+  local main_bytes; main_bytes=$(wc -c < "$dir/docs/CODING.md")
+  git -C "$dir" checkout -qb side
+  printf 'A long line on the side branch.\n' >> "$dir/docs/CODING.md"
+  at 2026-01-02T12:00:00 commit -qam side
+  git -C "$dir" checkout -q main
+  "${g[@]}" merge -q --no-ff -m merge side
+  assert_eq "growth: an old commit of a branch merged later is not the base" "$((main_bytes))" \
+    "$(json_val "$("$SCRIPT" "$dir")" "[f['size']['bytes_then'] for f in d['files'] if f['path'] == 'docs/CODING.md'][0]")"
+  rm -rf "$dir"
+}
+# Growth is an optional fact: without git the manifest is complete and has no growth base.
+test_no_git() {
+  local dir; dir=$(make_fixture)
+  local bin; bin=$(tmpdir); ln -s "$(command -v python3)" "$bin/python3"
+  assert_eq "growth: without git on PATH the manifest still prints" "None" \
+    "$(json_val "$(PATH="$bin" "$bin/python3" "$SCRIPT" "$dir")" "d['growth_base']['date']")"
+  rm -rf "$dir" "$bin"
+}
+
 test_no_args
 test_bad_dir
 test_valid_json
@@ -522,6 +547,8 @@ test_private_hidden_agents_md
 test_private_relative_import
 test_size
 test_growth
+test_growth_merged_branch
+test_no_git
 
 echo ""
 echo "Results: $PASS passed, $FAIL failed"

@@ -112,7 +112,7 @@ workflow returns a structured report; relay it, then apply what the user approve
    `raw.not_reviewed` names any file no review agent reported back on; when it is
    non-empty, say which files went unreviewed, whatever the report says. Show `sizes` as a table:
    each file the standard gives a size limit, its bytes now and on `growth_base.date` (`bytes_then`,
-   null for a file git did not hold then), its limit, and its bytes after the cuts the findings
+   null where git holds no size from then), its limit, and its bytes after the cuts the findings
    propose, an estimate; name each file still over its limit after those cuts. Each finding is tagged `settled`
    or `open` — read `<SKILL_DIR>/../../references/decision-split.md`
    for what those mean and how to relay them (the plugin-root layout applies, so

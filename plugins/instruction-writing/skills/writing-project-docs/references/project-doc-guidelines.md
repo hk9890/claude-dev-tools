@@ -120,7 +120,8 @@ The test for each line has two parts, and a line that is true and anchored can s
   needs the line, or a change anywhere can break what it guards with no check to say so. A line
   that only one feature, one rare job or one past finding needs goes where that one reader meets
   it: a comment at the code it guards, a decision record for a choice, or a doc of its own behind
-  a route that fires only for that work.
+  a route that fires only for that work. A route in `AGENTS.md` and a decision in
+  `docs/DOCUMENTING.md` pass: each serves one case by its contract.
 
 Replace a hand-written list of files, functions or tests with the search expression that finds
 them: the list goes stale when the code grows, the expression does not. Write each expression so

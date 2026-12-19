@@ -37,7 +37,7 @@ docs/
 
 - `docs/decisions/` is the one canonical tree (its block below).
 - If a reusable skill fully covers a topic with no local delta, route to that skill from `AGENTS.md` and write no topic doc for it. Writing docs is the exception: it gets no route to `instruction-writing:writing-project-docs`, because the doc rule in `docs/REVIEWING.md` applies the standard at review. The one write-time call is in the `docs/decisions/` route, for a new or replaced record (its block below).
-- A doc whose **content** is a canonical topic but sits under a **non-canonical name** (anywhere under `docs/` or at the repo root) is a defect: rename it to the canonical name when that slot is empty, or link it from the canonical doc when the slot is filled. Content-driven — the review never invents a doc for an absent topic, `docs/REVIEWING.md` with its doc rule and `docs/CHANGE-WORKFLOW.md` with its review step aside.
+- A doc whose **content** is a canonical topic but sits under a **non-canonical name** (anywhere under `docs/` or at the repo root) is a defect: rename it to the canonical name when that slot is empty, or link it from the canonical doc when the slot is filled. A doc that holds one area's part of a topic behind its own narrower route (*Economy*) is no such defect. Content-driven — the review never invents a doc for an absent topic, `docs/REVIEWING.md` with its doc rule and `docs/CHANGE-WORKFLOW.md` with its review step aside.
 
 ## File ownership boundaries
 

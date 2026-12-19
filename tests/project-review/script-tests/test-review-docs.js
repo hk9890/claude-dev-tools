@@ -208,6 +208,10 @@ async function main() {
   truthy('checkManifest: a relay that lost a decision-record fact is rejected',
     throwsWith(() => checkManifest({ ...whole, summary: { total_md: 1, decision_record_facts: 4 }, decisions: flaggedOnce }),
       /lists 3 of the 4 decision-record facts/));
+  const sizedOver = { ...whole, files: [{ path: 'AGENTS.md', size: { limit: 4000, over: true, bytes_then: null } }], summary: { ...whole.summary, over_size_limit: 1 } };
+  eq('checkManifest: a relay with every over-limit file passes', sizedOver, checkManifest(sizedOver));
+  truthy('checkManifest: a relay that lost the size of an over-limit file is rejected',
+    throwsWith(() => checkManifest({ ...sizedOver, files: [{ path: 'AGENTS.md' }] }), /marks 0 of the 1 files over their size limit/));
   truthy('checkManifest: a decisions block retyped without a list is rejected, not read as empty',
     throwsWith(() => checkManifest({ ...whole, decisions: { records: 0 } }), /without its four lists/) &&
     throwsWith(() => checkManifest({ ...whole, decisions: { ...noFacts, flagged: [{ path: 'p' }] } }), /without its four lists/));
@@ -785,7 +789,9 @@ async function main() {
   eq('size: a file new since the growth base has no bytes then', null, table[1].bytes_then);
   eq('size: a file under its limit is not marked', false, table[1].over_after_cuts);
 
-  const overManifest = { ...manifest, growth_base: { days: 60, date: '2026-10-18' },
+  eq('size: a cut on a file named by its absolute path counts', 600,
+    sizeTable(sizedFiles, [{ file: '/repo/docs/CODING.md', cut_bytes: 600 }], '/repo')[0].cut_bytes);
+  const overManifest = { ...manifest, summary: { ...manifest.summary, over_size_limit: 1 }, growth_base: { days: 60, date: '2026-10-18' },
     files: manifest.files.map((f) => (f.path === 'docs/CODING.md'
       ? { ...f, metrics: { ...metrics, bytes: 9000 }, size: { limit: 8000, over: true, bytes_then: 6000 } }
       : f.path === 'AGENTS.md' ? { ...f, size: { limit: 4000, over: false, bytes_then: null } } : f)) };
@@ -793,13 +799,21 @@ async function main() {
   const overReview = over.prompts[over.labels.indexOf('review-1/1')];
   truthy('size: the head of a file over its limit says by how much, and its bytes then',
     overReview.includes('docs/CODING.md — 10 lines, 50 words, 9000 bytes. Size limit (the standard): 8000 bytes, OVER by 1000; 6000 bytes 60 days ago.'));
-  truthy('size: a file new since the growth base says so',
-    overReview.includes('AGENTS.md — 10 lines, 50 words, 400 bytes. Size limit (the standard): 4000 bytes; not in git 60 days ago.'));
+  truthy('size: a file with no size from the growth base says so',
+    overReview.includes('AGENTS.md — 10 lines, 50 words, 400 bytes. Size limit (the standard): 4000 bytes; no size known from 60 days ago.'));
   truthy('size: a file with no limit has no size in its head', /README\.md — 10 lines, 50 words, 400 bytes\. Unresolved/.test(overReview));
   truthy('size: the read-review asks the reach of each unit', overReview.includes('REACH — in a file whose head gives a size limit'));
   truthy('size: the read-review files a size finding on a file over its limit', overReview.includes('SIZE — a file whose head says OVER'));
   truthy('size: every finding counts the bytes its fix cuts', overReview.includes('CUT BYTES — give every finding cut_bytes'));
   truthy('size: the synthesis stage gets the sized files', synthesisOf(over).includes('"path":"docs/CODING.md","bytes":9000,"limit":8000,"over":true,"bytes_then":6000'));
+  truthy('size: routes and recorded decisions are outside the reach question',
+    overReview.includes('A route of AGENTS.md and a decision in docs/DOCUMENTING.md pass'));
+  const overDocumented = await runAudit({ manifest: { ...overManifest, files: [...overManifest.files,
+    { path: 'docs/DOCUMENTING.md', classification: 'canonical', canonical_name: 'DOCUMENTING.md', metrics }] } });
+  eq('size: a recorded decision settles the size finding, in the read-review and in synthesis', 2,
+    overDocumented.prompts.filter((p) => p.includes('A decision that says a file stays over its size limit, and why, settles the size finding on that file.')).length);
+  truthy('size: a doc behind its own narrower route is filed correctly',
+    overReview.includes('behind an AGENTS.md route of its own that fires only for that area, is filed correctly'));
   truthy('size: the synthesis stage keeps cut_bytes', synthesisOf(over).includes('Keep cut_bytes on every finding'));
   eq('size: the workflow returns the size table', ['docs/CODING.md', 'AGENTS.md'], (over.ret.sizes || []).map((s) => s.path));
   eq('size: the workflow returns the date the bytes then are from', '2026-10-18', over.ret.growth_base && over.ret.growth_base.date);

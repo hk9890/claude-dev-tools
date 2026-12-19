@@ -155,10 +155,13 @@ for ln in open(setup, encoding='utf-8').read().splitlines():
     s = re.match(r'^-\s+\*\*Size\*\*:\s*at most (\d+) bytes\.', ln)
     if s and cur:
         found[cur] = int(s.group(1))
+sized = {'AGENTS.md'} | {'docs/' + n for n in m.CANONICAL_DOCS if not n.endswith('/')}
+if set(found) != sized:
+    sys.exit(print(f'no Size line, or an extra one: {sorted(set(found) ^ sized)}'))
 print('same' if found == m.SIZE_LIMITS else f'standard {sorted(found.items())} manifest {sorted(m.SIZE_LIMITS.items())}')
 PY
 )
-assert_eq "size: project-setup.md and manifest.py give the same files the same size limit" "same" "$SIZES"
+assert_eq "size: AGENTS.md and every canonical topic file have one size limit, the same in both plugins" "same" "$SIZES"
 
 printf '\nResults: %d passed, %d failed\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

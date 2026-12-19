@@ -457,14 +457,18 @@ def compare_import(abs_path, expected):
 
 
 def _git(repo_root, *args):
-    r = subprocess.run(["git", "-C", repo_root, *args], capture_output=True, text=True)
+    """A git command's output in repo_root; None where it fails or git is not installed."""
+    try:
+        r = subprocess.run(["git", "-C", repo_root, *args], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
     return r.stdout.strip() if r.returncode == 0 else None
 
 
 def growth_base(repo_root):
-    """The commit HEAD stood at GROWTH_DAYS ago, its date, and this root's path inside its
+    """The commit the main line stood at GROWTH_DAYS ago, its date, and this root's path inside its
     repository; None where the root is no git checkout or its history starts later."""
-    commit = _git(repo_root, "rev-list", "-1", f"--before={GROWTH_DAYS} days ago", "HEAD")
+    commit = _git(repo_root, "rev-list", "-1", "--first-parent", f"--before={GROWTH_DAYS} days ago", "HEAD")
     if not commit:
         return None
     return {
