@@ -349,10 +349,12 @@ def main(argv=None):
 
     os.makedirs(args.out, exist_ok=True)
     baseline = (result.get('raw') or {}).get('baseline') or {}
+    # What the suite took in a fresh worktree, where a fix agent runs it.
+    cost = baseline.get('worktree_cost') or {}
     context = {'tool': args.tool, 'repoRoot': result.get('repoRoot'), 'level': result.get('level'),
                'verdict': result['report'].get('verdict'), 'headline': result['report'].get('headline'),
                'test_cmd': baseline.get('test_cmd'), 'worktree_setup': baseline.get('worktree_setup', ''),
-               'wall_s': baseline.get('wall_s'), 'peak_mb': baseline.get('peak_mb'),
+               'wall_s': cost.get('wall_s'), 'peak_mb': cost.get('peak_mb'), 'share_mb': baseline.get('memory_limit_mb'),
                'audited_head': args.audited_head, 'pr_base': args.pr_base,
                'build_drift': result.get('build_drift') or '', 'stop_refiling': STOP_REFILING}
     for item in items:

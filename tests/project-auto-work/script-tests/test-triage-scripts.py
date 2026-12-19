@@ -45,7 +45,8 @@ def mutant(fid):
 def tt_result(findings, proposals, mutants=(), **kw):
     return {'repoRoot': '/repo', 'level': 'medium', 'scratchDir': '/tmp/s',
             'report': {'verdict': 'weak', 'headline': 'h', 'findings': findings, 'proposals': proposals},
-            'raw': {'baseline': {'test_cmd': 'make test', 'wall_s': 12.5, 'peak_mb': 300, 'dirty_tree': False, 'worktree_setup': ''},
+            'raw': {'baseline': {'test_cmd': 'make test', 'wall_s': 9, 'peak_mb': 200, 'memory_limit_mb': 4096,
+                                 'worktree_cost': {'wall_s': 12.5, 'peak_mb': 300}, 'dirty_tree': False, 'worktree_setup': ''},
                     'workers': [{'component': 'c', 'mutants': list(mutants)}]}, **kw}
 
 
@@ -166,7 +167,7 @@ class PlanTest(unittest.TestCase):
         _, args, _ = self.plan({**result, 'parallel_workers': True})
         self.assertFalse(args['serial'])
 
-    def test_the_fix_runs_get_the_guard_and_the_measured_baseline(self):
+    def test_the_fix_runs_get_the_guard_and_the_cost_in_a_fresh_worktree(self):
         with tempfile.TemporaryDirectory() as d:
             for name, data in (('result', tt_result([finding('F1')], [settled('F1')], [mutant('F1')])), ('tasks', [])):
                 with open(os.path.join(d, f'{name}.json'), 'w') as fh:
@@ -181,7 +182,7 @@ class PlanTest(unittest.TestCase):
             self.assertEqual((args['guard'], args['runLog']), (GUARD, RUN_LOG))
             with open(os.path.join(d, 'plan', 'item-1.json')) as fh:
                 context = json.load(fh)['context']
-            self.assertEqual((context['wall_s'], context['peak_mb']), (12.5, 300))
+            self.assertEqual((context['wall_s'], context['peak_mb'], context['share_mb']), (12.5, 300, 4096))
 
     def test_run_blocks_stop_every_fix(self):
         base = tt_result([finding('F1')], [settled('F1')], [mutant('F1')])

@@ -663,7 +663,7 @@ async function main() {
     scoped.test(isolated.prompts[isolated.labels.indexOf('driver-1')] || '') && scoped.test(isolatedConfirm));
   const guardRun = (label) => `python3 "/p/libexec/bounded-run.py" run --log "/tmp/sc/runs.jsonl" --label ${label} --time 1800 --memory 25% -- <start command>`;
   const limitMeaning = (recordIn, limitNoteIn) => (p) =>
-    p.includes(`verdict=oom means the application went over the memory limit under the load you drove: evidence of a leak, not a tool failure. verdict=timeout on a start command that is meant to end by itself is evidence of a hang. Record either line verbatim in ${recordIn}. `
+    p.includes(`verdict=oom means the application went over the memory limit under the load you drove: the limit_mb in that line is the limit of this test, not of the application. It is evidence of a leak only where memory grew while you repeated the same action. verdict=timeout on a start command that is meant to end by itself is evidence of a hang. Record either line verbatim in ${recordIn}. `
       + `verdict=timeout on an application that runs until it is stopped means only that your run outlasted the 1800 s limit: that is a limit of this test, and it goes in ${limitNoteIn} alone.`);
   const driverLimit = limitMeaning('the observed field of the flow you were in, and in anomalies_noted', 'launch_notes');
   const confirmLimit = limitMeaning('evidence', 'notes');
@@ -679,6 +679,12 @@ async function main() {
     foreground.test(isolatedDriver) && foreground.test(isolatedConfirm));
   truthy('orchestration: the driver and the confirm agent report a start that another service manager runs',
     unbounded.test(isolatedDriver) && unbounded.test(isolatedConfirm));
+  truthy('orchestration: the isolation goes inside the guarded command, so the guard still reaches systemd',
+    [isolatedDriver, isolatedConfirm].every((p) => p.includes('inside the guarded command: -- env NAME=value <start command>')));
+  truthy('orchestration: the analyst knows that a verdict line and a time limit are of the test, not of the application',
+    /comes from the guard this test runs the application under, not from the application\. verdict=timeout on an application that runs until it is stopped is the time limit of this test, and no finding/.test(isolated.prompts[isolated.labels.indexOf('analyst-1')] || ''));
+  truthy('orchestration: an application that still runs is not read as a start that failed',
+    [isolatedDriver, isolatedConfirm].every((p) => /Where the guard command has ended and printed no verdict line, it started nothing/.test(p)));
   truthy('orchestration: recon takes the foreground form of the start command',
     /take the foreground form: every process the start command leaves behind is ended with it/.test(isolated.prompts[isolated.labels.indexOf('recon')] || ''));
   const outsideGuard = await runTest({ level: 'medium' }, {

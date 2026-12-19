@@ -648,11 +648,12 @@ if (typeof agent === 'function') {
   const guardBrief = (label, recordIn, limitNoteIn) =>
     `RESOURCE GUARD — run the start command only through the guard, every time you run it. It runs the command with your environment, working directory and stdio, under a time limit of 1800 s and a memory limit of 25% of the machine's memory:\n` +
     `  python3 "${guard}" run --log "${runLog}" --label ${label} --time 1800 --memory 25% -- <start command>\n` +
-    `A start command with shell syntax goes through: -- sh -c '<start command>'. The guard's last output line is "bounded-run: verdict=…".\n` +
+    `A start command with shell syntax goes through: -- bash -c '<start command>'. The guard's last output line is "bounded-run: verdict=…".\n` +
+    `Set the variables of the isolation, and any other the application needs, inside the guarded command: -- env NAME=value <start command>. The guard itself needs your own environment to reach systemd.\n` +
     `The guard stops every process of the run when the command it started ends, so the guarded command must stay in the foreground for as long as the application runs. Where the documented start command returns while the application runs on, use the foreground form the project documents; where it documents none, set launched=false and say that the start command detaches.\n` +
     `Where the start command hands the application to another service manager (a container runtime, a system service), the application runs outside the guard with no limit: name that service manager in unbounded_start.\n` +
-    `verdict=oom means the application went over the memory limit under the load you drove: evidence of a leak, not a tool failure. verdict=timeout on a start command that is meant to end by itself is evidence of a hang. Record either line verbatim in ${recordIn}. verdict=timeout on an application that runs until it is stopped means only that your run outlasted the 1800 s limit: that is a limit of this test, and it goes in ${limitNoteIn} alone.\n` +
-    `Exit code 3 means the guard cannot limit a run on this machine and started nothing: set launched=false and report its message.\n`
+    `verdict=oom means the application went over the memory limit under the load you drove: the limit_mb in that line is the limit of this test, not of the application. It is evidence of a leak only where memory grew while you repeated the same action. verdict=timeout on a start command that is meant to end by itself is evidence of a hang. Record either line verbatim in ${recordIn}. verdict=timeout on an application that runs until it is stopped means only that your run outlasted the 1800 s limit: that is a limit of this test, and it goes in ${limitNoteIn} alone.\n` +
+    `Where the guard command has ended and printed no verdict line, it started nothing: set launched=false and report its message. While the application runs there is no verdict line yet.\n`
   const STOP_GUARDED = `python3 "${guard}" stop-all --log "${runLog}"`
 
   // ── The standalone document — its own agent, with a deterministic fallback.
@@ -956,6 +957,8 @@ if (typeof agent === 'function') {
       `Is this acceptable in normal use? What would make it meaningfully better? Judge the experience, not the implementation.\n\n` +
       `THE APPLICATION: ${recon.app_summary}\n\n` +
       `WHAT THE DRIVER DID AND SAW:\n${JSON.stringify(observations, null, 2)}\n\n` +
+      `A "bounded-run: verdict=…" line in it comes from the guard this test runs the application under, not from the application. verdict=timeout on an application that runs until it is stopped is the time limit of this test, and no finding. ` +
+      `verdict=oom means the application went over this test's own memory limit (limit_mb): a finding only where the driver saw memory grow while it repeated the same action, else a question about how much memory the application is meant to need.\n\n` +
       `${monitoringBrief}\n` +
       (monitoring.available
         ? `Read the monitoring data now: the driver captured the live-only sources into ${iterDir}/ (see evidence_files); read the persisting sources yourself using the commands above${launch.isolation ? `, under the isolation the driver ran with (${launch.isolation}; a location it chose is under ${iterDir}), wherever it moves them` : ''}. ` +

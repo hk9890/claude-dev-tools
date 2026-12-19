@@ -6,6 +6,7 @@ limit of at most 300 MiB and 15 s.
 import json
 import os
 import re
+import shutil
 import signal
 import stat
 import subprocess
@@ -62,9 +63,9 @@ class BoundedRunTest(unittest.TestCase):
     def path(self, name):
         return os.path.join(self.dir.name, name)
 
-    def run_args(self, argv, label='run', seconds=5, memory='100M', extra=()):
+    def run_args(self, argv, label='run', seconds=5, memory='100M'):
         return ['run', '--log', self.log, '--label', label, '--time', str(seconds), '--memory', memory,
-                *extra, '--', *argv]
+                '--', *argv]
 
     def bounded(self, argv, **kw):
         env, cwd = kw.pop('env', None), kw.pop('cwd', None)
@@ -185,6 +186,7 @@ class BoundedRunTest(unittest.TestCase):
                          {'event': 'end', 'label': 'mutant 1', 'unit': start['unit'], 'verdict': 'failed', 'rc': 3})
         self.assertTrue(UNIT_NAME.fullmatch(start['unit']), start['unit'])
         self.assertGreater(end['peak_mb'], 0)
+        self.assertEqual(end['limit_mb'], start['memory_mb'])
         self.assertGreaterEqual(end['wall_s'], 0)
         self.assertLessEqual(start['ts'], end['ts'])
 
@@ -197,9 +199,8 @@ class BoundedRunTest(unittest.TestCase):
 
     def test_memory_forms(self):
         env = self.meminfo(available_mb=400, total_mb=1000)
-        for memory, extra, limit_mb in (('auto', (), 200), ('auto', ('--jobs', '2'), 100), ('25%', (), 250),
-                                        ('1G', (), 1024), ('64M', (), 64)):
-            _, line = self.bounded(['true'], memory=memory, extra=extra, env=env)
+        for memory, limit_mb in (('auto', 200), ('25%', 250), ('1G', 1024), ('64M', 64)):
+            _, line = self.bounded(['true'], memory=memory, env=env)
             self.assertEqual(line['limit_mb'], limit_mb, memory)
 
     def test_check_names_the_labels_with_no_end_record(self):
@@ -272,26 +273,43 @@ class BoundedRunTest(unittest.TestCase):
         self.assertGreater(end['peak_mb'], 0)
 
     def test_limits_formula(self):
-        env = self.meminfo(available_mb=8192)
-        for args, expected in ((('--wall', '2', '--peak-mb', '100'), 'time=20 memory_mb=1024\n'),
-                               (('--wall', '0.25', '--peak-mb', '1500'), 'time=12 memory_mb=3000\n'),
-                               (('--wall', '1000', '--peak-mb', '2500'), 'time=560 memory_mb=4096\n'),
-                               (('--wall', '2', '--peak-mb', '1300', '--jobs', '2'), 'time=20 memory_mb=2048\n')):
-            proc = guard('limits', *args, env=env)
+        for args, expected in ((('--wall', '2', '--peak-mb', '100', '--share-mb', '4096'), 'time=20 memory_mb=1024\n'),
+                               (('--wall', '0.25', '--peak-mb', '1500', '--share-mb', '4096'), 'time=12 memory_mb=3000\n'),
+                               (('--wall', '1000', '--peak-mb', '2500', '--share-mb', '4096'), 'time=560 memory_mb=4096\n'),
+                               (('--wall', '2', '--peak-mb', '200', '--share-mb', '512'), 'time=20 memory_mb=512\n')):
+            proc = guard('limits', *args)
             self.assertEqual((proc.returncode, proc.stdout), (0, expected), args)
 
-    def test_limits_refuses_where_no_safe_limit_fits(self):
-        env = self.meminfo(available_mb=8192)
-        for args in (('--peak-mb', '3000'), ('--peak-mb', '1400', '--jobs', '2')):
-            proc = guard('limits', '--wall', '2', *args, env=env)
-            self.assertEqual(proc.returncode, 4, args)
-            self.assertEqual(len(proc.stdout.splitlines()), 1)
-            self.assertIn('no safe memory limit', proc.stdout)
+    def stub_systemd_run(self, body):
+        stub = self.path('systemd-run')
+        with open(stub, 'w') as fh:
+            fh.write(f'#!/bin/sh\n{body}\n')
+        os.chmod(stub, 0o755)
+        return {**os.environ, 'PATH': f'{self.dir.name}:{os.environ["PATH"]}'}
+
+    def test_a_run_systemd_never_started_has_no_verdict_and_no_end_record(self):
+        env = self.stub_systemd_run('case "$*" in *RuntimeMaxSec*) exit 1;; esac; echo 67108864')
+        proc = guard(*self.run_args(['true']), env=env)
+        self.assertEqual(proc.returncode, 3)
+        self.assertIn('started nothing', proc.stdout)
+        self.assertNotIn('verdict=', proc.stdout)
+        self.assertEqual([r['event'] for r in self.log_records()], ['start'])
+
+    def test_a_limit_too_small_to_start_the_command_is_oom(self):
+        proc, line = self.bounded(['true'], memory='4M')
+        self.assertEqual((proc.returncode, line['verdict']), (137, 'oom'))
+        self.assertEqual([r['event'] for r in self.log_records()], ['start', 'end'])
+
+    def test_probe_fails_where_the_scope_has_no_peak_memory(self):
+        # Linux before 5.19: the limit is set, but the peak of the scope is not readable.
+        real = shutil.which('systemd-run')
+        env = self.stub_systemd_run(f'for last; do :; done; exec {real} --user --scope --quiet -p MemoryMax=67108864 -- sh -c "$(echo "$last" | sed s/memory.peak/memory.absent/)"')
+        proc = guard('probe', env=env)
+        self.assertEqual(proc.returncode, 3, proc.stdout)
 
     def test_missing_meminfo_exits_3(self):
         env = {**os.environ, 'BOUNDED_RUN_MEMINFO': self.path('no-meminfo')}
-        for args in (self.run_args(['true'], memory='25%'), self.run_args(['true'], memory='auto'),
-                     ['limits', '--wall', '1', '--peak-mb', '1']):
+        for args in (self.run_args(['true'], memory='25%'), self.run_args(['true'], memory='auto')):
             proc = guard(*args, env=env)
             self.assertEqual((proc.returncode, proc.stderr), (3, ''), args)
             self.assertEqual(len(proc.stdout.splitlines()), 1)
@@ -302,8 +320,8 @@ class BoundedRunTest(unittest.TestCase):
         run = ['run', '--log', self.log, '--label', 'x', '--time', '5', '--memory', '100M']
         for args in ([], ['bogus'], run, [*run, '--'], [*run[:-1], '100X', '--', 'true'], [*run[:-1], '0M', '--', 'true'],
                      [*run[:-3], '0', '--memory', '100M', '--', 'true'], run[:3] + ['--', 'true'],
-                     [*run, '--jobs', '0', '--', 'true'], [*run[:3], '--label', 'a,b', *run[5:], '--', 'true'],
-                     [*run[:3], '--label', 'a\nverdict=ok', *run[5:], '--', 'true'], ['limits', '--wall', '2'], ['check', '--log', self.log],
+                     [*run[:3], '--label', 'a,b', *run[5:], '--', 'true'],
+                     [*run[:3], '--label', 'a\nverdict=ok', *run[5:], '--', 'true'], ['limits', '--wall', '2', '--peak-mb', '1'], ['check', '--log', self.log],
                      ['stop-all'], ['run', '--log', self.path('no-dir/runs.jsonl'), *run[3:], '--', 'true']):
             proc = guard(*args)
             self.assertEqual(proc.returncode, 2, args)

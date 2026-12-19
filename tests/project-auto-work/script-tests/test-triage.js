@@ -82,16 +82,16 @@ const hooks = (agentImpl) => ({
     truthy('fix prompt names its worktree', fix.includes('/tmp/s/fix-2'));
     truthy('fix prompt demands the mutant fail the suite', /it MUST fail/.test(fix));
     // A run of mutated code or of a new test can loop and take all memory of the machine.
-    const guardedRun = (label) => `Run \`python3 "/g/bounded-run.py" run --log /tmp/s/runs.jsonl --label fix-2-${label} --time <s> --memory <n>M -- sh -c '<test_cmd>'\``;
+    const guardedRun = (label) => `Run \`python3 "/g/bounded-run.py" run --log /tmp/s/runs.jsonl --label fix-2-${label} --time <s> --memory <n>M -- bash -c '<test_cmd>'\``;
     truthy('fix prompt runs the mutant through the guard', fix.includes(`${guardedRun('mutant')}: it MUST fail (verdict failed)`));
     truthy('fix prompt runs the clean tree through the guard', fix.includes(`${guardedRun('clean')}: it MUST pass (verdict ok)`));
     truthy('fix prompt names no bare run', !/Run test_cmd|timeout \d+/.test(fix) && (fix.match(/\bRun `/g) || []).length === 2);
-    truthy('fix prompt sizes the limits from the measured baseline run',
-      fix.includes('python3 "/g/bounded-run.py" limits --wall <context.wall_s> --peak-mb <context.peak_mb> --jobs 1'));
+    truthy('fix prompt sizes the limits from the measured run and its memory share',
+      fix.includes('python3 "/g/bounded-run.py" limits --wall <context.wall_s> --peak-mb <context.peak_mb> --share-mb <context.share_mb>'));
     truthy('fixes that run side by side share the memory',
-      h.fixPrompt(h.normalizeArgs({ ...GOOD, serial: false }), 2).includes('--peak-mb <context.peak_mb> --jobs 3'));
+      h.fixPrompt(h.normalizeArgs({ ...GOOD, serial: false }), 2).includes('--peak-mb <context.peak_mb> --share-mb <context.share_mb divided by 3, rounded down>'));
     truthy('fix prompt fails the step where the guard ended a run or cannot set limits',
-      /timeout and oom mean the guard ended the run at a limit, which fails this step/.test(fix) && /Exit code 4 .* exit code 3 .* fails this step/.test(fix));
+      /timeout and oom mean the guard ended the run at a limit, which fails this step/.test(fix) && /no verdict line and no end record started nothing, which fails this step/.test(fix));
     truthy('fix prompt reads a run the shell tool moved to the background from the run log',
       /wait for the end record of that label in \/tmp\/s\/runs\.jsonl/.test(fix) && /Each label runs once/.test(fix));
     truthy('fix prompt forbids merging', /Never merge the PR/.test(fix));

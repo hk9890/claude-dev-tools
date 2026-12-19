@@ -3,8 +3,8 @@
 
 usage: bounded-run.py probe
        bounded-run.py run --log <file> --label <text> --time <seconds>
-                          --memory <N>M|<N>G|auto|<N>% [--jobs <n>] -- <argv...>
-       bounded-run.py limits --wall <seconds> --peak-mb <n> [--jobs <n>]
+                          --memory <N>M|<N>G|auto|<N>% -- <argv...>
+       bounded-run.py limits --wall <seconds> --peak-mb <n> --share-mb <n>
        bounded-run.py check --log <file> --labels a,b,c
        bounded-run.py stop-all --log <file>
 
@@ -13,10 +13,10 @@ run       runs argv, without a shell, with the caller's environment, cwd and std
           start and an end record to --log. The last line on stdout is
           "bounded-run: verdict=<ok|failed|timeout|oom> rc=.. wall_s=.. peak_mb=.. limit_s=..
           limit_mb=.. label=..". Exit: the command's rc, 124 for timeout, 137 for oom,
-          3 where the probe fails. "--memory auto" is half of MemAvailable divided by --jobs;
-          "<N>%" is that share of MemTotal. A label holds no comma and no line break.
-limits    prints "time=<s> memory_mb=<n>" for a run whose baseline took --wall seconds and
-          --peak-mb MiB. Exit 4 where the machine cannot give the run a safe memory limit.
+          3 with no verdict line where nothing was started. "--memory auto" is half of
+          MemAvailable, "<N>%" that share of MemTotal. A label holds no comma and no line break.
+limits    prints "time=<s> memory_mb=<n>" for a run that took --wall seconds and --peak-mb MiB
+          when it was measured, and may take --share-mb MiB at most.
 check     prints {"missing": [...]}: the labels with no end record in the log.
 stop-all  stops every unit of a start record in the log that is still active.
 
@@ -43,9 +43,10 @@ STOP_TIMEOUT_S = 5
 TASKS_MAX = 4096
 MAX_TIME_S = 560
 MIN_MEMORY_MB = 1024
-EXIT_USAGE, EXIT_NO_SCOPE, EXIT_NO_SAFE_LIMIT, EXIT_TIMEOUT, EXIT_OOM = 2, 3, 4, 124, 137
+EXIT_USAGE, EXIT_NO_SCOPE, EXIT_TIMEOUT, EXIT_OOM = 2, 3, 124, 137
 EXIT_STOPPED = 128 + signal.SIGTERM
-READ_OWN_MEMORY_MAX = 'cat "/sys/fs/cgroup$(sed -n s/^0:://p /proc/self/cgroup)/memory.max"'
+# memory.peak needs Linux 5.19.
+READ_OWN_MEMORY_MAX = 'cd "/sys/fs/cgroup$(sed -n s/^0:://p /proc/self/cgroup)" && cat memory.peak >/dev/null && cat memory.max'
 
 
 def usage_error(message):
@@ -67,13 +68,9 @@ def meminfo_mb(field):
     usage_error(f'{path} has no {field}')
 
 
-def available_share_mb(jobs):
-    return meminfo_mb('MemAvailable') // 2 // jobs
-
-
-def memory_limit_mb(spec, jobs):
+def memory_limit_mb(spec):
     if spec == 'auto':
-        return available_share_mb(jobs)
+        return meminfo_mb('MemAvailable') // 2
     match = re.fullmatch(r'([1-9]\d*)([MG%])', spec)
     if not match:
         usage_error(f'--memory takes <N>M, <N>G, auto or <N>%, not {spec!r}')
@@ -89,6 +86,16 @@ def systemctl(*args):
 
 def unit_property(unit, name):
     return systemctl('show', unit, '-p', name, '--value').stdout.strip()
+
+
+def settled_result(unit, scope_rc):
+    # systemd learns of an OOM kill a moment after the killed process is gone.
+    deadline = time.monotonic() + 2
+    while scope_rc == -signal.SIGKILL and time.monotonic() < deadline:
+        if unit_property(unit, 'Result') != 'success':
+            break
+        time.sleep(0.05)
+    return unit_property(unit, 'Result')
 
 
 def probe_failure():
@@ -152,6 +159,9 @@ def measure(args):
     signal.signal(signal.SIGINT, lambda *_: None)
     with open(args.handover) as fh:
         argv = json.load(fh)
+    # From here on the handover no longer holds argv, which tells run() that the run started.
+    with open(args.handover, 'w') as fh:
+        json.dump({}, fh)
     try:
         rc = subprocess.run(argv).returncode
     except OSError as error:
@@ -159,9 +169,9 @@ def measure(args):
         rc = 127
     rc = 128 - rc if rc < 0 else rc
     oom_kills = re.search(r'^oom_kill (\d+)$', own_cgroup_value('memory.events'), re.M)
+    measurement = {'rc': rc, 'peak_bytes': int(own_cgroup_value('memory.peak')), 'oom_kills': int(oom_kills[1])}
     with open(args.handover, 'w') as fh:
-        json.dump({'rc': rc, 'peak_bytes': int(own_cgroup_value('memory.peak')),
-                   'oom_kills': int(oom_kills[1])}, fh)
+        json.dump(measurement, fh)
     return rc
 
 
@@ -170,9 +180,9 @@ def run(args):
         usage_error('run needs a command after --')
     if ',' in args.label or '\n' in args.label or '\r' in args.label:
         usage_error('--label takes no comma and no line break')
-    if args.time < 1 or args.jobs < 1:
-        usage_error('--time and --jobs take a whole number of at least 1')
-    limit_mb = memory_limit_mb(args.memory, args.jobs)
+    if args.time < 1:
+        usage_error('--time takes a whole number of at least 1')
+    limit_mb = memory_limit_mb(args.memory)
     if limit_mb < 1:
         usage_error(f'--memory {args.memory} gives a limit below 1 MiB')
     failure = probe_failure()
@@ -215,15 +225,18 @@ def run(args):
     stopped_during_run = stopped_by_signal
     # A stop that has to kill a process which ignores SIGTERM sets Result=timeout too. Only
     # the result from before the guard's own stop shows that the run hit its time limit.
-    result_of_run = unit_property(unit, 'Result')
+    result_of_run = settled_result(unit, scope_rc)
     systemctl('stop', unit)
     oom_killed = 'oom-kill' in (result_of_run, unit_property(unit, 'Result'))
     with open(handover) as fh:
-        handed_back = json.load(fh)
+        handed_back = fh.read()
     os.unlink(handover)
-    if isinstance(handed_back, dict):
-        measured = handed_back
-    else:
+    if handed_back == json.dumps(args.argv) and not stopped_during_run and not oom_killed:
+        systemctl('reset-failed', unit)
+        print(f'bounded-run: systemd-run started nothing (exit {scope_rc}). {REQUIREMENT}.')
+        return EXIT_NO_SCOPE
+    measured = parsed_record(handed_back)
+    if not measured:
         # Nothing measured: the scope was killed whole. systemd keeps the peak of a failed unit.
         peak = unit_property(unit, 'MemoryPeak')
         measured = {'rc': 128 - scope_rc if scope_rc < 0 else scope_rc,
@@ -242,22 +255,17 @@ def run(args):
         verdict, exit_code = ('ok' if rc == 0 else 'failed'), rc
     peak_mb = math.ceil(measured['peak_bytes'] / MIB)
     append_record(args.log, event='end', label=args.label, unit=unit, verdict=verdict, rc=rc,
-                  wall_s=round(wall_s, 2), peak_mb=peak_mb)
+                  wall_s=round(wall_s, 2), peak_mb=peak_mb, limit_mb=limit_mb)
     print(f'bounded-run: verdict={verdict} rc={rc} wall_s={wall_s:.2f} peak_mb={peak_mb} '
           f'limit_s={args.time} limit_mb={limit_mb} label={args.label}')
     return exit_code
 
 
 def limits(args):
-    if args.wall < 0 or args.peak_mb < 0 or args.jobs < 1:
-        usage_error('--wall and --peak-mb take a number of at least 0, --jobs of at least 1')
-    cap = available_share_mb(args.jobs)
-    if cap < 1.5 * args.peak_mb:
-        print(f'bounded-run: no safe memory limit: half of the available memory over {args.jobs} job(s) '
-              f'is {cap} MiB, below 1.5 times the peak of {args.peak_mb} MiB')
-        return EXIT_NO_SAFE_LIMIT
+    if args.wall < 0 or args.peak_mb < 0 or args.share_mb < 1:
+        usage_error('--wall and --peak-mb take a number of at least 0, --share-mb of at least 1')
     time_s = min(MAX_TIME_S, math.ceil(5 * args.wall + 10))
-    print(f'time={time_s} memory_mb={min(cap, max(MIN_MEMORY_MB, 2 * args.peak_mb))}')
+    print(f'time={time_s} memory_mb={min(args.share_mb, max(MIN_MEMORY_MB, 2 * args.peak_mb))}')
     return 0
 
 
@@ -296,7 +304,6 @@ def main():
     run_parser.add_argument('--label', required=True)
     run_parser.add_argument('--time', required=True, type=int)
     run_parser.add_argument('--memory', required=True)
-    run_parser.add_argument('--jobs', type=int, default=1)
     run_parser.add_argument('argv', nargs=argparse.REMAINDER)
     run_parser.set_defaults(handler=run)
 
@@ -307,7 +314,7 @@ def main():
     limits_parser = commands.add_parser('limits')
     limits_parser.add_argument('--wall', required=True, type=float)
     limits_parser.add_argument('--peak-mb', required=True, type=int)
-    limits_parser.add_argument('--jobs', type=int, default=1)
+    limits_parser.add_argument('--share-mb', required=True, type=int)
     limits_parser.set_defaults(handler=limits)
 
     check_parser = commands.add_parser('check')

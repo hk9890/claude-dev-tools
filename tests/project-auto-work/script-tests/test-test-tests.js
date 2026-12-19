@@ -86,6 +86,9 @@ const healthyBaseline = () => ({
   run_verdict: 'ok',
   wall_s: 12,
   peak_mb: 300,
+  memory_limit_mb: 16384,
+  worktree_wall_s: 20,
+  worktree_peak_mb: 400,
   can_slice: true,
   filter_syntax: 'path',
   slow_tests: 'none',
@@ -234,10 +237,10 @@ async function main() {
 
   // ── the guard ────────────────────────────────────────────────────────────────
   const guardCfg = normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', guard: '/g/bounded-run.py', scratchDir: '/tmp/x' });
-  eq('guard: a first run takes the fixed time, memory auto and the job count',
-    '--time 560 --memory auto --jobs 4', firstRunLimits(4));
+  eq('guard: a first run takes the fixed time and the memory it is given',
+    '--time 560 --memory 512M', firstRunLimits('512M'));
   eq('guard: a run names the log, the label and the limits, and takes a shell line',
-    `python3 "/g/bounded-run.py" run --log /tmp/x/runs.jsonl --label w0-m1 --time 30 --memory 2048M -- sh -c '<command line>'`,
+    `python3 "/g/bounded-run.py" run --log /tmp/x/runs.jsonl --label w0-m1 --time 30 --memory 2048M -- bash -c '<command line>'`,
     guardedRun(guardCfg, 'w0-m1', '--time 30 --memory 2048M'));
   truthy('guard: the rules tell the agent to read the verdict line',
     /verdict=<ok\|failed\|timeout\|oom>/.test(guardRules(guardCfg)));
@@ -248,15 +251,26 @@ async function main() {
     /wait for the end record of that label in \/tmp\/x\/runs\.jsonl/.test(guardRules(guardCfg)) && /Each label runs once/.test(guardRules(guardCfg)));
   truthy('guard: the rules keep a pipe out of the guarded command line, where it would hide a failed suite',
     /pipe the guard command itself \(`\.\.\. 2>&1 \| tee <log file>`\)/.test(guardRules(guardCfg)));
-  truthy('guard: the limits step calls the guard with the measured run and the job count',
-    limitsStep(guardCfg, 12, 300, 3, 'STOP').includes('python3 "/g/bounded-run.py" limits --wall 12 --peak-mb 300 --jobs 3'));
-  eq('guard: parallel workers share the memory between all of them', 6, workerJobs(true, 6));
-  eq('guard: serialized workers each get the whole share', 1, workerJobs(false, 6));
+  truthy('guard: the rules send a command line with a single quote through a script file',
+    /holds a single quote goes into a script file, and the guard runs that: `-- bash \/tmp\/x\/<label>\.sh`/.test(guardRules(guardCfg)));
+  truthy('guard: an exit code of the suite is not read as a failure of the guard',
+    /A run that has ended with no verdict line and no end record started nothing/.test(guardRules(guardCfg)) && !/exit code of 3/.test(guardRules(guardCfg)));
+  truthy('guard: the limits step calls the guard with the measured run and the memory share',
+    limitsStep(guardCfg, 12, 300, 4096).includes('python3 "/g/bounded-run.py" limits --wall 12 --peak-mb 300 --share-mb 4096'));
+  eq('guard: the memory share is a part of what the baseline run had', 2730, helpers.shareMb(healthyBaseline(), 6));
+  eq('guard: the cost of a suite run is the larger of the live tree and the fresh worktree',
+    { wall_s: 20, peak_mb: 400 }, helpers.worktreeCost(healthyBaseline()));
+  eq('guard: every component gets a worker where the memory holds them all', 6, workerJobs(true, 6, healthyBaseline()));
+  eq('guard: fewer workers run at once where the memory holds fewer', 2, workerJobs(true, 6, { ...healthyBaseline(), memory_limit_mb: 4096, worktree_peak_mb: 900 }));
+  eq('guard: one worker runs where the memory holds not even one at twice its peak', 1, workerJobs(true, 6, { ...healthyBaseline(), memory_limit_mb: 1000 }));
+  eq('guard: serialized workers run one at a time', 1, workerJobs(false, 6, healthyBaseline()));
 
   // The guard is enforced by detection.
   const guarded = { component: 'core', audited: true, mutants: [{ run_label: 'w2-m1' }, { run_label: 'w2-m2' }] };
   eq('guard check: every label proven leaves the worker as it is', guarded, applyGuardCheck(guarded, 2, { missing: [] }));
-  const bypassed = applyGuardCheck(guarded, 2, { missing: ['w2-m2'] });
+  const bypassed = applyGuardCheck({ ...guarded, noops: [{}], delays: [{}], flakes: [{}] }, 2, { missing: ['w2-m2'] });
+  eq('guard check: nothing a rejected worker measured stays in its result',
+    [0, 0, 0, 0], [bypassed.mutants, bypassed.noops, bypassed.delays, bypassed.flakes].map((l) => l.length));
   eq('guard check: a label with no end record makes the worker not audited', false, bypassed.audited);
   truthy('guard check: the reason says the runs bypassed the guard and names the label',
     /bypassed the guard/.test(bypassed.not_audited_reason) && bypassed.not_audited_reason.includes('w2-m2'));
@@ -265,7 +279,7 @@ async function main() {
     unprovenRuns([{ run_label: 'w2-m1' }, { run_label: 'w3-m1' }, { run_label: 'w2-m1' }, {}], 'w2', []));
   eq('guard check: the label of a run made again is proven, the label of another kind of run is not',
     ['w2-m1-reach'],
-    unprovenRuns([{ run_label: 'w2-m1-redo' }, { run_label: 'w2-m2-redo2' }, { run_label: 'w2-m1-reach' }], 'w2', []));
+    unprovenRuns([{ run_label: 'w2-m1-redo' }, { run_label: 'w2-m2-redo2' }, { run_label: 'w2-m3-redo-redo' }, { run_label: 'w2-m1-reach' }], 'w2', []));
   truthy('guardRules: a run made again takes its label with -redo', /takes its label with `-redo` added/.test(guardRules(guardCfg)));
   const truth = { ran: true, integrity_ok: true, mutants: [{ run_label: 'truth-m1', outcome: 'KILLED' }] };
   eq('guard check: a coverage-truth probe with every label proven stays as it is', truth, applyTruthGuardCheck(truth, { missing: [] }));
@@ -797,22 +811,33 @@ async function main() {
   truthy('guard: no prompt names a bare timeout or the old 600 s cap',
     !guardedAudit.prompts.some((p) => /timeout \d|600 s/.test(p)));
   truthy('guard: the baseline run is unmeasured, so it takes the first-run limits for one job',
-    promptsOf(guardedAudit, 'baseline')[0].includes('--time 560 --memory auto --jobs 1') &&
-    /label baseline\. Record run_verdict, wall_s and peak_mb/.test(promptsOf(guardedAudit, 'baseline')[0]));
+    promptsOf(guardedAudit, 'baseline')[0].includes('--time 560 --memory auto`') &&
+    /label baseline\. Record run_verdict, wall_s, peak_mb and memory_limit_mb \(its limit_mb\)/.test(promptsOf(guardedAudit, 'baseline')[0]));
+  truthy('guard: every later run of the baseline agent takes the limit of the first, so no peak it reports is above the share',
+    promptsOf(guardedAudit, 'baseline')[0].includes('every later guarded run of yours `--time 560 --memory <memory_limit_mb>M`'));
   truthy('guard: the two hermeticity probes share the memory',
-    promptsOf(guardedAudit, 'hermeticity-').every((p) => p.includes('--time 560 --memory auto --jobs 2')));
-  truthy('guard: the coverage-truth probe sizes its limits from the measured baseline run',
-    promptsOf(guardedAudit, 'coverage-truth')[0].includes('limits --wall 12 --peak-mb 300 --jobs 1'));
+    promptsOf(guardedAudit, 'hermeticity-').every((p) => p.includes('--time 560 --memory 8192M')));
+  truthy('guard: the coverage-truth probe sizes its limits from the run in a fresh worktree',
+    promptsOf(guardedAudit, 'coverage-truth')[0].includes('limits --wall 20 --peak-mb 400 --share-mb 16384'));
   truthy('guard: parallel workers measure their slice with the memory split between all of them',
     promptsOf(guardedAudit, 'worker:').every((p, i) =>
-      p.includes(`label w${i}-slice and \`--time 560 --memory auto --jobs 6\``) &&
-      p.includes('limits --wall <wall_s> --peak-mb <peak_mb> --jobs 6')));
+      p.includes(`label w${i}-slice and \`--time 560 --memory 2730M\``) &&
+      p.includes('limits --wall <wall_s> --peak-mb <peak_mb> --share-mb 2730')));
   truthy('guard: serialized workers each get the whole share',
-    promptsOf(noCap, 'worker:').every((p) => p.includes('--memory auto --jobs 1') && p.includes('--peak-mb <peak_mb> --jobs 1')));
+    promptsOf(noCap, 'worker:').every((p) => p.includes('--time 560 --memory 16384M') && p.includes('--peak-mb <peak_mb> --share-mb 16384')));
+  let active = 0, mostActive = 0;
+  const slowWorker = { then(done) { active++; mostActive = Math.max(mostActive, active); setTimeout(() => { active--; done(null); }, 5); } };
+  await runAudit({ level: 'medium' }, {
+    grouping: manyComponents(6), baseline: { ...healthyBaseline(), memory_limit_mb: 2048 },
+    ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`worker:comp-${n}`, slowWorker])),
+  });
+  eq('guard: no more workers run at once than the memory holds', 2, mostActive);
+  const oneThrows = await runAudit({ level: 'low' }, { grouping: manyComponents(3), 'worker:comp-1': { then(_, fail) { fail(new Error('boom')); } } });
+  eq('workers: one that throws does not stop the components after it', 3, promptsOf(oneThrows, 'worker:').length);
   const lowRun = await runAudit({ level: 'low' }, { grouping: manyComponents(3) });
   truthy('guard: level=low runs its workers one at a time, each in a worktree',
     promptsOf(lowRun, 'worker:').length === 3 &&
-    promptsOf(lowRun, 'worker:').every((p, i) => p.includes('--memory auto --jobs 1') && p.includes(`/tmp/sc/wt-${i} HEAD`)));
+    promptsOf(lowRun, 'worker:').every((p, i) => p.includes('--time 560 --memory 16384M') && p.includes(`/tmp/sc/wt-${i} HEAD`)));
   // One assertion per run site, on the text of its own step: the shared guard paragraph
   // alone does not send a run through the guard.
   truthy('guard: each mutant run goes through the guard under the label the record reports',
@@ -832,7 +857,7 @@ async function main() {
     /On a verdict of timeout or oom the outcome is RUNAWAY/.test(truthPrompt));
   const denialPrompt = promptsOf(guardedAudit, 'denial')[0];
   truthy('guard: the denial run goes through the guard with the first-run limits for one job',
-    denialPrompt.includes('through the guard with label denial and `--time 560 --memory auto --jobs 1`'));
+    denialPrompt.includes('through the guard with label denial and `--time 560 --memory 16384M`'));
   truthy('runaway: a denial run the guard ended decides nothing',
     /On a verdict of timeout or oom the run decided nothing: set ran=false/.test(denialPrompt));
   const baselinePrompt = promptsOf(guardedAudit, 'baseline')[0];
@@ -870,6 +895,24 @@ async function main() {
   eq('report schema: scores carry the runaway count', 'integer',
     helpers.REPORT_SCHEMA.properties.scores.properties.runaway_mutants.type);
 
+  // A mix the guard mostly ended is a rate over what is left.
+  const mostlyRunaway = await runAudit({ level: 'low' }, { __workerSurvivors: 3, __workerOutcomes: ['KILLED', 'RUNAWAY', 'RUNAWAY'] });
+  truthy('runaway: a third of the mutants or more caps the verdict',
+    promptsOf(mostlyRunaway, 'synthesis').some((p) => /RUNAWAY CAP \(binding\): the guard ended the runs of 2 of 3 mutants/.test(p)));
+  truthy('runaway: an audit with no RUNAWAY mutant has no such cap',
+    !guardedAudit.prompts.some((p) => /RUNAWAY CAP/.test(p)));
+  const oneAllRunaway = await runAudit({ level: 'medium' }, {
+    grouping: manyComponents(2), baseline: { ...declaredSplit, outside_guard: 'docker compose' },
+    'worker:comp-1': { component: 'comp-1', audited: true, integrity_ok: true, noops: [], delays: [], flakes: [],
+      mutants: [{ file: 'src/a.js', line: 1, diff: 'd', stated_behavior_change: 'b', run_label: 'w0-m1', outcome: 'RUNAWAY' }] },
+    'coverage-truth': { ran: true, integrity_ok: true, mutants: [{ file: 'src/a.js', line: 9, diff: 'd', why_suspected: 's', run_label: 'truth-m1', outcome: 'RUNAWAY' }] },
+  });
+  eq('not checked: a component and a probe with RUNAWAY mutants only, and work the guard cannot reach',
+    ['coverage-truth probe — the guard ended the run of every mutant, so the coverage claim stays unchecked',
+      'sensitivity of component comp-1 — the guard ended the run of every mutant, so none is scored',
+      "the memory limit and the time limit of docker compose — it does the suite's work outside the guard, so nothing bounded it"],
+    ((oneAllRunaway.ret.raw && oneAllRunaway.ret.raw.not_checked) || []).filter((c) => /guard/.test(c)));
+
   // ── the guard check ──────────────────────────────────────────────────────────
   const bypass = await runAudit({ level: 'ultra' }, { 'guard-check:core': { missing: ['w0-m1'] } });
   // The only worker is not audited, so nothing is left to score and the abort report says why.
@@ -888,7 +931,7 @@ async function main() {
   eq('guard check: its survivors are not verified',
     0, bypass.labels.filter((l) => l.startsWith('verify-mutant:')).length);
   truthy('guard check: the abort report says what to do where the memory limit stopped the workers',
-    promptsOf(bypass, 'abort-report').some((p) => /citing the memory limit means the machine cannot give that many parallel runs a safe limit: free memory or re-run at level=low/.test(p)));
+    promptsOf(bypass, 'abort-report').some((p) => /citing a verdict of oom means one run needs more than its share of the memory: free memory or re-run at level=low/.test(p)));
   const truthBypass = await runAudit({ level: 'medium' }, { baseline: declaredSplit, 'guard-check:coverage-truth': { missing: ['truth-m1'] } });
   truthy('guard check: a coverage-truth probe with an unlogged mutant run caps nothing and is reported as not run',
     !truthBypass.prompts.some((p) => /COVERAGE CAP \(binding\)/.test(p)) &&

@@ -121,11 +121,12 @@ function fixPrompt(cfg, n) {
   const guardTool = `python3 "${cfg.guard}"`
   // The fixes that run at once share the machine's memory.
   const jobs = cfg.serial ? 1 : cfg.fixes.length
-  const guarded = label => `${guardTool} run --log ${cfg.runLog} --label fix-${n}-${label} --time <s> --memory <n>M -- sh -c '<test_cmd>'`
+  const share = jobs === 1 ? '<context.share_mb>' : `<context.share_mb divided by ${jobs}, rounded down>`
+  const guarded = label => `${guardTool} run --log ${cfg.runLog} --label fix-${n}-${label} --time <s> --memory <n>M -- bash -c '<test_cmd>'`
   return (
     `You fix one weakness a test-suite audit proved, and open a pull request for it. Nobody watches this run.\n\n` +
     `Read ${item}. It holds the finding, its one settled proposal, the surviving mutant (mutant.diff, mutant.file, mutant.line), ` +
-    `the dedup key and label, and context: repoRoot, test_cmd, wall_s, peak_mb, worktree_setup, audited_head, pr_base.\n` +
+    `the dedup key and label, and context: repoRoot, test_cmd, wall_s, peak_mb, share_mb, worktree_setup, audited_head, pr_base.\n` +
     `The mutant SURVIVED: the suite stayed green with it applied. Your test must make the suite fail on it.\n\n` +
     `STEPS — stop at the first that fails, and go to CLEANUP:\n` +
     `1. Branch name: auto-work/<the dedup label without "dedup:">-<the first 7 characters of audited_head>. It exists on origin only: ` +
@@ -136,8 +137,9 @@ function fixPrompt(cfg, n) {
     `git diff --cached --numstat <audited_head>: exactly 1 file, at most 50 added lines.\n` +
     `4. Proving check. Each run applies a mutant or a new test, and one that loops can take all memory of the machine, so both runs go through the guard, ` +
     `which holds a run to a time limit and a memory limit and ends every process the run started.\n` +
-    `   Limits: run \`${guardTool} limits --wall <context.wall_s> --peak-mb <context.peak_mb> --jobs ${jobs}\` once. It prints \`time=<s> memory_mb=<n>\`, the limits of both runs. ` +
-    `Exit code 4 means this machine cannot give the run a safe memory limit, and exit code 3 from the guard means it cannot set limits here: either one fails this step, with the line it printed as the reason.\n` +
+    `   Limits: run \`${guardTool} limits --wall <context.wall_s> --peak-mb <context.peak_mb> --share-mb ${share}\` once. It prints \`time=<s> memory_mb=<n>\`, the limits of both runs. ` +
+    `A run that has ended with no verdict line and no end record started nothing, which fails this step, with its output as the reason. ` +
+    `A test_cmd that holds a single quote goes into a script file, and the guard runs that: \`-- bash ${cfg.scratchDir}/fix-${n}.sh\`.\n` +
     `   Start each run from ${wt}, with the timeout of the shell tool call at 600000 ms, its maximum. Read the result from the last stdout line, ` +
     `\`bounded-run: verdict=<ok|failed|timeout|oom> ...\`: ok is exit code 0, failed is any other exit code, timeout and oom mean the guard ended the run at a limit, which fails this step. ` +
     `Where the shell tool moves the guard to the background, the run goes on under its limits: wait for the end record of that label in ${cfg.runLog} and read the verdict from it. Each label runs once.\n` +

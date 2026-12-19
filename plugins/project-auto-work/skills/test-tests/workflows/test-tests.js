@@ -138,14 +138,30 @@ function normalizeArgs(rawArgs) {
 // leaves the guard time to end the run and print its verdict line before that.
 const FIRST_RUN_TIME_S = 560
 
-// The limits of a run nobody has measured yet. `jobs` is the number of guarded runs that
-// can be active at once: the guard splits the memory it may give between them.
-function firstRunLimits(jobs) {
-  return `--time ${FIRST_RUN_TIME_S} --memory auto --jobs ${jobs}`
+// The limits of a run nobody has measured yet. `memory` is 'auto', half of the available
+// memory, for the baseline run, and `<n>M` for a run that takes a share of it.
+function firstRunLimits(memory) {
+  return `--time ${FIRST_RUN_TIME_S} --memory ${memory}`
+}
+
+// The memory one of `jobs` runs at once may take. It is a share of the limit the baseline
+// run had, not of the memory that is free later: runs that are active then have taken
+// theirs already, and would be counted twice.
+function shareMb(baseline, jobs) {
+  return Math.floor(baseline.memory_limit_mb / jobs)
+}
+
+// What the full suite took in a fresh worktree, where every mutant runs: a build from
+// nothing and files written to a /tmp in memory cost there what the live tree hides.
+function worktreeCost(baseline) {
+  return {
+    wall_s: Math.max(baseline.wall_s, baseline.worktree_wall_s || 0),
+    peak_mb: Math.max(baseline.peak_mb, baseline.worktree_peak_mb || 0),
+  }
 }
 
 function guardedRun(cfg, label, limits) {
-  return `${cfg.guardTool} run --log ${cfg.runLog} --label ${label} ${limits} -- sh -c '<command line>'`
+  return `${cfg.guardTool} run --log ${cfg.runLog} --label ${label} ${limits} -- bash -c '<command line>'`
 }
 
 // What every agent that runs the suite is told about the guard. One unbounded run of a
@@ -154,31 +170,33 @@ function guardRules(cfg) {
   return `GUARDED RUNS: start every run of the suite, a slice, the coverage command or a probe through the guard. It holds the run to a time limit and a memory limit, and ends every process the run started:\n` +
     `  ${guardedRun(cfg, '<label>', '--time <seconds> --memory <limit>')}\n` +
     `Start it from the directory the command line needs as its working directory, and give each run the label its step names. ` +
+    `A command line that holds a single quote goes into a script file, and the guard runs that: \`-- bash ${cfg.scratchDir}/<label>.sh\`. ` +
     `Its last stdout line is the verdict line: \`bounded-run: verdict=<ok|failed|timeout|oom> rc=<n> wall_s=<x> peak_mb=<n> limit_s=<n> limit_mb=<n> label=<label>\`. ` +
     `To keep the output, pipe the guard command itself (\`... 2>&1 | tee <log file>\`): a pipe inside the guarded command line hides the exit code of the suite from the guard. ` +
     `Read the result of a run from that line: ok is exit code 0, failed is any other exit code, timeout and oom mean the guard ended the run at a limit. ` +
     `Set the timeout of the shell tool call to 600000 ms, its maximum: at its own timeout that tool moves the command to the background and leaves it running. ` +
-    `Where the tool moves the guard to the background, the run goes on under its limits: wait for the end record of that label in ${cfg.runLog} and read verdict, rc, wall_s and peak_mb from it. Each label runs once: a run you must make again takes its label with \`-redo\` added. ` +
-    `A guard exit code of 3 means it cannot set limits on this machine: stop and report its message.`
+    `Where the tool moves the guard to the background, the run goes on under its limits: wait for the end record of that label in ${cfg.runLog} and read verdict, rc, wall_s, peak_mb and limit_mb from it. Each label runs once: a run you must make again takes its label with \`-redo\` added. ` +
+    `A run that has ended with no verdict line and no end record started nothing: stop and report its message.`
 }
 
 // How an agent turns one measured run into the limits of all its later runs.
-function limitsStep(cfg, wall, peakMb, jobs, onRefusal) {
-  return `LIMITS: run \`${cfg.guardTool} limits --wall ${wall} --peak-mb ${peakMb} --jobs ${jobs}\` once. It prints \`time=<s> memory_mb=<n>\`: every later guarded run of yours takes \`--time <s> --memory <n>M\`. ` +
-    `Exit code 4 means this machine cannot give the run a safe memory limit: ${onRefusal}, with the line it printed as the reason.`
+function limitsStep(cfg, wall, peakMb, share) {
+  return `LIMITS: run \`${cfg.guardTool} limits --wall ${wall} --peak-mb ${peakMb} --share-mb ${share}\` once. It prints \`time=<s> memory_mb=<n>\`: every later guarded run of yours takes \`--time <s> --memory <n>M\`.`
 }
 
-// The number of workers that run at once, and so the number of guarded runs that share
-// the machine's memory. A workflow runs at most 16 agents at a time; no dial reaches it.
-function workerJobs(parallelWorkers, componentCount) {
-  return parallelWorkers ? Math.max(1, componentCount) : 1
+// The number of workers that run at once: as many as the baseline's memory limit holds at
+// the limit `bounded-run.py limits` gives a run as large as the whole suite.
+function workerJobs(parallelWorkers, componentCount, baseline) {
+  if (!parallelWorkers) return 1
+  const perRunMb = Math.max(1024, 2 * worktreeCost(baseline).peak_mb)
+  return Math.max(1, Math.min(componentCount, Math.floor(baseline.memory_limit_mb / perRunMb)))
 }
 
 // The mutant runs with label prefix `prefix` that the run log does not prove went through
 // the guard: a label of the wrong form, a label used twice, or one the guard's check found
 // no end record for.
 function unprovenRuns(mutants, prefix, missing) {
-  const form = new RegExp(`^${prefix}-m\\d+(-redo\\d*)?$`)
+  const form = new RegExp(`^${prefix}-m\\d+(-redo\\d*)*$`)
   const labels = (mutants || []).map(m => String((m && m.run_label) || '(none)'))
   return labels.filter((l, i) => !form.test(l) || labels.indexOf(l) !== i || missing.includes(l))
 }
@@ -196,7 +214,9 @@ function guardBypass(mutants, prefix, check) {
 // A worker whose mutant runs are not all proven guarded measured nothing the report may use.
 function applyGuardCheck(workerResult, idx, check) {
   const reason = guardBypass(workerResult.mutants, `w${idx}`, check)
-  return reason ? { ...workerResult, audited: false, not_audited_reason: reason } : workerResult
+  return reason
+    ? { ...workerResult, audited: false, not_audited_reason: reason, mutants: [], noops: [], delays: [], flakes: [] }
+    : workerResult
 }
 
 // The same for the coverage-truth probe: its mutants leave the result, so none caps the verdict.
@@ -271,8 +291,13 @@ function reachabilitySummary(workers) {
 
 // kill_rate excludes sites no test reaches, so a suite that executes almost nothing can post
 // a perfect rate over a handful of sites. Past this share of all mutation sites the top
-// verdict is off the table and the headline has to say why.
+// verdict is off the table and the headline has to say why. The same share of RUNAWAY
+// mutants, which kill_rate excludes too, caps it the same way.
 const UNREACHED_CAP_RATIO = 1 / 3
+
+function allRunaway(mutants) {
+  return (mutants || []).length > 0 && mutants.every(m => m.outcome === 'RUNAWAY')
+}
 
 // Guard the score's denominator, not just the component count. kill_rate is killed over
 // total mutants across AUDITED components; that is 0/0 whenever no audited component
@@ -335,6 +360,9 @@ function notCheckedList({ level, dial, baseline, components, workerResults, skip
     // measurement must not read as a passing one.
     ...(probes && probes.truth_skipped ? [`coverage-truth probe — ${probes.truth_skipped}`] : []),
     ...(probes && probes.denial_skipped ? [`unit-isolation denial probe — ${probes.denial_skipped}`] : []),
+    ...(workerResults || []).filter(w => w && w.audited && allRunaway(w.mutants))
+      .map(w => `sensitivity of component ${w.component} — the guard ended the run of every mutant, so none is scored`),
+    ...(baseline.outside_guard ? [`the memory limit and the time limit of ${baseline.outside_guard} — it does the suite's work outside the guard, so nothing bounded it`] : []),
     ...(baseline.dirty_tree ? ['uncommitted working-tree changes — the audit measures HEAD, in worktrees'] : []),
   ]
 }
@@ -350,10 +378,13 @@ const BASELINE_SCHEMA = {
     cmd_source: { type: 'string' },
     green: { type: 'boolean' },
     red_details: { type: 'string' },
-    // The three below are read off the guard's verdict line of the baseline run.
+    // The four below are read off the guard's verdict line of the baseline run.
     run_verdict: { type: 'string', enum: ['ok', 'failed', 'timeout', 'oom'] },
     wall_s: { type: 'number' },
     peak_mb: { type: 'number' },
+    memory_limit_mb: { type: 'number' },
+    // The container runtime, build daemon or service the test command hands its work to.
+    outside_guard: { type: 'string' },
     slow_tests: { type: 'string' },
     // OPTIONAL. obtained=false is a normal outcome: it costs the audit the site-ranking
     // hint and the coverage-truth probe, and nothing else. The audit proves reachability
@@ -396,11 +427,13 @@ const BASELINE_SCHEMA = {
     can_slice: { type: 'boolean' },
     worktree_ok: { type: 'boolean' },
     worktree_setup: { type: 'string' },
+    worktree_wall_s: { type: 'number' },
+    worktree_peak_mb: { type: 'number' },
     worktree_fail_reason: { type: 'string' },
     dirty_tree: { type: 'boolean' },
     notes: { type: 'string' },
   },
-  required: ['test_cmd', 'green', 'run_verdict', 'wall_s', 'peak_mb', 'coverage', 'unit_split', 'can_slice', 'worktree_ok', 'dirty_tree'],
+  required: ['test_cmd', 'green', 'run_verdict', 'wall_s', 'peak_mb', 'memory_limit_mb', 'coverage', 'unit_split', 'can_slice', 'worktree_ok', 'dirty_tree'],
 }
 
 const COMPONENTS_SCHEMA = {
@@ -720,7 +753,7 @@ const REPORT_SCHEMA = {
 // tests/project-auto-work/script-tests use this). Assigned before the orchestration below
 // so it is reached whichever path that takes.
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { normalizeArgs, dialFor, baselineAbort, scoreabilityAbort, notCheckedList, findingSignals, reachabilitySummary,
+  module.exports = { shareMb, worktreeCost, normalizeArgs, dialFor, baselineAbort, scoreabilityAbort, notCheckedList, findingSignals, reachabilitySummary,
     firstRunLimits, guardedRun, guardRules, limitsStep, workerJobs, unprovenRuns, applyGuardCheck, applyTruthGuardCheck, FIRST_RUN_TIME_S, WORKER_SCHEMA, COVERAGE_TRUTH_SCHEMA, LEVELS, DIALS, FINDINGS_CAP, UNREACHED_CAP_RATIO, REPORT_SCHEMA }
 }
 
@@ -741,7 +774,6 @@ if (typeof agent === 'function') {
 
   const { repoRoot, level, dial, scratchDir, validateTool, schemaRef, guardTool, runLog } = cfg
   const GUARD_RULES = guardRules(cfg)
-  const soloLimits = firstRunLimits(1)
   const ENDED_BY_GUARD = 'a verdict of timeout or oom'
 
   // ── Abort helper — every abort IS a report (remediation proposals filled in).
@@ -780,12 +812,13 @@ if (typeof agent === 'function') {
   const baseline = await agent(
     `You are the baseline agent of a language-independent test-suite strength audit.\n` +
     `Target repository: ${repoRoot}\n${READ_ONLY_RULES}\n\n${GUARD_RULES}\n` +
-    `Every guarded run of yours takes \`${soloLimits}\` and the label its step names.\n\n` +
+    `Your baseline run takes \`${firstRunLimits('auto')}\`, and every later guarded run of yours \`${firstRunLimits('<memory_limit_mb>M')}\`, with the memory_limit_mb you record in step 2.\n\n` +
     `Do the following, in order:\n\n` +
     `1. DISCOVER the test command from the project's OWN documentation and config — its testing/contributor/agent docs, ` +
     `README, build and task files, package manifests, CI workflows: whatever this repo itself provides. ` +
     `Use exactly what the repo documents; never invent a framework invocation it doesn't document. Record where you found it (cmd_source).\n\n` +
-    `2. BASELINE RUN: run the command once, cleanly, in the live tree, through the guard with label baseline. Record run_verdict, wall_s and peak_mb from its verdict line: later agents size their limits from these. ` +
+    `2. BASELINE RUN: run the command once, cleanly, in the live tree, through the guard with label baseline. Record run_verdict, wall_s, peak_mb and memory_limit_mb (its limit_mb) from its verdict line: later agents size their limits from these. ` +
+    `The guard bounds only the processes the command starts. Where the command hands the work to something that already runs or that another manager starts — a container runtime, a build daemon, a system service — name it in outside_guard, else leave that empty. ` +
     `On ${ENDED_BY_GUARD}, record green=false and name the verdict in notes — that IS a valid measurement, not a failure of yours. ` +
     `If it is RED (verdict failed), capture the failing tests' names and output excerpt in red_details, set green=false, and still attempt steps 4-7 cheaply if possible; accuracy of red_details matters most.\n` +
     `Also capture per-test timings if the runner offers them cheaply (a timing/durations flag or reporter it already has); summarize the slowest tests in slow_tests. ` +
@@ -821,7 +854,7 @@ if (typeof agent === 'function') {
     `diagnose from the actual error what uncommitted state the suite needs, make it available from the live checkout by linking or copying ` +
     `(never install anything, never write to the live checkout), and re-run. Record the exact repair commands VERBATIM in worktree_setup — ` +
     `later agents replay them in their own worktrees, adjusting only the worktree path.\n` +
-    `worktree_ok=true only if the suite ends as green there as in the live tree (with at most that repair); worktree_fail_reason must then stay empty. ` +
+    `worktree_ok=true only if the suite ends as green there as in the live tree (with at most that repair); worktree_fail_reason must then stay empty, and worktree_wall_s and worktree_peak_mb are the wall_s and peak_mb of the green run. ` +
     `If you cannot reach green, set worktree_ok=false and name in worktree_fail_reason each piece of uncommitted state the suite needs — the audit then stops with a report that tells the user how to supply it.\n` +
     `When done: git -C ${repoRoot} worktree remove --force ${scratchDir}/probe-wt\n\n` +
     `7. Record dirty_tree = whether \`git -C ${repoRoot} status --porcelain\` is non-empty.\n\n` +
@@ -835,7 +868,7 @@ if (typeof agent === 'function') {
   // and then checks — never one it depends on. Everything downstream branches on this flag.
   const coverageOn = !!(baseline.coverage && baseline.coverage.obtained && baseline.coverage.summary_file)
 
-  log(`Baseline: cmd="${baseline.test_cmd}" green=${baseline.green} verdict=${baseline.run_verdict} wall=${baseline.wall_s}s peak=${baseline.peak_mb}MB ` +
+  log(`Baseline: cmd="${baseline.test_cmd}" green=${baseline.green} verdict=${baseline.run_verdict} wall=${baseline.wall_s}s peak=${baseline.peak_mb}MB in_worktree=${baseline.worktree_wall_s ?? '?'}s/${baseline.worktree_peak_mb ?? '?'}MB ` +
       `coverage=${coverageOn ? ((baseline.coverage.pct != null ? baseline.coverage.pct : '?') + '%') : 'none (optional — reachability is measured per site)'} ` +
       `worktree_ok=${baseline.worktree_ok} can_slice=${baseline.can_slice}`)
 
@@ -911,7 +944,7 @@ if (typeof agent === 'function') {
       (baseline.worktree_setup
         ? `  (replay the baseline's workspace setup verbatim, adjusting only the worktree path: ${baseline.worktree_setup})\n`
         : '') +
-      `  in ${scratchDir}/herm-${n}, through the guard with label herm-${n} and \`${firstRunLimits(2)}\`: ${smallest.test_selector}\n` +
+      `  in ${scratchDir}/herm-${n}, through the guard with label herm-${n} and \`${firstRunLimits(`${shareMb(baseline, 2)}M`)}\`: ${smallest.test_selector}\n` +
       `  git -C ${repoRoot} worktree remove --force ${scratchDir}/herm-${n}\n` +
       `${GUARD_RULES}\n` +
       `Another probe runs the SAME slice at the same time in its own worktree — do not coordinate with it.\n` +
@@ -1018,7 +1051,7 @@ if (typeof agent === 'function') {
       `This repo has a coverage command, and the audit used it to RANK its mutation sites. Your job is to find out whether that command LIES.\n\n` +
       `${workspaceProtocol('truth', 'truth')}\n\n` +
       `${GUARD_RULES}\n` +
-      `${limitsStep(cfg, baseline.wall_s, baseline.peak_mb, 1, 'return ran=false and integrity_ok=true')} That line goes into skipped_reason.\n\n` +
+      `${limitsStep(cfg, worktreeCost(baseline).wall_s, worktreeCost(baseline).peak_mb, shareMb(baseline, 1))}\n\n` +
       `Coverage summary (normalized): read ${scratchDir}/coverage_summary.json. Its uncovered_ranges are your targets — the lines the summary claims no test runs.\n` +
       `Full test command: ${baseline.test_cmd} (this is "your selector" in the workspace protocol above).\n` +
       `Components and their production paths: ${JSON.stringify(components.map(c => ({ name: c.name, prod_paths: c.prod_paths, coverage_pct: c.coverage_pct })))}\n\n` +
@@ -1076,7 +1109,7 @@ if (typeof agent === 'function') {
         `Unit selector: ${unitSplit.unit_selector}\n` +
         `External environment the production code actually reads: ${(unitSplit.external_env || []).join(', ') || '(none recorded)'}\n` +
         `Deny recipe (from the baseline): ${unitSplit.deny_recipe}\n\n` +
-        `Run the unit selector ONCE with that environment denied, from ${repoRoot}, through the guard with label denial and \`${soloLimits}\`. The guard passes its own environment on to the run.\n` +
+        `Run the unit selector ONCE with that environment denied, from ${repoRoot}, through the guard with label denial and \`${firstRunLimits(`${shareMb(baseline, 1)}M`)}\`. The guard passes its own environment on to the run.\n` +
         `${GUARD_RULES}\n` +
         `On ${ENDED_BY_GUARD} the run decided nothing: set ran=false with the verdict line as skipped_reason.\n` +
         `A unit test does not need a database, a socket, a broker, or any other external process. So every test that fails ONLY because the environment was taken away is an integration test wearing a unit-test label: it costs CI time under a name that promises speed, and it hides the true cost of the integration coverage. ` +
@@ -1094,7 +1127,7 @@ if (typeof agent === 'function') {
   const probeNotes = {
     truth_skipped: dial.T > 0 && !(coverageTruth && coverageTruth.ran)
       ? ((coverageTruth && coverageTruth.skipped_reason) || 'the probe agent did not complete')
-      : '',
+      : coverageTruth && allRunaway(coverageTruth.mutants) ? 'the guard ended the run of every mutant, so the coverage claim stays unchecked' : '',
     denial_skipped: dial.denial && !(denial && denial.ran)
       ? ((denial && denial.skipped_reason) || 'the probe agent did not complete')
       : '',
@@ -1102,7 +1135,7 @@ if (typeof agent === 'function') {
 
   // ── Phase 4 — Per-component workers
 
-  const jobs = workerJobs(parallelWorkers, components.length)
+  const jobs = workerJobs(parallelWorkers, components.length, baseline)
 
   const workerPrompt = (comp, idx) => {
     const run = `w${idx}`
@@ -1123,11 +1156,11 @@ if (typeof agent === 'function') {
       `Never install anything. ` +
       `Tee every selector/suite run to a log file under ${scratchDir} and extract failures/details from the log — NEVER re-run the suite just to re-read its output. ` +
       `Work SEQUENTIALLY through the protocol:\n\n` +
-      `1. VALIDATE SELECTOR: run \`${comp.test_selector}\` once, through the guard with label ${run}-slice and \`${firstRunLimits(jobs)}\`. It must end with verdict ok. ` +
+      `1. VALIDATE SELECTOR: run \`${comp.test_selector}\` once, through the guard with label ${run}-slice and \`${firstRunLimits(`${shareMb(baseline, jobs)}M`)}\`. It must end with verdict ok. ` +
       `If it fails, first apply the workspace triage above; if the selector itself is invalid, or the failure persists in a correctly set-up workspace, ` +
       `STOP: return audited=false with not_audited_reason describing what happened — never silently substitute a different selector. On ${ENDED_BY_GUARD}, STOP the same way with the verdict line as the reason. ` +
       `Record slice_wall_s = the wall_s of the green run.\n` +
-      `${limitsStep(cfg, '<wall_s>', '<peak_mb>', jobs, 'STOP and return audited=false')} The two inputs are the wall_s and peak_mb of the green run.\n\n` +
+      `${limitsStep(cfg, '<wall_s>', '<peak_mb>', shareMb(baseline, jobs))} The two inputs are the wall_s and peak_mb of the green run.\n\n` +
       `2. RELIABILITY: ${baseline.shuffle_flag
         ? `run the selector ${Math.max(1, dial.R - 1)} more time(s) as-is, plus ONE run with the shuffle flag (${baseline.shuffle_flag}) using a FIXED seed you record`
         : `run the selector ${dial.R} more times`}. ` +
@@ -1249,11 +1282,10 @@ if (typeof agent === 'function') {
   }
 
   phase('Workers')
-  let workerResults
+  const workerResults = components.map(() => null)
   // Findings accumulated so far, and the components the cap stopped us taking on. A worker
-  // only mutates a component if the count is still under the cap when its turn comes up —
-  // pipeline() queues past the concurrency width, so this gate is exactly "do not start new
-  // work", never "abandon work in flight".
+  // only mutates a component if the count is still under the cap when its turn comes up, so
+  // this gate is exactly "do not start new work", never "abandon work in flight".
   let signalCount = 0
   const cappedComponents = []
   const underCap = (comp) => {
@@ -1263,33 +1295,26 @@ if (typeof agent === 'function') {
     return false
   }
 
-  if (parallelWorkers) {
-    // Workers fan out; each survivor verifies as soon as its worker lands.
-    workerResults = await pipeline(
-      components,
-      (comp, _orig, idx) => underCap(comp)
-        ? agent(workerPrompt(comp, idx),
-          { label: `worker:${comp.name}`, phase: 'Workers', schema: WORKER_SCHEMA })
-        : null,
-      (res, comp, idx) => cappedComponents.includes(comp.name) ? null : afterWorker(res, comp, idx)
-    )
-  } else {
-    // No positive hermeticity evidence: strictly one worker at a time.
-    workerResults = []
-    for (let i = 0; i < components.length; i++) {
-      if (!underCap(components[i])) {
-        workerResults.push(null)
-        continue
+  // `jobs` lanes take components off one queue, so no more guarded runs are active than
+  // their memory shares allow.
+  const queue = components.map((comp, idx) => ({ comp, idx }))
+  await parallel(Array.from({ length: jobs }, () => async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      if (!underCap(next.comp)) continue
+      try {
+        const res = await agent(workerPrompt(next.comp, next.idx),
+          { label: `worker:${next.comp.name}`, phase: 'Workers', schema: WORKER_SCHEMA })
+        workerResults[next.idx] = await afterWorker(res, next.comp, next.idx)
+      } catch (error) {
+        // The lane goes on: the other components in the queue have not failed.
+        log(`Worker ${next.comp.name} failed: ${error.message}`)
       }
-      const res = await agent(workerPrompt(components[i], i),
-        { label: `worker:${components[i].name}`, phase: 'Workers', schema: WORKER_SCHEMA })
-      workerResults.push(await afterWorker(res, components[i], i))
     }
-  }
+  }))
 
   const workers = workerResults.filter(Boolean)
   const audited = workers.filter(w => w.audited)
-  log(`Workers: ${audited.length}/${components.length} component(s) fully audited (${parallelWorkers ? 'parallel' : 'serialized'})`)
+  log(`Workers: ${audited.length}/${components.length} component(s) fully audited (${jobs} at once)`)
 
   const scoreGate = scoreabilityAbort(workers)
   if (scoreGate) {
@@ -1301,10 +1326,10 @@ if (typeof agent === 'function') {
       `Scoreable mutants across audited components: 0 (a RUNAWAY mutant, whose run the guard ended, is not scoreable)\n` +
       `Findings on other axes (flakes/no-ops/delays): 0\n` +
       (scoreGate.perWorker ? `Per worker:\n${scoreGate.perWorker}\n` : '') +
-      `Workers: ${parallelWorkers ? 'parallel' : 'serialized'}, level=${level}\n` +
+      `Workers: ${jobs} at once, level=${level}\n` +
       `Baseline: cmd="${baseline.test_cmd}" wall=${baseline.wall_s}s coverage=${baseline.coverage.pct != null ? baseline.coverage.pct + '%' : 'none'} ` +
       `can_slice=${baseline.can_slice} filter_syntax=${baseline.filter_syntax || 'none found'}`,
-      'Start from the per-worker lines above. "not audited" citing filtering means the suite could not be sliced to a single component — check can_slice and filter_syntax and scope the audit to one component with a known-good filter; citing the workspace means the worker could not write to the scratch dir or the integrity check failed; citing the guard means its mutant runs are not in the run log, so nothing proves they ran under limits — re-run the audit; citing the memory limit means the machine cannot give that many parallel runs a safe limit: free memory or re-run at level=low, which runs one worker at a time. "audited, 0 scoreable mutants" with verify notes means every injected mutant was refuted as equivalent, so the mutation targets need widening rather than the suite being at fault.'
+      'Start from the per-worker lines above. "not audited" citing filtering means the suite could not be sliced to a single component — check can_slice and filter_syntax and scope the audit to one component with a known-good filter; citing the workspace means the worker could not write to the scratch dir or the integrity check failed; citing the guard means its mutant runs are not in the run log, so nothing proves they ran under limits — re-run the audit; citing a verdict of oom means one run needs more than its share of the memory: free memory or re-run at level=low, which runs one worker at a time.'
     )
   }
 
@@ -1320,7 +1345,7 @@ if (typeof agent === 'function') {
 
   const report = await agent(
     `Assemble the final test-suite strength report for ${repoRoot}.\n\n` +
-    `AUDIT SETUP: level=${level}, workers ${parallelWorkers ? 'in parallel' : 'one at a time'}, each in its own worktree of HEAD, dials K=${dial.K} M=${dial.M} D=${dial.D} R=${dial.R} T=${dial.T} denial=${dial.denial}.\n` +
+    `AUDIT SETUP: level=${level}, ${jobs} worker(s) at once, each in its own worktree of HEAD, dials K=${dial.K} M=${dial.M} D=${dial.D} R=${dial.R} T=${dial.T} denial=${dial.denial}.\n` +
     `${hermeticityNote ? 'HERMETICITY: ' + hermeticityNote + '\n' : ''}` +
     `BASELINE (measured): ${JSON.stringify({ test_cmd: baseline.test_cmd, wall_s: baseline.wall_s, peak_mb: baseline.peak_mb, coverage_pct: baseline.coverage.pct, shuffle_flag: baseline.shuffle_flag, dirty_tree: baseline.dirty_tree, slow_tests: baseline.slow_tests }, null, 2)}\n\n` +
     `COVERAGE-TRUTH PROBE (mutants on lines the coverage command called UNCOVERED; a KILLED one proves it under-reports, a SURVIVED one is worth nothing, a RUNAWAY one decided nothing):\n` +
@@ -1385,6 +1410,9 @@ if (typeof agent === 'function') {
     `${reach.sites > 0 && reach.unreached >= reach.sites * UNREACHED_CAP_RATIO
       ? `REACHABILITY CAP (binding): ${reach.unreached} of the ${reach.sites} mutation sites are run by NO test — proven, not inferred: a throw at each of those sites left the suite green. kill_rate excludes them, so it is a rate over the code the tests actually execute and says nothing about the rest. The verdict therefore CANNOT be 'strong' — cap it at 'adequate' or lower — and the headline must give the share of mutation sites that no test reaches.\n`
       : ''}` +
+    `${reach.runaway > 0 && reach.runaway >= (reach.sites + reach.runaway) * UNREACHED_CAP_RATIO
+      ? `RUNAWAY CAP (binding): the guard ended the runs of ${reach.runaway} of ${reach.sites + reach.runaway} mutants at a limit. kill_rate excludes them, so it is a rate over the ${reach.sites} that are left. The verdict therefore CANNOT be 'strong' — cap it at 'adequate' or lower — and the headline must give the share of RUNAWAY mutants.\n`
+      : ''}` +
     `${cappedComponents.length
       ? `FINDINGS CAP (binding): the audit stopped taking on new components after reaching ${FINDINGS_CAP} findings, so ${cappedComponents.length} component(s) were never mutated (${cappedComponents.join(', ')}). kill_rate is a rate over the components that DID run — the headline must say the audit was capped, or the score reads as covering the whole suite.\n`
       : ''}` +
@@ -1395,13 +1423,14 @@ if (typeof agent === 'function') {
   return {
     repoRoot,
     level,
-    parallel_workers: parallelWorkers,
+    parallel_workers: jobs > 1,
     report,
     scratchDir,
     raw: {
       baseline: {
         test_cmd: baseline.test_cmd, wall_s: baseline.wall_s, peak_mb: baseline.peak_mb,
         coverage: baseline.coverage, shuffle_flag: baseline.shuffle_flag,
+        memory_limit_mb: baseline.memory_limit_mb, worktree_cost: worktreeCost(baseline), outside_guard: baseline.outside_guard || '',
         worktree_ok: baseline.worktree_ok, worktree_setup: baseline.worktree_setup || '',
         dirty_tree: baseline.dirty_tree,
       },
