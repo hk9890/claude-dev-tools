@@ -101,8 +101,16 @@ Gate 5 ran before the bump, so run [Gate 5](quality-gates.md#gate-5-ci-status) a
 
 Read the project's CI config for a pipeline that a tag push starts and that creates the GitHub
 release. Where one exists, CI owns the release and its notes: run only
-`git tag v<version> && git push origin v<version>`, wait for that pipeline to succeed, and go to
-Phase 8. Otherwise create the release here, as follows.
+`git tag v<version> && git push origin v<version>`, wait for its run to complete, and go to Phase 8
+once it succeeds. Where the pipeline's trigger matches another tag form, use that tag in place of
+`v<version>`, here and in every later command, after Phase 5's check that it is free.
+
+Where the run fails, show the user the failure. Once the user has fixed a cause outside the commit,
+such as a secret, and agrees, run `gh run rerun <run-id> --failed` and wait again. A fix that needs
+a commit goes into a new patch version. Where no run starts, see
+[Workflow not triggering](troubleshooting.md#workflow-not-triggering).
+
+Where no such pipeline exists, create the release here, as follows.
 
 Write the release notes first, then create the release from them. Writing them is its own
 tool call, so print the path and substitute it literally afterwards — a variable assigned

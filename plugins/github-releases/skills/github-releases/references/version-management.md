@@ -14,10 +14,11 @@ LAST_TAG=${LAST_TAG:-$(git describe --tags --abbrev=0 2>/dev/null)}
 if [ -z "$LAST_TAG" ]; then
   echo "no release or tag found — this is a first release; analyze full history"
 else
+  echo "last tag: $LAST_TAG"
   git log "$LAST_TAG"..HEAD --oneline
 
   # Full commit messages, bodies included; for a removed or changed API that
-  # no message names, read `git diff "$LAST_TAG"..HEAD`
+  # no message names, read `git diff <last tag>..HEAD`, with the tag printed above
   gh api "repos/{owner}/{repo}/compare/$LAST_TAG...HEAD" \
     --jq '.commits[].commit.message'
 fi
@@ -39,4 +40,4 @@ Common patterns: `package.json`, `pyproject.toml`, `Cargo.toml`, `VERSION`, `set
 
 ## Pre-release Versions
 
-For pre-release testing: `X.Y.Z-alpha.1`, `X.Y.Z-beta.1`, `X.Y.Z-rc.1`. Run every phase as for any other release, and where [Phase 7](release-workflow.md#phase-7--create-github-release) has you run `gh release create`, add `--prerelease` to it.
+For pre-release testing: `X.Y.Z-alpha.1`, `X.Y.Z-beta.1`, `X.Y.Z-rc.1`. Run every phase as for any other release, and where [Phase 7](release-workflow.md#phase-7--create-github-release) has you run `gh release create`, add `--prerelease` to it. Where CI creates the release, run `gh release view v<version> --json isPrerelease --jq .isPrerelease` after its pipeline succeeds, and where that prints `false`, run `gh release edit v<version> --prerelease`.
