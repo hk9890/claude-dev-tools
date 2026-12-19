@@ -14,7 +14,15 @@ Every route below is **mandatory, not advisory**. Load the document BEFORE the f
 
 ### Coding and file changes
 
-**MUST read [docs/CODING.md](docs/CODING.md) before creating or editing ANY file under `plugins/` or `scripts/`, or `.claude-plugin/marketplace.json`.** It owns plugin scaffolding and registration, dependency declarations, runtime path resolution, the mod conventions, and the `SKILL.md` conventions.
+**MUST read [docs/CODING.md](docs/CODING.md) before creating or editing ANY file under `plugins/` or `scripts/`, or `.claude-plugin/marketplace.json`.** It owns portability, dependency declarations, runtime path resolution, and the `SKILL.md` conventions.
+
+### Adding or renaming a plugin
+
+**MUST read [docs/MARKETPLACE.md](docs/MARKETPLACE.md) before adding or renaming a plugin, or adding a canonical doc.** It owns the steps, some of which no gate checks.
+
+### Changing a mod
+
+**MUST read [docs/MODS.md](docs/MODS.md) before creating or editing ANY file under a plugin's `hooks/`, `types/` or `tests/`.** It owns the mod conventions.
 
 ### Changing a decided design
 

@@ -1,7 +1,6 @@
 # Releasing
 
-All plugins ship together under a single repo-level version tag ([decision 0001](decisions/0001-all-plugins-ship-under-one-version-and-one-repo-tag.md)). There is no build step.
-
+All plugins ship together under a single repo-level version tag ([decision 0001](decisions/0001-all-plugins-ship-under-one-version-and-one-repo-tag.md)).
 Requires `gh` (authenticated) and `mise` on PATH, plus the tools in [TESTING.md](TESTING.md#mise-tasks). Cut releases from a clean tree on an up-to-date `master`.
 
 ## Gates
@@ -9,9 +8,9 @@ Requires `gh` (authenticated) and `mise` on PATH, plus the tools in [TESTING.md]
 Re-run four of the [CHANGE-WORKFLOW.md pre-push checklist](CHANGE-WORKFLOW.md#pre-push-checklist) gates over the whole repo, not just the release commit. Shell-Lint does not apply: a bump changes no shell script.
 
 - **Test-Run** — `mise run test`.
-- **Consistency-Check** — `mise run check-consistency` must exit 0. It fails on a `plugin.json` that does not match its `marketplace.json` entry, and on more than one distinct version, `metadata.version` included.
-- **Plugin-Structure-Check** — `plugin-dev:plugin-validator` over **every** plugin, not just recently changed ones, with zero errors. Nothing tracks whether it ran on each merged PR. Skip it only if `plugin-dev` cannot be installed.
-- **Docs-Route-Check** — `validate-routes.py` must exit 0; [TESTING.md](TESTING.md#docs-validation) carries the command. No CI job runs it, so the release is where a broken route that a PR merged is caught.
+- **Consistency-Check** — `mise run check-consistency` must exit 0.
+- **Plugin-Structure-Check** — `plugin-dev:plugin-validator` over **every** plugin, not just recently changed ones, with zero errors. Skip it only if `plugin-dev` cannot be installed.
+- **Docs-Route-Check** — `validate-routes.py` must exit 0; [TESTING.md](TESTING.md#docs-validation) carries the command. No CI job runs it.
 
 ## Choosing the number
 
@@ -53,11 +52,11 @@ Write around **what changed for users**, not the PRs that changed it: a reader l
 4. **Changed behavior worth knowing** — argument-order changes, removed scripts, new defaults, anything that breaks a habit. Keep the section even when short; an upgrading reader looks here first. A renamed plugin goes here with its new install name; where it ships a theme, tell users to select the theme again with `/theme`, because the stored `custom:<plugin>:<theme>` id is not migrated.
 5. **Full Changelog** — the compare link, which is where the per-PR list belongs.
 
-Publish with `--notes-file` from a drafted file, never `--notes`. Use `--generate-notes` only for a scratch list of merged PRs, then read those PRs to write the real notes.
+Use `--generate-notes` only for a scratch list of merged PRs, then read those PRs to write the real notes.
 
 ## Verification
 
-After the fetch, the release is not done until all three checks agree; the first two catch a merged bump whose release was never published:
+After the fetch, the release is not done until all three checks agree:
 
 ```bash
 git fetch --tags origin                       # gh release create writes the tag server-side only

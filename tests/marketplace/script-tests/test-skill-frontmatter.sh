@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-skill-frontmatter.sh — the frontmatter rules in docs/CODING.md, checked
+# test-skill-frontmatter.sh — the frontmatter rules of a SKILL.md, checked
 # across every skill in the marketplace rather than one at a time.
 #
 # All three rules here have been half-applied at least once: some skills followed
