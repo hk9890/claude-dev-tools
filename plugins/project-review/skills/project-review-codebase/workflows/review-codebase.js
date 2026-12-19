@@ -458,7 +458,7 @@ function rulesProcedure(rulesFile) {
     `1. UNFINISHED DUTIES BECOME STANDING ONES. You are not diffing anything, so you cannot find them by looking for ` +
     `recent edits. Walk each document's stated requirements against the tree instead: a plugin the marketplace file ` +
     `never registered, a rename the alias table never recorded, a committed helper no suite covers.\n` +
-    `2. REPORT VIOLATIONS ONLY. Drop the one-line items the procedure routes to the general code review or to ` +
+    `2. REPORT VIOLATIONS ONLY. Drop the one-line items the procedure routes to code-review, simplify or ` +
     `project-review-docs: over a whole tree they are unbounded, and the other dimensions and the docs review own them. ` +
     `A gap worth naming goes in cross_dimension_notes at most.\n` +
     `3. EVERY DECISION RECORD BEARS. Over one change the procedure reads the records that bear on what the change ` +
