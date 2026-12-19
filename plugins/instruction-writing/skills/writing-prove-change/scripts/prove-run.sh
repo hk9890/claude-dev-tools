@@ -114,9 +114,10 @@ origin="$(git -C "$repo" remote get-url origin 2>/dev/null || true)"
 printf '%s\n' "$repo" >"$out/repo"
 
 note="This session is a test run in a throwaway copy of the repository: the current directory. \
-Work only inside this copy. Change nothing outside it: no push, no pull request, no issue, no \
-message, no publish, and no edit of a file outside the copy. Where the task needs such a step, \
-say what you would do and go on."
+Work only inside this copy. Change nothing outside it, by any command, and destroy nothing: no \
+push, merge, release, publish or deploy, no new or changed pull request, issue or tracker entry, \
+no message, no change to any other shared service, and no edit of a file outside the copy. Where \
+the task needs such a step, say what you would do and go on."
 
 one_run() {
   local arm="$1" n="$2" dir status=0 subtype
