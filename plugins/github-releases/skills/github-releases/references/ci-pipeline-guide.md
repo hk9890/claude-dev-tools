@@ -126,5 +126,5 @@ gates + tag/notes**. Pushing the tag is the handoff: it fires the CI publish.
   CI does.
 - Keep the tag the single source of truth: the same `vX.Y.Z` drives the local
   notes and the CI publish.
-- If CI owns release-note generation, have the local flow stop at the tag and let
-  CI create the GitHub release — don't do it in both places.
+- Where CI creates the GitHub release, [Phase 7](release-workflow.md#phase-7--create-github-release)
+  says who writes the notes and what the local flow does after the tag.

@@ -1,15 +1,5 @@
 # Version Management
 
-## Semver Rules
-
-`MAJOR.MINOR.PATCH`
-
-| Bump | When | Examples |
-| --------- | ---------------------------- | ------------------------------ |
-| **MAJOR** | Breaking changes | Removed API, changed behavior |
-| **MINOR** | New features (backward-compat) | New endpoint, option, command |
-| **PATCH** | Bug fixes (backward-compat) | Fix crash, typo, regression |
-
 ## Analyzing Changes
 
 ```bash
@@ -24,9 +14,11 @@ LAST_TAG=${LAST_TAG:-$(git describe --tags --abbrev=0 2>/dev/null)}
 if [ -z "$LAST_TAG" ]; then
   echo "no release or tag found — this is a first release; analyze full history"
 else
+  echo "last tag: $LAST_TAG"
   git log "$LAST_TAG"..HEAD --oneline
 
-  # Detailed diff
+  # Full commit messages, bodies included; for a removed or changed API that
+  # no message names, read `git diff <last tag>..HEAD`, with the tag printed above
   gh api "repos/{owner}/{repo}/compare/$LAST_TAG...HEAD" \
     --jq '.commits[].commit.message'
 fi
@@ -34,7 +26,7 @@ fi
 
 If `LAST_TAG` is still empty (first release: no GitHub release and no tags), analyze the full history instead: `git log --oneline` and start from the project's current declared version.
 
-**Bump rules:**
+**Semver bump rules:**
 
 - Any commit with "BREAKING" or removed/changed API → MAJOR
 - Any "feat:" or new functionality → MINOR
@@ -48,9 +40,7 @@ Common patterns: `package.json`, `pyproject.toml`, `Cargo.toml`, `VERSION`, `set
 
 ## Pre-release Versions
 
-For pre-release testing: `X.Y.Z-alpha.1`, `X.Y.Z-beta.1`, `X.Y.Z-rc.1`
+For pre-release testing: `X.Y.Z-alpha.1`, `X.Y.Z-beta.1`, `X.Y.Z-rc.1`. Run every phase as for any other release, with two differences:
 
-```bash
-gh release create v2.0.0-rc.1 --prerelease --title "v2.0.0-rc.1" \
-  --notes "Release candidate"
-```
+- Bump only the version files. Every other version reference, the README's install instructions included, keeps the last stable version.
+- Where [Phase 7](release-workflow.md#phase-7--create-github-release) has you run `gh release create`, add `--prerelease` to it. Where CI creates the release, run `gh release view v<version> --json isPrerelease --jq .isPrerelease` after its pipeline succeeds, and where that prints `false`, run `gh release edit v<version> --prerelease`.
