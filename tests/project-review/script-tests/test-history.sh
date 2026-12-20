@@ -110,6 +110,34 @@ PC=$(HOME="$FIX/home" CLAUDE_CONFIG_DIR="$CONFIG" python3 "$SCRIPT" prompts "$RE
 assert_eq "prompts: with no --projects-dir, reads the sessions under \$CLAUDE_CONFIG_DIR/projects" \
   "1" "$(json_val "d['transcripts_found']" <<< "$PC")"
 
+# '/' and '-' both encode to '-', so a sibling repository (repo-ui) gets a project directory
+# that looks like one under repo. Only the recorded cwd tells them apart.
+NEAR="$FIX/near-projects"
+git init -q "$FIX/repo-ui"
+git -C "$REPO" worktree add -q --detach "$FIX/repo-wt" 2>/dev/null
+# A worktree path that is not valid UTF-8 must not stop the stage.
+git -C "$REPO" worktree add -q --detach "$FIX/repo-"$'\xe9' 2>/dev/null
+session_at() {  # <session id> <cwd> [<cwd at the start, where it differs>]
+  local dir
+  dir="$NEAR/$(python3 -c "import re,sys; print(re.sub(r'[^a-zA-Z0-9]','-',sys.argv[1]))" "$2")"
+  mkdir -p "$dir"
+  printf '{"type":"user","sessionId":"%s","cwd":"%s","message":{"content":"hello"}}\n' \
+    "$1" "${3:-$2}" "$1" "$2" > "$dir/$1.jsonl"
+}
+session_at main "$REPO"
+session_at subdir "$REPO/docs"
+session_at removed-worktree "$REPO/.claude/worktrees/x"
+session_at outside-worktree "$FIX/repo-wt"
+session_at moved-in "$REPO/docs" "$FIX"
+session_at sibling "$FIX/repo-ui"
+session_at moved-out "$FIX/repo-ui" "$REPO"
+python3 "$SCRIPT" prompts "$REPO" --out "$FIX/out-near" --projects-dir "$NEAR" >/dev/null 2>&1
+assert_eq "prompts: takes the repo, its subdirectories and its worktrees, not a sibling repo" \
+  "main moved-in outside-worktree removed-worktree subdir" \
+  "$(json_val "' '.join(sorted(s['session_id'] for s in d['sessions']))" < "$FIX/out-near/prompts-01.json")"
+git -C "$REPO" worktree remove --force "$FIX/repo-wt"
+git -C "$REPO" worktree remove --force "$FIX/repo-"$'\xe9'
+
 # ---------------------------------------------------------------------------
 # evidence
 # ---------------------------------------------------------------------------
