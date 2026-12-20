@@ -173,7 +173,7 @@ with tempfile.TemporaryDirectory() as tmp:
     result = json.loads(first.stdout or "{}")
     by_name = {s["session_id"]: s for s in result.get("sessions", [])}
 
-    check("a foreign-plugin session, an old session, one with a file of 100 MB and a test run of ab-run.sh are no candidates", 4, result.get("candidates"))
+    check("a foreign-plugin session, an old session, one with a file of 100 MB and an A/B test run are no candidates", 4, result.get("candidates"))
     check("a session with a file of 100 MB is refused, one with a file of 50 MB or more is listed and stays a candidate",
           [{"session_id": "big", "largest_file_mb": 100, "refused": True}, {"session_id": "pushback", "largest_file_mb": 60, "refused": False}],
           result.get("large_transcripts"))
