@@ -113,7 +113,7 @@ def git(repo_root, *args):
     """Run a git command in repo_root; return stdout or '' when git fails."""
     try:
         out = subprocess.run(["git", "-C", repo_root, *args],
-                             capture_output=True, text=True, timeout=30)
+                             capture_output=True, text=True, errors="replace", timeout=30)
     except (OSError, subprocess.SubprocessError):
         return ""
     return out.stdout.strip() if out.returncode == 0 else ""
@@ -139,9 +139,11 @@ def slug_for(path):
     return re.sub(r"[^a-zA-Z0-9]", "-", os.path.abspath(path))
 
 
-def first_cwd(path):
-    """The directory the session started in, or '' when no record names one."""
-    return next((rec["cwd"] for _, rec in iter_records(path) if rec.get("cwd")), "")
+def recorded_dir(path, entry):
+    """The recorded cwd that the project directory `entry` encodes, or ''. A session can
+    change directory, so its first cwd can be another one."""
+    return next((rec["cwd"] for _, rec in iter_records(path)
+                 if rec.get("cwd") and slug_for(rec["cwd"]) == entry), "")
 
 
 def session_files(repo_root, projects_dir, limit):
@@ -152,7 +154,7 @@ def session_files(repo_root, projects_dir, limit):
     worktrees = [line[len("worktree "):]
                  for line in git(root, "worktree", "list", "--porcelain").splitlines()
                  if line.startswith("worktree ")]
-    inside = tuple(tree + os.sep for tree in [root, *worktrees])
+    inside = tuple(os.path.abspath(tree) + os.sep for tree in [root, *worktrees])
     files = []
     if not os.path.isdir(projects_dir):
         return root, []
@@ -163,7 +165,7 @@ def session_files(repo_root, projects_dir, limit):
         # A longer slug is a directory under the repo, or a sibling repo: '/' and '-' both
         # encode to '-', so only the recorded directory tells foo/bar from foo-bar.
         if entry != prefix:
-            found = [p for p in found if (first_cwd(p) + os.sep).startswith(inside)]
+            found = [p for p in found if (recorded_dir(p, entry) + os.sep).startswith(inside)]
         files.extend(found)
     files.sort(key=lambda p: os.path.getmtime(p), reverse=True)
     if limit and limit > 0:
