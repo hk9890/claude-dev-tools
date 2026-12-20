@@ -174,7 +174,8 @@ function targetPath(args: string[]) {
 
 // Each add of a persistent worktree yields the directory it runs in, where the command names one:
 // the add's last `git -C <dir>`, else its `cd <dir>`. `--git-dir` and `--work-tree` name none. A
-// throwaway probe yields its /tmp target, or its target up to the scratchpad, in its place.
+// throwaway probe yields its /tmp target up to a computed part, or its target up to the
+// scratchpad, in its place.
 function persistentAdds(command: string) {
   // The scan is slow on a long command, and most commands never name a worktree.
   if (!command.includes('worktree')) {
@@ -216,8 +217,9 @@ function persistentAdds(command: string) {
           return []
         }
 
+        // A computed part after /tmp/ stays inside it.
         if (path.startsWith('/tmp/')) {
-          return [path]
+          return [path.replace(/[$`][\s\S]*/, '')]
         }
 
         // A computed part after the scratchpad stays inside it; else the whole target is checked.

@@ -157,6 +157,8 @@ const ALLOWED = [
   'git worktree add --detach /tmp/x HEAD > /dev/null 2>&1',
   'git worktree add -d /tmp/probe HEAD',
   'echo git; worktree add',
+  'for i in 1 2; do git worktree add --detach /tmp/probe-$i HEAD; done',
+  'git worktree add --detach /tmp/claude/scratchpad/probe-$i HEAD',
   'echo then git worktree add ../x',
   'echo A=1 git worktree add ../x',
   'W=/tmp/probe; if true; then git worktree add --detach $W HEAD; fi',
@@ -235,6 +237,15 @@ for (const [shape, command] of Object.entries(OTHER_REPOSITORY)) {
     expect(seen.toasts).toEqual([])
   })
 }
+
+test('denies a detached add with a computed part under a session repository in /tmp', async ($, on) => {
+  const seen = host(on, '/tmp/repo')
+
+  const answer = await $.tool.call({ tool: 'Bash', command: 'git worktree add --detach /tmp/repo/wt-$i HEAD' })
+
+  expect(answer.deny).toContain('EnterWorktree')
+  expect(seen.ran).toEqual([])
+})
 
 test('denies an add that names no directory where the session has no repository', async ($, on) => {
   const seen = host(on, null)
