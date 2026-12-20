@@ -4,7 +4,7 @@ description: "Park this session as a task, to resume it later in a revier tab."
 user-invocable: true
 disable-model-invocation: true
 argument-hint: "[where-it-stopped]"
-allowed-tools: Bash(revier version*)
+allowed-tools: Bash(revier guide*)
 ---
 
 # Park this session
@@ -13,7 +13,7 @@ Call the Skill tool with `tasks:tasks-core`, even where it loaded earlier in thi
 
 A park is a task with the label `kind:park`: an agent that picks it brings this same session back with revier. $ARGUMENTS says where the work stopped or what is next. With no argument, write that from this session.
 
-1. Where `revier:revier` is not in the available skills, stop: a park needs revier to resume. Offer the user `/tasks:tasks-handover`, which hands the work to a new agent. Where `revier version` fails or prints a version older than 0.36.0, which a resume needs, stop and offer `/tasks:tasks-handover` too.
+1. Where `revier:revier` is not in the available skills, stop: a park needs revier to resume. Offer the user `/tasks:tasks-handover`, which hands the work to a new agent. Where `revier guide` fails, revier is missing or too old for a resume: stop and offer `/tasks:tasks-handover` too.
 2. Run `taskmgr hook list`. The gate is its hook `pkg:task-writing:park-body`, which refuses a park body that cannot bring its session back. Where it lists no such hook, tell the user that this store does not check a park body, and write the body of step 5 all the same.
 3. The `<id>` is `${CLAUDE_SESSION_ID}`.
 4. Find the start directory and the project. Both commands need `jq`: where `command -v jq` prints nothing, say so and ask the user for `<dir>`, `<project>` and `<project-path>`.
