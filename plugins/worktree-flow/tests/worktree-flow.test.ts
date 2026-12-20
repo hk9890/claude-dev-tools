@@ -81,6 +81,15 @@ const DENIED = [
   'git worktree add --detach --no-detach /tmp/probe feat',
   'git worktree add -d --no-detach /tmp/probe feat',
   'git worktree add /tmp/probe feat > -d',
+  'if true; then git worktree add ../x; fi',
+  'if true; then :; else git worktree add ../x; fi',
+  'if ! git worktree add ../x; then echo failed; fi',
+  'for b in a b; do git worktree add ../$b $b; done',
+  '{ git worktree add ../x; }',
+  'GIT_TRACE=1 git worktree add ../x',
+  'A=1 B="x y" git worktree add ../x',
+  'if true; then GIT_TRACE=1 git worktree add ../x; fi',
+  'W=/tmp/probe git worktree add --detach $W HEAD',
 ]
 
 // A session whose repository sits below a folder named scratchpad.
@@ -148,6 +157,11 @@ const ALLOWED = [
   'git worktree add --detach /tmp/x HEAD > /dev/null 2>&1',
   'git worktree add -d /tmp/probe HEAD',
   'echo git; worktree add',
+  'for i in 1 2; do git worktree add --detach /tmp/probe-$i HEAD; done',
+  'git worktree add --detach /tmp/claude/scratchpad/probe-$i HEAD',
+  'echo then git worktree add ../x',
+  'echo A=1 git worktree add ../x',
+  'W=/tmp/probe; if true; then git worktree add --detach $W HEAD; fi',
   'grep -n "worktree add" docs/CHANGE-WORKFLOW.md',
   'ls .git/worktrees',
   'git commit -m "use git worktree add here"',
@@ -173,6 +187,7 @@ const OTHER_REPOSITORY = {
   'a line continuation': 'cd /home/me/other && \\\n  git worktree add ../x -b b',
   'a quoted -C with a space': 'git -C "/home/me/my repo" worktree add ../x -b b',
   'a cd through a variable': 'R=/home/me/other; cd $R && git worktree add ../x -b b',
+  'a -C in a loop': 'for b in a b; do git -C /home/me/other worktree add ../$b $b; done',
   'a detached relative scratchpad target': 'git -C /home/me/other worktree add --detach sub/scratchpad/x HEAD',
 }
 
@@ -222,6 +237,15 @@ for (const [shape, command] of Object.entries(OTHER_REPOSITORY)) {
     expect(seen.toasts).toEqual([])
   })
 }
+
+test('denies a detached add with a computed part under a session repository in /tmp', async ($, on) => {
+  const seen = host(on, '/tmp/repo')
+
+  const answer = await $.tool.call({ tool: 'Bash', command: 'git worktree add --detach /tmp/repo/wt-$i HEAD' })
+
+  expect(answer.deny).toContain('EnterWorktree')
+  expect(seen.ran).toEqual([])
+})
 
 test('denies an add that names no directory where the session has no repository', async ($, on) => {
   const seen = host(on, null)
