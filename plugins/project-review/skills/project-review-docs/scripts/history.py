@@ -139,20 +139,32 @@ def slug_for(path):
     return re.sub(r"[^a-zA-Z0-9]", "-", os.path.abspath(path))
 
 
+def first_cwd(path):
+    """The directory the session started in, or '' when no record names one."""
+    return next((rec["cwd"] for _, rec in iter_records(path) if rec.get("cwd")), "")
+
+
 def session_files(repo_root, projects_dir, limit):
     """Transcripts for this repo and any worktree under it, newest first."""
     checkout = os.path.dirname(os.path.abspath(repo_root)) if is_private_root(repo_root) else repo_root
     root = main_checkout(checkout)
     prefix = slug_for(root)
+    worktrees = [line[len("worktree "):]
+                 for line in git(root, "worktree", "list", "--porcelain").splitlines()
+                 if line.startswith("worktree ")]
+    inside = tuple(tree + os.sep for tree in [root, *worktrees])
     files = []
     if not os.path.isdir(projects_dir):
         return root, []
     for entry in sorted(os.listdir(projects_dir)):
-        # A worktree lives under the repo, so its slug extends the repo's. Guard the
-        # boundary with '-' so a sibling repo sharing a name prefix is not swept in.
         if entry != prefix and not entry.startswith(prefix + "-"):
             continue
-        files.extend(glob.glob(os.path.join(projects_dir, entry, "*.jsonl")))
+        found = glob.glob(os.path.join(projects_dir, entry, "*.jsonl"))
+        # A longer slug is a directory under the repo, or a sibling repo: '/' and '-' both
+        # encode to '-', so only the recorded directory tells foo/bar from foo-bar.
+        if entry != prefix:
+            found = [p for p in found if (first_cwd(p) + os.sep).startswith(inside)]
+        files.extend(found)
     files.sort(key=lambda p: os.path.getmtime(p), reverse=True)
     if limit and limit > 0:
         files = files[:limit]
