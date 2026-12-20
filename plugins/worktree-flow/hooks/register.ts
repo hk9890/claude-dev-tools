@@ -124,20 +124,22 @@ function view({ read, shell }: ReturnType<typeof runnable>, id: number) {
 }
 
 // `git` must sit in command position, so a commit message or PR body that mentions the command
-// passes. Options between `git` and `worktree` (`git -C <dir> worktree add`) still match, but not
+// passes. A keyword that a command follows (`then git ...`) and an assignment (`A=1 git ...`) keep
+// it there. Options between `git` and `worktree` (`git -C <dir> worktree add`) still match, but not
 // across a `;`, `&` or `|`.
+const LEAD = String.raw`(?:(?:if|then|elif|else|while|until|do|time|!|\{|[A-Za-z_]\w*=[^\s;&|]*)\s+)*`
 const GIT_OPTION = String.raw`\s+-[^;&|\s]*(?:\s+[^-;&|\s][^;&|\s]*)?`
 const WORKTREE_ADD = new RegExp(
-  String.raw`(?<=(?:^|[;&|\n])\s*)git(?<options>(?:${GIT_OPTION})*)\s+worktree\s+add(?<args>(?![^\s;&|])[^;&|\n]*)`,
+  String.raw`(?<=(?:^|[;&|\n])\s*${LEAD})git(?<options>(?:${GIT_OPTION})*)\s+worktree\s+add(?<args>(?![^\s;&|])[^;&|\n]*)`,
   'dg',
 )
 
 // Only a whole command, run in the same shell before the add, sets a variable for it or changes
-// its directory: not `echo W=/tmp/x`, the prefix in `W=/tmp/x true`, a background job or a
+// its directory: not `echo W=/tmp/x`, the prefix in `W=/tmp/x git ...`, a background job or a
 // pipeline. Where the last `cd`, `pushd` or `popd` before the add is not such a `cd <dir>`, the
 // add's directory is unknown.
 const AFTER = String.raw`(?:^|[;\n]|&&|\|\|)\s*`
-const BEFORE = String.raw`\s*(?:[;\n]|&&|\|\||$)`
+const BEFORE = String.raw`\s*(?:[;\n]|&&|\|\|)`
 const ASSIGNMENT = new RegExp(String.raw`(?<=${AFTER})([A-Za-z_]\w*)=([^\s;&|]*)(?=${BEFORE})`, 'dg')
 const DIRECTORY_CHANGE = /(?<![\w./$-])(?:cd|pushd|popd)(?![\w./-])/g
 const CD = new RegExp(String.raw`(?<=${AFTER})cd\s+([^\s;&|]+)(?=${BEFORE})`, 'dy')
