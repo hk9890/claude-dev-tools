@@ -12,7 +12,7 @@
 #   --commit   the commit both copies start from (default HEAD of --repo)
 #   --runs     runs per copy (default 3)
 #   --jobs     sessions at the same time (default: every run of both copies)
-#   --model    the model of each session (default claude-opus-5-5)
+#   --model    the model of each session (default claude-opus-5-6)
 #   --timeout  seconds a session may take (default 900)
 #   --budget   USD a session may spend (default 3)
 #
@@ -35,7 +35,7 @@ set -euo pipefail
 
 runs=3
 jobs=""
-model="claude-opus-5-5"
+model="claude-opus-5-6"
 timeout_s=900
 budget=3
 repo="" patch="" task="" out="" commit=""

@@ -4,7 +4,7 @@
 #
 # Usage: scripts/prompt-audit.sh [--model <id>] [--jobs <n>] [--out <dir>] <path>...
 #
-#   --model  the model that runs the audit and that it audits against (default claude-opus-5-5)
+#   --model  the model that runs the audit and that it audits against (default claude-opus-5-6)
 #   --jobs   audits to run at the same time (default 4)
 #   --out    the directory for the reports (default: a new temp directory)
 #
@@ -15,7 +15,7 @@
 # The report of <path> is <out>/<path with / as __>.md, its stderr the same name with .err.
 set -euo pipefail
 
-model="claude-opus-5-5"
+model="claude-opus-5-6"
 jobs=4
 out=""
 

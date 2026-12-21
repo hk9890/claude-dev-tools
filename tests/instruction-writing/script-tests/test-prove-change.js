@@ -65,7 +65,7 @@ function stubRuntime(answers, runArgs) {
   const { exports: h } = await load();
 
   // normalizeArgs
-  eq('defaults', { tasks: 3, runs: 3, jobs: 2, budget: 3, timeout: 900, model: 'claude-opus-5-5' },
+  eq('defaults', { tasks: 3, runs: 3, jobs: 2, budget: 3, timeout: 900, model: 'claude-opus-5-6' },
     (({ tasks, runs, jobs, budget, timeout, model }) => ({ tasks, runs, jobs, budget, timeout, model }))(h.normalizeArgs(ARGS)));
   eq('a JSON string is parsed', '/repo', h.normalizeArgs(JSON.stringify(ARGS)).repo);
   eq('a missing repo is refused', true, Boolean(h.normalizeArgs({ scriptsDir: '/s', out: '/o', runRoot: '/r' }).error));
