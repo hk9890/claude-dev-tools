@@ -548,8 +548,11 @@ with tempfile.TemporaryDirectory() as tmp:
     def attachment(kind, **fields):
         return {"type": "attachment", "timestamp": "2026-01-01T00:00:00.000Z", "attachment": {"type": kind, **fields}}
 
-    def call(message_id, tool, use_id, plugin="demo", **arguments):
-        return assistant(message_id, 1, plugin=plugin, content=[{"type": "tool_use", "id": use_id, "name": tool, "input": arguments}])
+    def virtual(record):
+        return {key: value for key, value in record.items() if not key.startswith("attribution")} | {"isVirtual": True}
+
+    def call(message_id, tool, use_id, plugin="demo", skill="skill", **arguments):
+        return assistant(message_id, 1, plugin=plugin, skill=skill, content=[{"type": "tool_use", "id": use_id, "name": tool, "input": arguments}])
 
     def result(use_id, text, is_error=False, denial=None):
         record = {"type": "user", "timestamp": "2026-01-01T00:00:00.000Z",
@@ -614,6 +617,18 @@ with tempfile.TemporaryDirectory() as tmp:
         result("x1", "exit status 2", is_error=True),
     ])
     (projects / "proj" / "s1" / "subagents" / "agent-x.meta.json").write_text(json.dumps({"agentType": "demo-extra:helper"}))
+    # The calls a REPL script makes are records of their own, with no skill and no API message behind them.
+    write(projects / "proj" / "s4.jsonl", [
+        banner(f"{install}/skills/idle"),
+        call("p1", "REPL", "p1", skill="idle", code="await $`make`"),
+        virtual(call("p2", "Bash", "p2", command="make")),
+        result("p2", "exit status 2", is_error=True),
+        virtual(call("p3", "Read", "p3", file_path=f"{install}/references/r.md")),
+        result("p3", None),
+        assistant("p4", 1, plugin="none"),
+        virtual(call("p5", "Bash", "p5", command="make")),
+        result("p5", "exit status 2", is_error=True),
+    ])
     write(projects / "proj" / "s1" / "subagents" / "agent-y.jsonl", [
         call("y0", "Bash", "y0", command="pwd"),
         result("y0", "exit status 2", is_error=True),
@@ -643,7 +658,7 @@ with tempfile.TemporaryDirectory() as tmp:
     out, picks, context = pick_context()
     check("pick with the context scan exits 0", 0, out.returncode)
     files = {entry["file"]: entry for entry in context.get("files", [])}
-    check("every session of the window is scanned, plugin use or none, subagents included", (8, 18), (context.get("contexts"), context.get("api_calls")))
+    check("every session of the window is scanned, plugin use or none, subagents included, and a call of a REPL script is no API call", (9, 20), (context.get("contexts"), context.get("api_calls")))
     check("a listing entry of this marketplace counts, a workflow's under its file, a foreign one not at all",
           {"plugins/demo/skills/skill/SKILL.md": len("- demo:skill: Does a thing.\n"), "plugins/demo/skills/idle/SKILL.md": len("- demo:idle: Idle."),
            "plugins/demo/references/flow.js": len("- demo:demo-flow: Runs.\n"), "plugins/demo/workflows/root.js": len("- demo:demo-root: Listed.\n"),
@@ -674,6 +689,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("trouble: a failed call and a rejected call of a skill turn, by its version, and the turns a subagent inherits apart, a fork and an agent of its plugin excepted",
           {"turns": 11, "failed": 4, "rejected": 1, "inherited_turns": 4, "inherited_failed": 3, "inherited_rejected": 1},
           context.get("trouble", {}).get("demo:skill", {}).get("1.0.0"))
+    check("trouble: a failed call of a REPL script counts for the skill of the turn that ran it, and is no turn",
+          {"turns": 1, "failed": 1, "rejected": 0, "inherited_turns": 0, "inherited_failed": 0, "inherited_rejected": 0},
+          context.get("trouble", {}).get("demo:idle", {}).get("1.0.0"))
+    check("a Read of a REPL script makes a reader and puts no text into context", (2, 50),
+          (context.get("readers", {}).get("plugins/demo/references/r.md", {}).get("session", {}).get("contexts"), files["plugins/demo/references/r.md"]["chars"]))
     check("context.md gives each count of the trouble its own column, the inherited counts last",
           ["| Skill | Version | Turns | Failed | Rejected | Inherited turns | Inherited failed | Inherited rejected |",
            "| `demo:skill` | 1.0.0 | 11 | 4 | 1 | 4 | 3 | 1 |"],
@@ -698,7 +718,7 @@ with tempfile.TemporaryDirectory() as tmp:
     trend = run("context", "--review-dir", str(store), "--top", "2")
     run_names = sorted(p.name for p in (store / "runs").iterdir())
     check("context prints each file's characters per API call in each run, the costliest first",
-          (0, f"| `docs/CODING.md` | {900 // 18} | {900 // 18} |"),
+          (0, f"| `docs/CODING.md` | {900 // 20} | {900 // 20} |"),
           (trend.returncode, next((line for line in trend.stdout.splitlines() if "docs/CODING.md" in line), None)))
     check("context names each run in its header", True, all(name in trend.stdout for name in run_names))
     empty = Path(tmp, "empty-store")

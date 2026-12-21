@@ -149,6 +149,22 @@ def records(path):
                 yield record
 
 
+def attributed_records(path):
+    """The records of a transcript, each call of a REPL script with the skill of the turn that ran the script.
+
+    Claude Code writes such a call as an assistant record with `isVirtual`: it has no attribution,
+    and no API message stands behind it.
+    """
+    attribution = {}
+    for record in records(path):
+        if record.get("type") == "assistant":
+            if record.get("isVirtual"):
+                record.update(attribution)
+            else:
+                attribution = {key: record.get(key) for key in ("attributionSkill", "attributionPlugin")}
+        yield record
+
+
 def size(path):
     """The size of a file in bytes: 0 where it was deleted while the pick runs."""
     try:
@@ -224,7 +240,7 @@ def summarize(session_file, plugins, reviewed_until=""):
         loaded = {}
         # The skill turn that made each tool call, to give its result to the same skill and version.
         call_owner = {}
-        for record in records(path):
+        for record in attributed_records(path):
             timestamp = record.get("timestamp") or ""
             started = started or record.get("timestamp")
             ended = max(ended or "", timestamp)
@@ -246,8 +262,9 @@ def summarize(session_file, plugins, reviewed_until=""):
                     usage[skill]["versions"].add(label)
                     if unreviewed(timestamp):
                         unreviewed_versions[skill].add(label)
-                    usage[skill]["turns"] += 1
-                    trouble[prefix + "turns"] += 1
+                    if not record.get("isVirtual"):
+                        usage[skill]["turns"] += 1
+                        trouble[prefix + "turns"] += 1
                 for block in blocks(record):
                     invoked = (block.get("input") or {}).get("skill") if block.get("name") == "Skill" else None
                     if owned(invoked):
@@ -499,7 +516,7 @@ def context_of(transcript, repo, roots):
         kind = record.get("type")
         if kind == "assistant":
             message = record.get("message") or {}
-            if message.get("id") not in seen:
+            if message.get("id") not in seen and not record.get("isVirtual"):
                 seen.add(message.get("id"))
                 calls.append(index)
             for block in blocks(record):
@@ -669,7 +686,7 @@ def context_table(report):
         "with or without plugin use, as the skill listing reaches each of them. All sizes are in characters. "
         "A char-read is one character sent in one API call: a text counts once for each call after it, up to the next compaction.",
         "",
-        "Not counted: what Bash commands print, agent system prompts, and the prompts a workflow gives its agents.",
+        "Not counted: what Bash commands print, what a REPL script reads or prints, agent system prompts, and the prompts a workflow gives its agents.",
         "",
         "The counts show what a file cost and what followed a read, not why: whether a session needed the file is the reviewers' judgment, in context-judgments.json.",
         "",
@@ -982,7 +999,7 @@ def render(args):
             print(f"{label}: {text}\n")
 
     marked = not args.reviewed_until
-    for record in records(args.transcript):
+    for record in attributed_records(args.transcript):
         if not marked and (record.get("timestamp") or "") > args.reviewed_until:
             print(f"{REVIEWED_MARK}\n")
             marked = True
