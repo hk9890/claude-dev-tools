@@ -14,7 +14,7 @@ export const meta = {
 // With audit it returns the findings that hold and tests none; a second start with the picked
 // ones as `changes` tests them, with one task each.
 // SKILL.md states the cost from these defaults: a change to one is a change to both.
-const DEFAULTS = { tasks: 3, pickedTasks: 1, runs: 3, jobs: 2, model: 'claude-opus-5-5', budget: 3, timeout: 900 }
+const DEFAULTS = { tasks: 3, pickedTasks: 1, runs: 3, jobs: 2, model: 'claude-opus-5-6', budget: 3, timeout: 900 }
 const SAFE_PATH = /^\/[A-Za-z0-9._/+@:-]*$/
 const REPO_PATH = /^[A-Za-z0-9._/+@-]+$/
 const isRepoPath = p => typeof p === 'string' && REPO_PATH.test(p) && !p.startsWith('/') && !p.split('/').includes('..')
