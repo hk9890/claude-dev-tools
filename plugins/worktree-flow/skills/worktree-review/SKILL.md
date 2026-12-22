@@ -26,7 +26,7 @@ Stop and report at the first failure:
 
 **Reviewed already** — where `headRefOid` starts with the commit after `through` in the **Review** line of the body, and this session did not write that line outside a run of this skill, do the **Threads** review of step 3, and where it changed the tree the rest of step 3 and step 4, then go to step 5, unless that line records the rules review as skipped and `project-review:project-review-change` is in your available skills: run step 2, then the **Rules** review of step 3, where it applied a fix the **Code** review, and then the **Threads** review.
 
-**New commits only** — where the user asks for only the commits after `through`, do the full run with `<through>...HEAD` in place of `<pr-number>` in both review calls, or `<merge commit>...HEAD` where each of them came after a merge of the base. Where neither range holds exactly the new commits, review the whole PR and say so.
+**New commits only** — where the user asks for only the commits after `through`, do the full run with `<through>...HEAD` in place of `<pr-number>` in both review calls, or `<merge commit>...HEAD` where each of them came after a merge of the base without hand edits. Where neither range holds exactly the new commits, review the whole PR and say so.
 
 Done when the checks hold and the run is known: the full review, the new commits only, the rules review with the threads, or the threads and the report.
 
@@ -75,7 +75,7 @@ Done when the report, or the lists kept for `worktree-ship`, hold each item or s
 
 ## 6. Act on the reply
 
-1. Note the head as `<before>`. Make each change the reply applies.
+1. Note the head as `<before>`. Take back what a drive needs and this run no longer holds, such as a VM or a test server, then make each change the reply applies.
 2. Where there is a change, run each gate and repeat each drive, then commit and push, as step 3 says.
 3. Where a change goes beyond the option as the question stated it, or adds logic the question did not name, call one `code-review` as in step 3, with `<before>...HEAD` as the subject. Fix a defect of the change and do item 2 again. Report any other finding: it holds up no merge.
 4. Do the **Threads** review of step 3, then step 4, also where the reply changes nothing: the **Review** line records each answer, so that no later run asks again. Where `<before>` was not the commit after `through`, commits came in that no review saw: leave that commit as it is, and name them in the report.
