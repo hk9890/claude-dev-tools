@@ -54,8 +54,9 @@ modes are actually exercised.
    the candidates **numbered from 1 in array order** with their title, strength and
    dependency category; that number is how the user selects one, so the relay keeps it
    for each candidate, apart from the numbers of the open items. For a "did you
-   really check X?" follow-up, **re-run the skill**; never answer from the report
-   alone.
+   really check X?" follow-up, check X in the repository now and answer from that,
+   never from the report alone; for a new review, give the user
+   `/project-review:project-review-codebase` to type.
 
 5. Write the artifact. If the workflow returned `{ error: … }` instead of a report
    there is no `report_markdown`: say the review did not complete, relay the error

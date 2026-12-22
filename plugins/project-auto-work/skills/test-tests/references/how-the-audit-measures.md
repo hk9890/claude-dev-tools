@@ -106,5 +106,4 @@ or its production code reads no such variable and there is therefore nothing to 
 The second matters more than it looks. A repo that reaches the outside world through
 hardcoded hosts or in-process fakes would pass a denied run while nothing was denied, and
 an empty failure list would read as proven isolation — so it lands in `not_checked`
-instead. Both cases also raise an `auditability` finding, and neither is guessed at from
-file names.
+instead. Neither case raises a finding, and neither is guessed at from file names.
