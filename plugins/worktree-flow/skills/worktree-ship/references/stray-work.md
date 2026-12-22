@@ -1,6 +1,6 @@
 # Stray work
 
-**Stray work** is what the main checkout holds when a run starts there: uncommitted files, and commits its upstream lacks, or, on a branch other than `<base-branch>` with no upstream, commits no remote has. A session inside a worktree cannot run git on another checkout, so the work leaves the main checkout before `EnterWorktree`, on a branch this run owns: `worktree-ship-stray/<worktree-name>`. That branch is also the mark a stopped run leaves. The **dirty check** is the `git status` command of the skill's step 2.
+**Stray work** is what the main checkout holds when a run starts there: the uncommitted files and local commits that the checks of the skill's step 2 print. A session inside a worktree cannot run git on another checkout, so the work leaves the main checkout before `EnterWorktree`, on a branch this run owns: `worktree-ship-stray/<worktree-name>`. That branch is also the mark a stopped run leaves. The **dirty check** is the `git status` command of the skill's step 2.
 
 ## Ask first
 

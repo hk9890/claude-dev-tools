@@ -1350,6 +1350,7 @@ if (typeof agent === 'function') {
   const truthKills = ((coverageTruth && coverageTruth.mutants) || []).filter(m => m.outcome === 'KILLED')
   const untestedChurn = (grouping && grouping.untested_churn) || []
   const reach = reachabilitySummary(workers)
+  const componentRates = workers.filter(w => w && w.audited).map(w => ({ component: w.component, kill_rate: reachabilitySummary([w]).kill_rate }))
   const coverageRejected = !coverageOn && !!baseline.coverage.producer_cmd
 
   const report = await agent(
@@ -1363,6 +1364,7 @@ if (typeof agent === 'function') {
     `${denial ? JSON.stringify(denial, null, 2) : '(not run at this level)'}\n\n` +
     `REACHABILITY (every mutation site at an audited component, classified by what the run proved — a killed mutant proves its own line runs, and each survivor earned one throw probe. This is what replaces a trusted coverage report. "runaway" counts the RUNAWAY mutants, which are no site):\n` +
     `${JSON.stringify(reach, null, 2)}\n` +
+    `KILL RATE PER COMPONENT (null: no mutant of it could be scored): ${JSON.stringify(componentRates)}\n` +
     `${coverageOn ? 'The repo also exposes a coverage command; it ranked candidate sites and was itself probed above.' : `${coverageRejected ? 'This repo has a coverage command, but the audit could not use its output' : 'This repo exposes NO coverage command'}. That cost the audit a site-ranking hint and the coverage-truth probe, nothing else — every reachability figure above was measured by this run.`}\n\n` +
     `UNTESTED CODE, CHURN-WEIGHTED (the REPOSITORY'S OWN coverage report joined with git churn — nothing was probed to produce it, and this audit did not verify it):\n` +
     `${JSON.stringify(untestedChurn, null, 2)}\n\n` +
@@ -1407,7 +1409,7 @@ if (typeof agent === 'function') {
     `would take and the tradeoff that decided it). Leave those three off settled proposals. ` +
     `Give every proposal a scope: "cross-cutting" when acting on it changes how something works across the suite — a convention, a tool, a shared structure — ` +
     `"local" when it touches one place.\n` +
-    `4. components table: per component kill_rate (the same ratio as in 1), flakes, brittle, slice_wall_s, audited.\n` +
+    `4. components table: per component kill_rate (copied from KILL RATE PER COMPONENT above; leave it out where that is null), flakes, brittle, slice_wall_s, audited.\n` +
     `5. untested_churn: copy the derived list above through unchanged, in the order given. Present it as what it is — the REPOSITORY'S OWN coverage claim, unverified by this audit, churn-weighted and not risk-ranked: it ranks by how often a file changes and how much of it is untested, neither of which says how dangerous the gap is. No severity, no findings built from it, and it changes no score. ` +
     `The proven-unreached sites are its audited counterpart, and those DO carry findings.` +
     `${coverageOn ? '' : ' This run had no coverage report, so the list is empty — say that in the section rather than leaving it blank.'}\n` +

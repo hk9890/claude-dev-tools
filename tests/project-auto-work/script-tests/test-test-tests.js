@@ -588,7 +588,8 @@ async function main() {
   eq('verify: a mutant whose verify agent died is marked', [true, undefined], verifiedMutants.map((m) => m.verify_failed));
 
   truthy('kill_rate: synthesis gets the rate the code computed from the verified records',
-    promptsOf(verified, 'synthesis').every((p) => p.includes('"scored": 2') && p.includes('kill_rate = the kill_rate in REACHABILITY above')));
+    promptsOf(verified, 'synthesis').every((p) => p.includes('"scored": 2') && p.includes('kill_rate = the kill_rate in REACHABILITY above')
+      && p.includes('[{"component":"core","kill_rate":0}]')));
   truthy('baseline: a run that is not ok skips the steps whose results the abort discards',
     promptsOf(verified, 'baseline').every((p) => /On any verdict but ok the audit stops/.test(p) && !/still attempt steps/.test(p)));
 
