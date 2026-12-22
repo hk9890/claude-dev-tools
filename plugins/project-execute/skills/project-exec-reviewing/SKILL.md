@@ -16,6 +16,6 @@ With no scope, review the changes on the current branch against the branch it wa
 
 If the project offers more than one review path and the scope above does not settle which, ask the user — do not assume.
 
-Report what you find and leave the fix to the user.
+Leave the fix to the user.
 
 Report faithfully: what was reviewed, each finding with its evidence and the project rule behind it, and anything skipped.

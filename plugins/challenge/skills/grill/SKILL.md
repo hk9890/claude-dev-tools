@@ -61,7 +61,7 @@ not available, they go out as prose too.
   when a call returns, recompute the frontier and send only the questions still on it.
 - Each `header` names the decision its question settles ("Auth model", "Rollout").
 - Your recommendation leads the options, its `label` ending in `(Recommended)`. Each
-  `description` says what choosing that option commits us to and what it costs; the recommended one
+  `description` holds the parts of its option that "The cold reader" names; the recommended one
   adds why, and what would change your mind.
 
 **Complex** questions go out as prose, as many to a message as a cold reader can weigh with
