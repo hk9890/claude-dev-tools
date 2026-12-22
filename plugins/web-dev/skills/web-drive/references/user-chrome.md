@@ -4,7 +4,7 @@ The chrome-devtools MCP tools, `mcp__plugin_web-dev_chrome-devtools__<tool>`, dr
 
 The user is at this browser while you work. Treat each tab you did not open as theirs:
 
-- **Your own tab** — open it with `new_page` and its `url`: it opens in the background, and the result lists all tabs, yours marked `[selected]`. Send `new_page` alone, read your `pageId` from that line, and pass it on every call: a guessed id acts in a tab of the user. Omit `isolatedContext`: an isolated context has none of the user's sign-ins.
+- **Your own tab** — open it with `new_page` and its `url`: it opens in the background, and the result lists all tabs, yours marked `[selected]`. Send `new_page` alone, read your `pageId` from that line, and pass it on every call: a guessed id acts in a tab of the user. Where `new_page` fails, you have no tab, and the mark is on a tab of the user: call `new_page` again. Omit `isolatedContext`: an isolated context has none of the user's sign-ins.
 - **Their tabs** — act in a tab you did not open only where the user names it: find its `pageId` with `list_pages`.
 - **Focus** — keep the user's tab in front: pass `bringToFront: true` to `select_page` only when the user asks for it.
 - **A sign-in form** — ask the user to sign in, then go on.
