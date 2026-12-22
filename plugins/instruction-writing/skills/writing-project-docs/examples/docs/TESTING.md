@@ -32,4 +32,4 @@ Everything above, plus the two a PR does not gate on:
    from empty exactly as they will on a fresh deploy.
 2. `make test-e2e` against a server started as [RUNNING.md](RUNNING.md#launch-locally) says.
 
-Run these from a clean checkout of the tag you are about to release, not from your working tree.
+Run these from a clean checkout of the commit you are about to tag, not from your working tree.

@@ -17,7 +17,7 @@ With no argument, ask the user which screen or flow to show. This route is for w
 - **Platform** — on any OS but Linux (`uname -s`), stop and tell the user that tui-dev runs on Linux only.
 - **Desktop** — where neither `DISPLAY` nor `WAYLAND_DISPLAY` is set, or `XDG_RUNTIME_DIR` is not, stop and tell the user: the window needs their desktop session.
 - **kitty** — where `kitty` is not on `PATH` or `kitty --version` is older than 0.49.0, stop and tell the user why.
-- **Scratch dir** — make `<scratch>` once, as `<session scratchpad>/tui-live`, or `${TMPDIR:-/tmp}/tui-live-${CLAUDE_SESSION_ID}` where the session has no scratchpad, and print it. The log, screen dumps and pictures go there.
+- **Scratch dir** — make `<scratch>` once, as `<session scratchpad>/tui-live`, or `${TMPDIR:-/tmp}/tui-live-${CLAUDE_SESSION_ID}` where the session has no scratchpad, and print it; in a subagent, add `-` and a short word of your task. The log, screen dumps and pictures go there.
 - **Socket** — run `mkdir -p -m 700 $XDG_RUNTIME_DIR/tui-live`. `<sock path>` is `$XDG_RUNTIME_DIR/tui-live/tui-live-${CLAUDE_SESSION_ID}.sock` with both values written out, and `<sock>` is `unix:<sock path>`; in a subagent, add `-` and a short word of your task after the id. Print both, and run `rm -f <sock path>` to clear one an earlier run left. The user's own runtime directory keeps the socket private and its path under the 108-byte limit.
 
 ## 2. Start the app in its own kitty

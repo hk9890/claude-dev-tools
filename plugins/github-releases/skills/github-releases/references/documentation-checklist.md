@@ -37,6 +37,6 @@ Where the version that the files carry, current or release, is a pre-release, th
 
 If any breaking changes:
 
-- [ ] Documented in CHANGELOG with `### Breaking Changes`
+- [ ] Documented under `### Breaking Changes` in the project's changelog, where it keeps one
 - [ ] Migration guide provided (inline or linked)
 - [ ] Deprecation warnings added in previous release (if applicable)

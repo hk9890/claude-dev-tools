@@ -12,6 +12,6 @@ Follow the project's own testing flow exactly. Do not invent commands, framework
 
 With no scope, run the project's full test suite.
 
-If the project offers more than one way to test and the scope above does not settle which to run, ask the user — do not assume.
+If a given scope fits more than one way to test, or no scope is given and the project does not say which run is its full suite, ask the user which one to run.
 
 Report faithfully: what ran, pass/fail, and anything skipped.

@@ -12,6 +12,6 @@ Follow the project's own monitoring flow exactly. Do not invent metrics, tools, 
 
 With no scope, summarise what the project's monitoring shows now, then ask which area to go deeper on.
 
-If the project offers more than one thing to analyze and the scope above does not settle which, ask the user — do not assume.
+If a scope is given and it fits more than one thing the project can analyze, ask the user which one.
 
 Report faithfully: what data was analyzed, over what window, and the findings and anomalies with their evidence.

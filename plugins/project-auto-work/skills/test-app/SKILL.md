@@ -72,10 +72,10 @@ constraints and cannot: it has no way to know what the app reaches. Point it at 
    monitoring contract and a flow inventory; then runs a serial loop where one agent uses
    the app and reports only what it saw, and a second agent reads that plus the monitoring
    data and decides what it means. It stops at the level's iteration ceiling, or early
-   after two iterations that turn up nothing new, or once the findings reach the cap the
+   when no planned flow is left, after two iterations that turn up nothing new, or once the findings reach the cap the
    workflow's `FINDINGS_CAP` sets — whichever comes first. It aborts when the launch
-   command fails before any iteration has launched, or when two iterations in a row do not
-   complete. Once a cleanup agent cannot confirm the test's application stopped, no later
+   command fails before any iteration has launched, or when the agent that uses the
+   app dies or cannot launch it in two iterations in a row. Once a cleanup agent cannot confirm the test's application stopped, no later
    iteration or confirm run starts. Every flow or finding left unchecked, every cleanup
    that failed, and every application start that ran outside the guard lands in
    `not_checked`.

@@ -112,7 +112,7 @@ correct).
    - the suite is not green in a fresh worktree of HEAD — the report names the
      uncommitted state it needs
    - no component could be grouped for audit
-   - no audited component produced a mutant, leaving nothing scoreable
+   - no audited component produced a scoreable mutant or a result on another axis
 
    The report then tells the user exactly how to make the repo auditable.
 

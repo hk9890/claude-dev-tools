@@ -401,7 +401,7 @@ async function main() {
       repro: 'run delete', evidence: 'log line 4', repro_confirmed: 'not-run',
     }],
     questions: [{ title: 'q1', context: 'c', why_unclear: 'w' }],
-    proposals: [{ action: 'add a prompt', rationale: 'data loss' }],
+    proposals: [{ action: 'add a prompt', rationale: 'data loss', decision: 'open', question: 'prompt always?', options: ['always', 'never'], recommendation: 'always, it is safer' }],
     checked: ['flow-1'], not_checked: ['flow-2 — never reached'],
   }, { repoRoot: '/repo', level: 'medium', focus: '' });
   truthy('renderFallbackMarkdown: the verdict and basis survive', /broken \(surface-only\)/.test(fb));
@@ -410,6 +410,8 @@ async function main() {
   truthy('renderFallbackMarkdown: the expectation cites its source', /README\.md/.test(fb));
   truthy('renderFallbackMarkdown: questions, proposals and coverage survive',
     /q1/.test(fb) && /add a prompt/.test(fb) && /never reached/.test(fb));
+  truthy('renderFallbackMarkdown: an open proposal keeps its question, options and recommendation',
+    /prompt always\?/.test(fb) && /always; never/.test(fb) && /it is safer/.test(fb));
   // A mechanically assembled document must say so, or it reads as the intended prose.
   truthy('renderFallbackMarkdown: it discloses that it was assembled mechanically',
     /assembled mechanically/.test(fb));

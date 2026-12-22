@@ -75,7 +75,7 @@ Check that its `on:` trigger matches what the release did, such as a pushed tag 
 ### Release created but package not published
 
 ```bash
-gh run list --workflow=<release workflow> --limit 1
+gh run list --workflow=<release workflow> --commit "$(git rev-parse 'v<version>^{commit}')"
 gh run view <run-id> --log
 ```
 
