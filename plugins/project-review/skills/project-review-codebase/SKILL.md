@@ -54,8 +54,9 @@ modes are actually exercised.
    the candidates **numbered from 1 in array order** with their title, strength and
    dependency category; that number is how the user selects one, so the relay keeps it
    for each candidate, apart from the numbers of the open items. For a "did you
-   really check X?" follow-up, **re-run the skill**; never answer from the report
-   alone.
+   really check X?" follow-up, check X in the repository now and answer from that,
+   never from the report alone; for a new review, give the user
+   `/project-review:project-review-codebase` to type.
 
 5. Write the artifact. If the workflow returned `{ error: … }` instead of a report
    there is no `report_markdown`: say the review did not complete, relay the error
@@ -96,7 +97,7 @@ modes are actually exercised.
 If the Workflow tool is unavailable or the workflow cannot launch, run the dimension
 procedures inline yourself. Consistency, structure and architecture are embedded in
 `workflows/review-codebase.js`, along with the artifact format; the rules procedure is
-the `rulesFile` from step 3, and the workflow's `rulesProcedure()` carries the three
+the `rulesFile` from step 3, and the workflow's `rulesProcedure()` carries the
 adjustments that turn it from a change review into a tree review. Read all of them from
 there, produce the same Markdown file, and state that the workflow did not run.
 

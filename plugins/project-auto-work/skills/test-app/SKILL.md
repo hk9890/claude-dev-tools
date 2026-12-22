@@ -38,8 +38,8 @@ constraints and cannot: it has no way to know what the app reaches. Point it at 
    If no level token is given, ask with `AskUserQuestion` (header "Level"):
    - `low` — 2 iterations, documented happy paths only. The rung to pick when you are
      unsure what the environment can absorb.
-   - `medium` (recommended) — 4 iterations, plus edge cases and unhappy paths.
-   - `high` — 8 iterations, pushing hard: volume, interruption, malformed input.
+   - `medium` (recommended) — 4 iterations, plus edge cases, interruption and unhappy paths.
+   - `high` — 8 iterations, pushing hard: volume too, such as hundreds of new entries.
    - `ultra` — `high`, plus a repro-confirm pass that re-runs each finding in isolation
      and reports whether it happened again. The only rung that runs the app a second
      time to check itself, so each finding's repro changes the data a second time.
@@ -72,10 +72,10 @@ constraints and cannot: it has no way to know what the app reaches. Point it at 
    monitoring contract and a flow inventory; then runs a serial loop where one agent uses
    the app and reports only what it saw, and a second agent reads that plus the monitoring
    data and decides what it means. It stops at the level's iteration ceiling, or early
-   after two iterations that turn up nothing new, or once the findings reach the cap the
+   when no planned flow is left, after two iterations that turn up nothing new, or once the findings reach the cap the
    workflow's `FINDINGS_CAP` sets — whichever comes first. It aborts when the launch
-   command fails before any iteration has launched, or when two iterations in a row do not
-   complete. Once a cleanup agent cannot confirm the test's application stopped, no later
+   command fails before any iteration has launched, or when the agent that uses the
+   app dies or cannot launch it in two iterations in a row. Once a cleanup agent cannot confirm the test's application stopped, no later
    iteration or confirm run starts. Every flow or finding left unchecked, every cleanup
    that failed, and every application start that ran outside the guard lands in
    `not_checked`.
@@ -94,8 +94,9 @@ constraints and cannot: it has no way to know what the app reaches. Point it at 
 
    Write `report.report_markdown` **verbatim** — never summarised, reformatted, or
    truncated — to `<scratch>/test-app-report.md` (outside the project) and state that path.
-   For a "did you really check X?" follow-up, **re-run the skill**; never answer from the
-   report alone.
+   For a "did you really check X?" follow-up, answer from the evidence in `raw` and `<scratch>`,
+   never from the report alone, and say what it does not settle; for a new run, which
+   changes real data again, give the user `/project-auto-work:test-app` to type.
 
 6. **Triage.** Follow `<SKILL_DIR>/../../references/triage.md` (plugin-root layout:
    `../..` is correct) with `<tool>` = `test-app` and `<path>` = the project. It files

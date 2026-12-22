@@ -56,7 +56,8 @@ const AGGRESSION_BRIEF = {
     'This is the rung a user picks when unsure what the environment can absorb — stay inside it.',
   'break-it':
     'Exercise each assigned flow\'s happy path first, then apply the instincts in break-it.md to that same flow: ' +
-    'extreme input, out-of-order steps, empty state, the unhappy path. Follow the instincts as prompts, not as a checklist.',
+    'extreme input, out-of-order steps, interruption, empty state, the unhappy path. Follow the instincts as prompts, not as a checklist. ' +
+    'Leave out its "Volume and scale" section: it creates data in bulk, which the user allows from level=high on.',
   'break-it-hard':
     'Exercise each assigned flow hard. Happy path first, then push it with break-it.md across every dimension that applies — ' +
     'extreme input, volume, interruption and cancellation, malformed input, missing permissions, empty state. ' +
@@ -300,7 +301,12 @@ function renderFallbackMarkdown(report, meta) {
     '',
     ...sec('Findings', findings),
     ...sec('Open questions', (r.questions || []).map(q => `- **${q.title}** — ${q.context} _(unclear: ${q.why_unclear})_`)),
-    ...sec('Proposals', (r.proposals || []).map(p => `- [${p.decision}] ${p.action} — ${p.rationale}`)),
+    ...sec('Proposals', (r.proposals || []).map(p => [
+      `- [${p.decision}] ${p.action} — ${p.rationale}`,
+      ...(p.question ? [`  - **Question:** ${p.question}`] : []),
+      ...(p.options && p.options.length ? [`  - **Options:** ${p.options.join('; ')}`] : []),
+      ...(p.recommendation ? [`  - **Recommendation:** ${p.recommendation}`] : []),
+    ].join('\n'))),
     ...sec('What was checked', (r.checked || []).map(c => `- ${c}`)),
     ...sec('What was NOT checked', (r.not_checked || []).map(c => `- ${c}`)),
     '## Mutating actions this run performed',
@@ -339,6 +345,7 @@ function notCheckedList({ level, dial, focus, monitoring, inventory, exercisedId
       : []),
     ...(dial.confirm ? [] : ['repro-confirmation — findings were observed once and not re-run in isolation; that pass runs at level=ultra only']),
     ...(dial.aggression === 'happy-path' ? ['edge cases, malformed input, volume and interruption — level=low exercises documented happy paths only'] : []),
+    ...(dial.aggression === 'break-it' ? ['volume — runs at level=high and level=ultra only'] : []),
     ...(focus ? [`everything outside the requested focus (${focus})`] : []),
     ...failedIterations.map(n => `iteration ${n} — the agent did not complete, so its assigned flows produced no evidence`),
     ...confirmRuns.filter(c => c.died).map(c => `repro-confirmation of "${c.title}" — its confirmation agent died, so it was not re-checked`),

@@ -863,7 +863,7 @@ async function main() {
   truthy('records: a dead link in a record reaches the records agent as a fact',
     recordsRun.includes('docs/decisions/0001-a.md: line 4, the link ../GONE.md does not resolve (file not found)'));
   truthy('records: the records agent may read a file too large for one Read in parts',
-    recordsRun.includes('read that file in parts with offset and limit'));
+    recordsRun.includes('or shows only a part of the file, read the rest in parts with offset and limit'));
   truthy('records: the records agent reads no other doc of the repository',
     !recordsRun.includes('/repo/docs/CODING.md') && !recordsRun.includes('/repo/README.md'));
   truthy('records: a doc batch has no section for a record',

@@ -117,7 +117,7 @@ python3 "<PLUGIN>/libexec/triage-file.py" --plan-dir "<scratch>/triage" \
 
 It comments, files and records one item at a time and prints the summary table. Exit 1:
 relay its stderr, stop the triage, and relay the items as `decision-split.md` describes. Exit 3: the rows marked `not filed` or
-`comment failed`, and each `pr` row whose reason names a failed comment, give the reason.
+`comment failed`, and each other row whose reason names a failed comment or a dedup label that could not be added, give the reason.
 
 ## 6. Report
 

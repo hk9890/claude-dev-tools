@@ -89,8 +89,8 @@ CGO_ENABLED = "1"
 # ---- gate ------------------------------------------------------------------
 
 # test:integration runs the unit tests too: the tag adds the tagged files.
-# Without an integration tier, or where a unit test has //go:build
-# !integration, depend on "test" too.
+# Where a unit test has //go:build !integration, depend on "test" too.
+# Without an integration tier, depend on "test" in its place.
 [tasks.quality]
 description = "The one gate: fmt + vet + lint + tidy + build + release check + unit and integration tests. CI runs it."
 depends = ["fmt:check", "vet", "lint", "tidy:check", "build", "release:check", "test:integration"]

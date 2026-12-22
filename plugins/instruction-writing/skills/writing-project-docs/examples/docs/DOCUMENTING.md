@@ -17,6 +17,9 @@ conflict.
 
 - `api/openapi.yaml` is the API reference and the only home for an endpoint, a field, or a status
   code. Every doc links to it; [REVIEWING.md](REVIEWING.md) carries the rule that keeps it current.
+- `docs/user/` is the user-facing documentation, the only tree published to
+  https://docs.acme.com/widget-service.
+- `docs/runbooks/` holds the operational runbooks for on-call.
 
 ## Decisions
 

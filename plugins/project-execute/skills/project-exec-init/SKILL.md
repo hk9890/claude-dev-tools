@@ -27,7 +27,7 @@ Call the Skill tool with `instruction-writing:writing-project-docs`, even where 
 
 Read what the project already carries and record two lists.
 
-**Present** — which of `README.md`, `AGENTS.md`, `CLAUDE.md` exist, and every file under `docs/`. Read each one against what the standard says it holds and leaves to other files, and note each breach for step 4. Also note whether `docs/decisions/` holds a record, and any folder of decision records in another format (a MADR or Nygard ADR folder, say): steps 3 and 4 read that note, and the files of that other-format folder take part in no contract check.
+**Present** — which of `README.md`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md` exist, and every file under `docs/`. Read each one against what the standard says it holds and leaves to other files, and note each breach for step 4. Also note whether `docs/decisions/` holds a record, and any folder of decision records in another format (a MADR or Nygard ADR folder, say): steps 3 and 4 read that note, and the files of that other-format folder take part in no contract check.
 
 **Earned** — which canonical topics the repo has real local guidance for. A topic is *earned* only where the repo holds the evidence below, or where its row says earned by default; a topic doc for anything else would be hollow, which the standard rules out.
 
@@ -44,7 +44,7 @@ Read what the project already carries and record two lists.
 | `MONITORING.md` | logs, metrics, traces, or usage data the project produces and someone reads |
 | `decisions/` | a decision the repo states together with its reason — in a code comment or a `git log` message body, or a PR description `gh` can read — that meets the standard's `docs/decisions/` contract |
 
-Where the repo has a git remote, run `gh repo view --json isFork,parent,defaultBranchRef`, then read the PR descriptions with `gh pr list --state merged --limit 200 --json number,title,body`. Keep each `gh` reason that holds for step 4: `gh` is not installed, or a call fails (keep gh's error); the list returns 200 PRs (only the latest 200 merged PRs were read); the repo is a fork (the PRs of its parent were not read). Go on with the other sources.
+Where the repo has a git remote, run `gh repo view --json isFork,parent,defaultBranchRef`, then read the PR descriptions with `gh pr list --state merged --limit 200 --json number,title,body`: write its output to a file under your scratchpad directory, or `${TMPDIR:-/tmp}` where the session has none, and read that file in parts, since 200 bodies overflow one result. Keep each `gh` reason that holds for step 4: `gh` is not installed, or a call fails (keep gh's error); the list returns 200 PRs (only the latest 200 merged PRs were read); you read only a part of the file (name the part); the repo is a fork (the PRs of its parent were not read). Go on with the other sources.
 
 With a git remote, for the `CHANGE-WORKFLOW.md` row, also read the rules of the default branch: `gh api repos/{owner}/{repo}/branches/<default branch>/protection` and `gh api repos/{owner}/{repo}/rules/branches/<default branch>`. The branch is protected where either shows rules; the error `Branch not protected` and an empty rule list mean none. On any other failure, `gh` missing included, keep "branch protection not read: <the reason>" for step 4.
 
@@ -53,7 +53,7 @@ Keep the evidence you found for each earned topic. It is the material step 3 wri
 ## 3. Write what is missing
 
 - `README.md`, `AGENTS.md`, `CLAUDE.md` — always, when absent. They are the required set.
-- `docs/<TOPIC>.md` — only for an earned topic that has no file yet. The review step of a new `CHANGE-WORKFLOW.md` calls the Skill tool with `worktree-flow:worktree-review` and the PR number where that skill is in your available skills, else with `project-review:project-review-change` and the PR number where that one is, else it states a review of the PR against `docs/REVIEWING.md` before the merge. Where the repo shows no PR flow (no remote, or commits straight to the default branch), the step reviews the diff against `docs/REVIEWING.md` before the push instead: `project-review:project-review-change` with no argument where it is in your available skills, else by hand.
+- `docs/<TOPIC>.md` — only for an earned topic that has no file yet. The review step of a new `CHANGE-WORKFLOW.md` calls the Skill tool with `worktree-flow:worktree-review` and the PR number where that skill is in your available skills, else with `project-review:project-review-change` and the PR number where that one is, else it states a review of the PR against `docs/REVIEWING.md` before the merge. Where the repo shows no PR flow (no remote, or commits straight to the default branch), the step reviews the diff against `docs/REVIEWING.md` before the push instead, or before the commit where there is no remote: `project-review:project-review-change` with no argument where it is in your available skills, else by hand.
 - `docs/decisions/NNNN-slug.md` — one per decision the evidence states, only where step 2 found no record in `docs/decisions/` and no folder of records in another format, numbered the way the standard numbers a new decision record.
 
 **Ground every line in this repo.** Where the repo settles a question, write what it settles; where it does not, drop the point.
@@ -66,7 +66,7 @@ A new `AGENTS.md` routes the whole set — the docs you just wrote and the ones 
 - Every topic left out, naming the evidence that was absent.
 - Every decision the evidence earned that step 3 did not write, with the reason: records already in `docs/decisions/`, or the home of records in another format it found.
 - Where step 2 kept a `gh` reason: "PR descriptions not read in full: <each reason>. A decision stated only in an unread one is not in this report."
-- Where step 2 kept the branch protection line: that line, and that the branch section of `CHANGE-WORKFLOW.md` was written without it.
+- Where step 2 kept the branch protection line: that line, and, where step 3 wrote `CHANGE-WORKFLOW.md`, that its branch section was written without it.
 - Every new topic doc or `docs/decisions/` folder an existing `AGENTS.md` does not route, with the `MUST read` route line to add.
 - Every existing file whose content breaches its contract in the standard — the file and what is off about it. These were left untouched: say so, and tell the user to run `/project-review:project-review-docs` for the full audit — a separate plugin, so mention it may need installing — and name `instruction-writing:writing-project-docs` for the fix.
 
