@@ -160,8 +160,9 @@ correct).
    under `result` in its task output file — surface `.report` in full, and do not
    re-derive or soften it. Also save it as markdown to `<scratch>/test-tests-report.md`
    (outside the repo) and state that path. For a "did you
-   really check X?" follow-up, **re-run the skill**; never answer from the report
-   alone.
+   really check X?" follow-up, answer from the evidence in `raw` and
+   `<scratch>/runs.jsonl`, never from the report alone, and say what it does not settle;
+   for a new run, give the user `/project-auto-work:test-tests` to type.
 
    Read [`references/how-the-audit-measures.md`](references/how-the-audit-measures.md)
    before you explain one of these results or answer how the audit reached it:

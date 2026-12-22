@@ -308,6 +308,9 @@ async function main() {
   truthy('notCheckedList: at low it discloses that only happy paths ran',
     notCheckedList({ ...baseNotChecked, level: 'low', dial: DIALS.low })
       .some((s) => /happy paths only/.test(s)));
+  eq('notCheckedList: volume is named as not checked at medium only',
+    [false, true, false, false], ['low', 'medium', 'high', 'ultra'].map((level) =>
+      notCheckedList({ ...baseNotChecked, level, dial: DIALS[level] }).some((s) => /^volume — /.test(s))));
   truthy('notCheckedList: at ultra the repro-confirm disclaimer is gone',
     !notCheckedList({ ...baseNotChecked, dial: DIALS.ultra }).some((s) => /repro-confirmation/.test(s)));
   truthy('notCheckedList: a focus discloses everything outside it',
@@ -531,6 +534,8 @@ async function main() {
     full.prompts.some((p, i) => full.labels[i] === 'driver-1' && p.includes('/tmp/sc')));
   truthy('orchestration: break-it.md reaches the driver at an aggressive level',
     full.prompts.some((p, i) => full.labels[i] === 'driver-1' && p.includes('/s/references/break-it.md')));
+  truthy('orchestration: at medium the driver may interrupt, and leaves out volume',
+    full.prompts.some((p, i) => full.labels[i] === 'driver-1' && /out-of-order steps, interruption/.test(p) && /Leave out its "Volume and scale" section/.test(p)));
   truthy('orchestration: the driver is told not to judge',
     full.prompts.some((p, i) => full.labels[i] === 'driver-1' && /No verdicts/i.test(p)));
   truthy('orchestration: the analyst is told the code is not a yardstick',

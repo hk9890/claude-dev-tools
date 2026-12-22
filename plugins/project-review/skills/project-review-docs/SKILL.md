@@ -116,9 +116,11 @@ workflow returns a structured report; relay it, then apply what the user approve
    propose, an estimate; name each file still over its limit after those cuts. Each finding is tagged `settled`
    or `open` — read `<SKILL_DIR>/../../references/decision-split.md`
    for what those mean and how to relay them (the plugin-root layout applies, so
-   `../..` is correct here). For a "did you really check X?" follow-up, **re-run
-   the skill**; never answer from the report alone, and never from
-   `grep`/link-checks.
+   `../..` is correct here). For a "did you really check X?" follow-up, read the
+   docs X is about in full now, or for a history finding its entries in `raw.history`, and
+   answer from them, never from the report alone, and never
+   from `grep`/link-checks; for a new audit, give the user
+   `/project-review:project-review-docs` to type.
 
    Report a failed run as a failure. There are two ways to come back without a
    usable report, and both end the same way — say the audit did not complete, and
