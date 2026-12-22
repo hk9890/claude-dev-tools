@@ -105,7 +105,7 @@ def summarize_run(run, changed, limit):
     if repo.is_dir():
         lines += ["", "## The repository after the run", "", "```",
                   "$ git status --short", git(["status", "--short"], repo),
-                  "$ git log --oneline -5", git(["log", "--oneline", "-5"], repo), "```"]
+                  "$ git log --format=%s -5", git(["log", "--format=%s", "-5"], repo), "```"]
     return lines
 
 
