@@ -84,7 +84,7 @@ for arg in "$@"; do
   [ "$arg" = -- ] && break
   case "$arg" in
     --all) refuse "--all reaches the sessions of other agents; close your own with --session <name> close" ;;
-    --add) refuse "skill --add writes into the project; read the guide with tui-test skill" ;;
+    --add) refuse "skill --add writes into the project; read the guide with skill alone" ;;
   esac
 done
 case "$command" in
