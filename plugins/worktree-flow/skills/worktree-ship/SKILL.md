@@ -48,4 +48,4 @@ Call the Skill tool with `worktree-flow:worktree-review` and the PR number, even
 
 ## 7. Report and stop
 
-Report the PR URL, the worktree path, each gate and drive with its result, each step skipped, stray work left on the main checkout, each issue not marked, the next step (the user starts `/worktree-flow:worktree-merge`), and last the review: the items `worktree-review` kept, in their form, or why it stopped. Stay in the worktree.
+Report the PR URL, the worktree path, each gate and drive with its result, each step skipped, stray work left on the main checkout, each issue not marked, the next step (the user starts `/worktree-flow:worktree-merge`), and last the review: the **Decided** and **Needs you** lists of `worktree-review`, in their form, and why it stopped where it did not finish. Stay in the worktree.
