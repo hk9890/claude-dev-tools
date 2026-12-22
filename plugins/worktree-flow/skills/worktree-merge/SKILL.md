@@ -14,7 +14,7 @@ argument-hint: "[pr-number] [answers]"
 
 With no argument, the PR is the one of the current branch's upstream, without the remote name: `git for-each-ref --format='%(upstream:short)' refs/heads/<branch>`, which still answers after the remote branch is deleted. `gh` finds a PR by the local branch name, and a push can use another one. With no upstream, or the default branch as upstream, ask for the PR number.
 
-Where `$ARGUMENTS` or the user's last reply answers the review's open questions (`go`, an item number) or asks for a change to the PR, call the Skill tool with `worktree-flow:worktree-review <pr>` and that text before step 1, even where it loaded earlier in this session: that skill applies it, runs the gates and drives again, and records the **Review** line. Go on with step 1 once it has run, applied it and kept no open question; else stop and report its items.
+Where `$ARGUMENTS` or the user's last reply answers the review's open questions (`go`, an item number), call the Skill tool with `worktree-flow:worktree-review <pr>` and those answers before step 1, even where it loaded earlier in this session: that skill applies them, runs the gates and drives again, and records the **Review** line. Go on with step 1 once it has run, applied the answers and kept no open question; else stop and report its items. Where it asks for a change to the PR instead, stop and say that the change and its review come before the merge.
 
 ## 1. Check
 

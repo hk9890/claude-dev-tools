@@ -9,7 +9,8 @@ internal/store/         PostgreSQL repository layer
 internal/model/         shared domain types
 migrations/             schema migrations (goose)
 api/openapi.yaml        OpenAPI spec (rendered at https://api.acme.com/widget-service/docs)
-docs/user/              user-facing documentationdocs/runbooks/          operational runbooks for on-call
+docs/user/              user-facing documentation
+docs/runbooks/          operational runbooks for on-call
 ```
 
 ## Finding things
