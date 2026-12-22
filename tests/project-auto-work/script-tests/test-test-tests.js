@@ -710,6 +710,10 @@ async function main() {
     withCoverage.prompts.some((p, i) => withCoverage.labels[i] === 'synthesis' &&
       /Survivors with reached="no" leave BOTH halves/.test(p)));
 
+  truthy('kill_rate: a suite with no scored mutant gets no rate, and that is not a low one',
+    withCoverage.prompts.some((p, i) => withCoverage.labels[i] === 'synthesis' &&
+      /where it is null, leave it out/.test(p) && /one left out is not low/.test(p)));
+
   // A perfect kill_rate over the few sites the tests DO reach is not strength.
   const mostlyUnreached = await runAudit({ level: 'medium' }, { __workerReached: 'no' });
   truthy('reachability: a suite that runs almost none of the probed code cannot be strong',

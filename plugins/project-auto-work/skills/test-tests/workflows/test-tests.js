@@ -1371,7 +1371,7 @@ if (typeof agent === 'function') {
     `PER-COMPONENT WORKER RECORDS${dial.verify ? ' (survivors already adversarially verified; refuted findings dropped, see notes)' : ''}:\n${JSON.stringify(workers, null, 2)}\n\n` +
     `NOT-CHECKED LIST (include verbatim, plus anything you notice is missing):\n${JSON.stringify(notChecked, null, 2)}\n\n` +
     `Build the report:\n` +
-    `1. scores: kill_rate = the kill_rate in REACHABILITY above, copied, not recomputed; where it is null, no mutant could be scored: report 0 and say so in the headline. It is killed / (killed + survivors whose reached is "yes" or "inconclusive") across AUDITED components. ` +
+    `1. scores: kill_rate = the kill_rate in REACHABILITY above, copied, not recomputed; where it is null, leave it out and say in the headline that no mutant could be scored. It is killed / (killed + survivors whose reached is "yes" or "inconclusive") across AUDITED components. ` +
     `Survivors with reached="no" leave BOTH halves of that ratio: no test executes those lines, so they measure missing tests rather than weak ones, and counting them would report a coverage gap as an assertion gap. ` +
     `An "inconclusive" survivor stays in the denominator — the pessimistic reading, because the audit could not prove the line is unreached. ` +
     `A RUNAWAY mutant leaves both halves too: the guard ended its run at the time or memory limit, so the run measured nothing about the tests. It is no finding by itself. ` +
@@ -1414,7 +1414,7 @@ if (typeof agent === 'function') {
     `The proven-unreached sites are its audited counterpart, and those DO carry findings.` +
     `${coverageOn ? '' : ' This run had no coverage report, so the list is empty — say that in the section rather than leaving it blank.'}\n` +
     `6. checked: one compact prose line — components audited, mutants applied and which operator classes they covered, reachability probes run and what they proved, no-ops, delays, reruns, whether a coverage report was available at all, probes run, the number of RUNAWAY mutants, and whether the workers ran in parallel.\n` +
-    `7. verdict: untrustworthy = baseline flaky enough to distrust results; strong = kill_rate >= 0.75 across audited components AND zero flakes AND zero brittle breaks AND suite < ~120 s; weak = kill_rate low or vacuous tests proven; else adequate.\n` +
+    `7. verdict: untrustworthy = baseline flaky enough to distrust results; strong = kill_rate >= 0.75 across audited components AND zero flakes AND zero brittle breaks AND suite < ~120 s; weak = kill_rate low (one left out is not low) or vacuous tests proven; else adequate.\n` +
     `${truthKills.length
       ? `COVERAGE CAP (binding): ${truthKills.length} coverage-truth mutant(s) were killed, so this repo's coverage command demonstrably under-reports. It ranked this audit's mutation sites and it produced untested_churn, so the sample was steered by data now proven incomplete — it pulled the run toward code the report called covered, which is exactly where the report was wrong. kill_rate is still measured on sites proven reachable, but it is a rate over a biased sample of them. The verdict therefore CANNOT be 'strong' — cap it at 'adequate' or lower — and the headline must say the coverage source is unreliable.\n`
       : ''}` +
