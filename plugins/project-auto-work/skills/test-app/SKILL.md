@@ -94,8 +94,9 @@ constraints and cannot: it has no way to know what the app reaches. Point it at 
 
    Write `report.report_markdown` **verbatim** — never summarised, reformatted, or
    truncated — to `<scratch>/test-app-report.md` (outside the project) and state that path.
-   For a "did you really check X?" follow-up, **re-run the skill**; never answer from the
-   report alone.
+   For a "did you really check X?" follow-up, answer from the evidence in `raw` and `<scratch>`,
+   never from the report alone, and say what it does not settle; for a new run, which
+   changes real data again, give the user `/project-auto-work:test-app` to type.
 
 6. **Triage.** Follow `<SKILL_DIR>/../../references/triage.md` (plugin-root layout:
    `../..` is correct) with `<tool>` = `test-app` and `<path>` = the project. It files
