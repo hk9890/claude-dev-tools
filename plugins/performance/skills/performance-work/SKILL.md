@@ -16,7 +16,7 @@ Before the first change, name the **target**: the operation the user waits for o
 
 ## 2. Nothing lost
 
-Slow code often does a second job that nobody wrote down. Before you remove or replace a wait, a call, a limit, a copy or a check, list what it **provided**: parallel work, order, a time limit, the choice of the correct object, a stable layout, stored state that a later run reads. Then test each item on the final build, with a case that fails if the item is gone.
+Slow code often does a second job that nobody wrote down. Before you remove or replace a wait, a call, a limit, a copy or a check, list what it **provided**: parallel work, order, a time limit, the choice of the correct object, a stable layout, stored state that a later run reads. Then test each item on the final build, with a case that fails if the item is gone. Where a test fails, restore the item, or ask the user to accept the loss.
 
 ## 3. An honest result
 
@@ -24,4 +24,4 @@ The **final build** is the one after the last edit, merge or rebase. Measure the
 
 Report the difference with the number of runs and their spread; one inside the spread is no gain. Beside it, name each outlier, each run that disagrees, each cost that went up, and each part you did not test, the real program included where you measured a stand-in.
 
-**Done when** the target is named, each thing the old code provided has a test result from the final build or is reported as lost or as not tested, with the reason, and each "after" number in the report comes from a run of the final build.
+**Done when** the target is named, each thing the old code provided passes its test on the final build, or the user accepted its loss, or it is reported as not tested, with the reason, and each "after" number in the report comes from a run of the final build.
