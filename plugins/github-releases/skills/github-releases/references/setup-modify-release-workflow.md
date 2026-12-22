@@ -14,9 +14,10 @@ The file needs these sections:
 
 1. **Build** - How to build the project
 2. **Tests** - All test commands (unit, integration, e2e)
-3. **Version Files** - Which files contain version numbers, and how each is updated (by hand or by a tool)
-4. **Release Steps** - Exact commands to release
-5. **Verification** - How to verify the release succeeded and, where the release publishes a package, that it installs
+3. **Lint** - The lint command, or that the project has no linter
+4. **Version Files** - Which files contain version numbers, and how each is updated (by hand or by a tool)
+5. **Release Steps** - Exact commands to release
+6. **Verification** - How to verify the release succeeded and, where the release publishes a package, that it installs
 
 Optional but recommended:
 - Prerequisites (dependencies, auth setup)

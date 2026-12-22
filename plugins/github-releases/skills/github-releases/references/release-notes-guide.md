@@ -9,10 +9,10 @@ The changes a user of the project should know first, one line each. A small rele
 ```markdown
 ## Highlights
 
-- Fixed all E2E test failures
+- Fixed login timeout on slow connections
 - 2x faster query performance
 - Complete API documentation
-- Improved error messages
+- Config errors name the key that is wrong
 - Breaking: dropped Node 16 support
 ```
 
@@ -40,12 +40,12 @@ The changes a user of the project should know first, one line each. A small rele
 ## Breaking Changes
 
 - Config key `oldName` renamed to `newName`
-- Minimum version requirement changed
+- Minimum Node version is now 18
 
 ## Migration
 
 1. Rename `oldName` to `newName` in config
-2. Update to required version
+2. Update Node to 18 or later
 ```
 
 ## Tips

@@ -1,7 +1,5 @@
 # Overview
 
-REST API for widget inventory. Exposes CRUD endpoints over HTTP/JSON backed by PostgreSQL.
-
 ## Repository layout
 
 ```
@@ -11,7 +9,7 @@ internal/store/         PostgreSQL repository layer
 internal/model/         shared domain types
 migrations/             schema migrations (goose)
 api/openapi.yaml        OpenAPI spec (rendered at https://api.acme.com/widget-service/docs)
-docs/user/              user-facing documentation (published to https://docs.acme.com/widget-service)
+docs/user/              user-facing documentation
 docs/runbooks/          operational runbooks for on-call
 ```
 

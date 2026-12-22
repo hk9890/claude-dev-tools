@@ -918,7 +918,7 @@ if (typeof agent === 'function') {
     return await abortReport(
       'could not group the codebase into auditable components',
       'Grouping agent returned no components.',
-      'Re-run at level=low (fewer components) or scope the audit to a subdirectory.'
+      'Re-run the audit, or scope it to a subdirectory that holds production code and its tests.'
     )
   }
 
@@ -1210,6 +1210,8 @@ if (typeof agent === 'function') {
     const brittle = (workerResult.noops || []).filter(n => n.broke)
     if (survivors.length === 0 && brittle.length === 0) return workerResult
 
+    // parallel() returns copies in the order of its thunks, so a verdict finds its record by index.
+    const checks = [...survivors.map(item => ({ kind: 'mutant', item })), ...brittle.map(item => ({ kind: 'noop', item }))]
     const verdicts = await parallel([
       ...survivors.map(m => () =>
         agent(
@@ -1225,7 +1227,7 @@ if (typeof agent === 'function') {
           `\nRead the surrounding code. refuted=true ONLY if you can concretely argue ${m.reached === 'yes' ? 'equivalence' : 'equivalence or unreachability'} (state the argument in reason). ` +
           `If the claimed behavior change is real and observable, refuted=false.`,
           { label: `verify-mutant:${comp.name}`, phase: 'Verify', schema: VERIFY_SCHEMA }
-        ).then(v => ({ kind: 'mutant', item: m, v }))),
+        )),
       ...brittle.map(n => () =>
         agent(
           `Adversarial verification in a test-suite audit of ${repoRoot}. Read-only.\n` +
@@ -1234,30 +1236,31 @@ if (typeof agent === 'function') {
           `File: ${n.file} (repo-relative — resolve it against ${repoRoot})\nDiff:\n${n.diff}\n\n` +
           `refuted=true ONLY if you can concretely show a behavior change (state it in reason); otherwise refuted=false.`,
           { label: `verify-noop:${comp.name}`, phase: 'Verify', schema: VERIFY_SCHEMA }
-        ).then(v => ({ kind: 'noop', item: n, v }))),
+        )),
     ])
 
-    for (const r of verdicts.filter(Boolean)) {
-      if (!r.v) {
+    for (const [i, { kind, item }] of checks.entries()) {
+      const verdict = verdicts[i]
+      if (!verdict) {
         // Verify agent died: the finding is NOT verified — keep it, but as a candidate.
-        r.item.verify_failed = true
+        item.verify_failed = true
         workerResult.notes = ((workerResult.notes || '') +
-          ` [verify: agent failed for ${r.item.file} — finding stays candidate, NOT verify-confirmed]`).trim()
+          ` [verify: agent failed for ${item.file} — finding stays candidate, NOT verify-confirmed]`).trim()
         continue
       }
-      if (!r.v.refuted) continue
-      if (r.kind === 'mutant') {
-        workerResult.mutants = workerResult.mutants.filter(m => m !== r.item)
+      if (!verdict.refuted) continue
+      if (kind === 'mutant') {
+        workerResult.mutants = workerResult.mutants.filter(m => m !== item)
         workerResult.notes = ((workerResult.notes || '') +
-          ` [verify: dropped equivalent mutant ${r.item.file}:${r.item.line} — ${r.v.reason}]`).trim()
+          ` [verify: dropped equivalent mutant ${item.file}:${item.line} — ${verdict.reason}]`).trim()
       } else {
-        r.item.broke = false
-        r.item.broken_tests = []
+        item.broke = false
+        item.broken_tests = []
         workerResult.notes = ((workerResult.notes || '') +
-          ` [verify: no-op in ${r.item.file} actually changed behavior — brittle candidate dropped — ${r.v.reason}]`).trim()
+          ` [verify: no-op in ${item.file} actually changed behavior — brittle candidate dropped — ${verdict.reason}]`).trim()
       }
     }
-    const dropped = verdicts.filter(Boolean).filter(x => x.v && x.v.refuted).length
+    const dropped = verdicts.filter(v => v && v.refuted).length
     if (dropped) log(`Verify ${comp.name}: dropped ${dropped} refuted finding(s)`)
     return workerResult
   }
@@ -1342,19 +1345,20 @@ if (typeof agent === 'function') {
   const truthKills = ((coverageTruth && coverageTruth.mutants) || []).filter(m => m.outcome === 'KILLED')
   const untestedChurn = (grouping && grouping.untested_churn) || []
   const reach = reachabilitySummary(workers)
+  const coverageRejected = !coverageOn && !!baseline.coverage.producer_cmd
 
   const report = await agent(
     `Assemble the final test-suite strength report for ${repoRoot}.\n\n` +
     `AUDIT SETUP: level=${level}, ${jobs} worker(s) at once, each in its own worktree of HEAD, dials K=${dial.K} M=${dial.M} D=${dial.D} R=${dial.R} T=${dial.T} denial=${dial.denial}.\n` +
     `${hermeticityNote ? 'HERMETICITY: ' + hermeticityNote + '\n' : ''}` +
-    `BASELINE (measured): ${JSON.stringify({ test_cmd: baseline.test_cmd, wall_s: baseline.wall_s, peak_mb: baseline.peak_mb, coverage_pct: baseline.coverage.pct, shuffle_flag: baseline.shuffle_flag, dirty_tree: baseline.dirty_tree, slow_tests: baseline.slow_tests }, null, 2)}\n\n` +
+    `BASELINE (measured): ${JSON.stringify({ test_cmd: baseline.test_cmd, wall_s: baseline.wall_s, peak_mb: baseline.peak_mb, coverage: { pct: baseline.coverage.pct, producer_cmd: baseline.coverage.producer_cmd, how_to_enable: baseline.coverage.how_to_enable, validation_errors: baseline.coverage.validation_errors }, shuffle_flag: baseline.shuffle_flag, dirty_tree: baseline.dirty_tree, slow_tests: baseline.slow_tests }, null, 2)}\n\n` +
     `COVERAGE-TRUTH PROBE (mutants on lines the coverage command called UNCOVERED; a KILLED one proves it under-reports, a SURVIVED one is worth nothing, a RUNAWAY one decided nothing):\n` +
     `${coverageTruth ? JSON.stringify(coverageTruth, null, 2) : '(not run at this level)'}\n\n` +
     `UNIT-ISOLATION DENIAL PROBE (the declared unit slice run with its external environment taken away):\n` +
     `${denial ? JSON.stringify(denial, null, 2) : '(not run at this level)'}\n\n` +
     `REACHABILITY (every mutation site at an audited component, classified by what the run proved — a killed mutant proves its own line runs, and each survivor earned one throw probe. This is what replaces a trusted coverage report. "runaway" counts the RUNAWAY mutants, which are no site):\n` +
     `${JSON.stringify(reach, null, 2)}\n` +
-    `${coverageOn ? 'The repo also exposes a coverage command; it ranked candidate sites and was itself probed above.' : 'This repo exposes NO coverage command. That cost the audit a site-ranking hint and the coverage-truth probe, nothing else — every reachability figure above was measured by this run.'}\n\n` +
+    `${coverageOn ? 'The repo also exposes a coverage command; it ranked candidate sites and was itself probed above.' : `${coverageRejected ? 'This repo has a coverage command, but the audit could not use its output' : 'This repo exposes NO coverage command'}. That cost the audit a site-ranking hint and the coverage-truth probe, nothing else — every reachability figure above was measured by this run.`}\n\n` +
     `UNTESTED CODE, CHURN-WEIGHTED (the REPOSITORY'S OWN coverage report joined with git churn — nothing was probed to produce it, and this audit did not verify it):\n` +
     `${JSON.stringify(untestedChurn, null, 2)}\n\n` +
     `PER-COMPONENT WORKER RECORDS${dial.verify ? ' (survivors already adversarially verified; refuted findings dropped, see notes)' : ''}:\n${JSON.stringify(workers, null, 2)}\n\n` +
@@ -1373,9 +1377,9 @@ if (typeof agent === 'function') {
     `Then: specificity (brittle break), reliability (flake), timing (test broken by delay injection), speed (slow suite/tests), ` +
     `isolation (a "unit" test that failed once its external environment was denied — name the test and the resource it reached for; major when several share one resource, minor for an isolated case), ` +
     `auditability (a KILLED coverage-truth mutant: the repo's coverage command under-reports, and any site it ranked was ranked from data that is provably incomplete — severity major, candidate false, evidence = the diff and the test that killed it` +
-    `${coverageOn ? '' : '; and, on this run, that the repo exposes no coverage-summary command at all — severity minor, candidate false, evidence = the baseline how_to_enable text. The audit did not need it, so it is not a blocker; it is the one axis the missing command touches'}). ` +
+    `${coverageOn ? '' : `; and, on this run, ${coverageRejected ? 'that the audit could not use the output of the repo\'s coverage command — severity minor, candidate false, evidence = producer_cmd with the baseline validation_errors text' : 'that the repo exposes no coverage-summary command at all — severity minor, candidate false, evidence = the baseline how_to_enable text'}. The audit did not need it, so it is not a blocker; it is the one axis the missing report touches`}). ` +
     `Give each finding an id (F1, F2, … unique in this report) and a subject: the one thing it is about, named the way a later audit of the same code would name it — ` +
-    `sensitivity and timing: <file>::<enclosing function or method>; specificity, reliability and isolation: the test's full name; speed: the test, or "suite"; auditability: exactly "no coverage command" when the repository has none, else "coverage misses <file>". ` +
+    `sensitivity and timing: <file>::<enclosing function or method>; specificity, reliability and isolation: the test's full name; speed: the test, or "suite"; auditability: exactly "no coverage command" when the repository has none, exactly "coverage command rejected" when the audit could not use its output, else "coverage misses <file>". ` +
     `No line numbers, counts or run-specific words in subject: the triage step dedups across runs on axis + subject. ` +
     `Sensitivity and timing findings also carry site: the "<file>:<line>" of the mutation or delay, copied from the worker record.\n` +
     `Each carries the concrete evidence (the diff or run-log excerpt), an implication stating what broken behavior would ship undetected or what the weakness costs, and candidate: ` +

@@ -421,6 +421,19 @@ async function main() {
   eq('ultra: the refuted entry carries the verifier reason',
     'the cited evidence does not hold up', ((dim.refuted || [])[0] || {}).reason);
 
+  const noVerdict = await runReview('ultra', {
+    findings: ['verifier-null', 'verifier-throws', 'verifier-clears'].map((observation) => ({
+      severity: 'major', location: 'a.js:1', observation, evidence: 'e', why_it_matters: 'w', recommended_action: 'r' })),
+    verify: (prompt) => {
+      if (/verifier-null/.test(prompt)) return null;
+      if (/verifier-throws/.test(prompt)) throw new Error('verifier died');
+      return { refuted: false, reason: '' };
+    },
+  });
+  eq('ultra: a finding whose verifier gave no verdict stays, marked unverified',
+    [['verifier-null', true], ['verifier-throws', true], ['verifier-clears', undefined]],
+    noVerdict.ret.raw.dimensions[0].findings.map((f) => [f.observation, f.unverified]));
+
   const shallow = await runReview('high');
   eq('orchestration: below ultra nothing is refuted', 0, shallow.labels.filter((l) => l.startsWith('verify:')).length);
   eq('orchestration: below ultra the review still reports', '# report',

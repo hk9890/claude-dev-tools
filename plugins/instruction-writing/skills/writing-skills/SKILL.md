@@ -27,7 +27,7 @@ Two choices, each spending one of the loads:
 
 Pick model-invocation only where the agent must reach the skill on its own, or another skill must.
 
-Reference that several skills need has two homes. A model-invoked skill of pure reference is one, since any skill can invoke it — but it only works where the sibling _is_ the reference, because invoking it loads its whole body, and it buys that reach with a listing entry loaded in every session. Weigh that against how much is shared: a few hundred words rarely earns permanent context load. Otherwise — and always between two **user-invoked** skills — push it to **external reference**: a plain file outside the skill system that any skill points at.
+Reference that several skills need has two homes. A model-invoked skill of pure reference is one, since any skill can invoke it — but it only works where the sibling _is_ the reference, because invoking it loads its whole body, and it buys that reach with a listing entry loaded in every session. Weigh that against how much is shared: a few hundred words rarely earns permanent context load. Otherwise — and always between two **user-invoked** skills — push it to **external reference**: a plain file outside the skill system that any skill of the same plugin points at. Reach a file of another plugin only through a Skill tool call of a skill there that names the file: its install path is not derivable.
 
 When user-invoked skills multiply past what you can remember, that cognitive load is cured by a **router skill**: one user-invoked skill naming the others and when to reach for each. It can only hint, never fire them.
 
@@ -50,7 +50,7 @@ A skill mixes two content types: **steps**, the ordered actions the agent perfor
 1. **In-skill step** — the primary tier: what the agent does, in order.
 2. **In-skill reference** — consulted on demand. Often a legitimately flat peer-set (every rule of a review on one rung), which is a fine arrangement rather than a smell.
 3. **Disclosed reference** — pushed out of `SKILL.md` into a file in the skill folder, reached by a **context pointer** and loaded only when that pointer fires.
-4. **External reference** — a plain file outside the skill system that any skill can point at.
+4. **External reference** — a plain file outside the skill system that any skill of the same plugin can point at.
 
 Push too little down and the top bloats; push too much and you hide material the agent needs.
 
@@ -87,7 +87,7 @@ A triad spelled out at three sites, a listing entry spending a sentence to gestu
 - "fast, deterministic, low-overhead" → _tight_ (a _tight_ loop).
 - "a loop you believe in" → _red_ — a fuzzy gate becomes a binary observable state.
 
-Assume every skill carries restatements that leading words retire, and go find them. A leading word is the deliberate inverse of **duplication**: it repeats a token on purpose, never the meaning.
+Look in every skill for restatements that a leading word can retire. A leading word is the deliberate inverse of **duplication**: it repeats a token on purpose, never the meaning.
 
 **Negation** — steering by prohibition — is the failure mode beside this lever, defined with the shared rules below.
 

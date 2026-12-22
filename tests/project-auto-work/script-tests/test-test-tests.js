@@ -532,7 +532,7 @@ async function main() {
       if (opts.label.startsWith('guard-check:')) return { missing: [] };
       if (opts.label.startsWith('hermeticity-')) return { passed: true, output_digest: 'same' };
       if (opts.label === 'denial') return { ran: true, failures: [{ test: 'test_db', error: 'connection refused' }] };
-      if (opts.label.startsWith('verify-mutant:')) return { refuted: false };
+      if (opts.label.startsWith('verify-mutant:')) return (agentOver.__verify || (() => ({ refuted: false })))(prompt);
       return { verdict: 'adequate', headline: 'h', findings: [], proposals: [], checked: 'c', not_checked: [] };
     };
     const { ret } = await load({
@@ -540,7 +540,8 @@ async function main() {
       args: { repoRoot: '/repo', scriptsDir: '/s/scripts', guard: '/g/bounded-run.py', scratchDir: '/tmp/sc', ...over },
       log: () => {},
       phase: () => {},
-      parallel: async (thunks) => Promise.all(thunks.map((t) => t())),
+      // The runtime returns copies of what the thunks return, never the same objects.
+      parallel: async (thunks) => JSON.parse(JSON.stringify(await Promise.all(thunks.map((t) => t())))),
       pipeline: async (items, ...stages) => Promise.all(items.map(async (item, i) => {
         let v = item;
         for (const s of stages) v = await s(v, item, i);
@@ -575,6 +576,16 @@ async function main() {
   truthy('orchestration: a worktree worker proves each edit landed before the run',
     deep.prompts.some((p, i) => deep.labels[i].startsWith('worker:') &&
       /LANDING CHECK: .*git -C \/tmp\/sc\/wt-\d+ diff --quiet -- <relpath>` must exit 1 .*name it in notes\. After each revert the same command must exit 0/.test(p)));
+
+  // ── the verify verdicts reach the worker records ────────────────────────────
+  const verified = await runAudit({ level: 'high' }, {
+    __workerSurvivors: 3,
+    __verify: (prompt) => (/src\/a\.js:1 /.test(prompt) ? { refuted: true, reason: 'equivalent' }
+      : /src\/a\.js:2 /.test(prompt) ? null : { refuted: false }),
+  });
+  const verifiedMutants = verified.ret.raw.workers[0].mutants;
+  eq('verify: a refuted mutant leaves the worker record', [2, 3], verifiedMutants.map((m) => m.line));
+  eq('verify: a mutant whose verify agent died is marked', [true, undefined], verifiedMutants.map((m) => m.verify_failed));
 
   // ── the findings cap ─────────────────────────────────────────────────────────
   // Workers that failed the hermeticity probe run one at a time, which is the path the cap
@@ -632,6 +643,15 @@ async function main() {
   };
   const bare = await runAudit({ level: 'medium' }, { baseline: noCoverageBaseline });
   eq('no-coverage: the audit runs to a report instead of aborting', undefined, bare.ret && bare.ret.aborted);
+  truthy('no-coverage: synthesis gets the how_to_enable text it must quote',
+    promptsOf(bare, 'synthesis').some((p) => p.includes('add a command emitting the neutral schema')));
+  const rejected = await runAudit({ level: 'medium' }, { baseline: {
+    ...healthyBaseline(),
+    coverage: { obtained: false, producer_cmd: 'make cov', validation_errors: 'no files key' },
+  } });
+  truthy('rejected coverage: synthesis gets the command and the error, and does not call it missing',
+    promptsOf(rejected, 'synthesis').every((p) => p.includes('make cov') && p.includes('no files key')
+      && !p.includes('exposes NO coverage command') && !p.includes('exposes no coverage-summary command')));
   eq('no-coverage: components are still worked', 1, bare.labels.filter((l) => l.startsWith('worker:')).length);
   // Nothing to check against: the probe exists to catch a coverage command that
   // under-reports, and there is no command. Spending a suite run on it would prove nothing.

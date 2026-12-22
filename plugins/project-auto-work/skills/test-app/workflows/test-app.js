@@ -300,7 +300,12 @@ function renderFallbackMarkdown(report, meta) {
     '',
     ...sec('Findings', findings),
     ...sec('Open questions', (r.questions || []).map(q => `- **${q.title}** — ${q.context} _(unclear: ${q.why_unclear})_`)),
-    ...sec('Proposals', (r.proposals || []).map(p => `- [${p.decision}] ${p.action} — ${p.rationale}`)),
+    ...sec('Proposals', (r.proposals || []).map(p => [
+      `- [${p.decision}] ${p.action} — ${p.rationale}`,
+      ...(p.question ? [`  - **Question:** ${p.question}`] : []),
+      ...(p.options && p.options.length ? [`  - **Options:** ${p.options.join('; ')}`] : []),
+      ...(p.recommendation ? [`  - **Recommendation:** ${p.recommendation}`] : []),
+    ].join('\n'))),
     ...sec('What was checked', (r.checked || []).map(c => `- ${c}`)),
     ...sec('What was NOT checked', (r.not_checked || []).map(c => `- ${c}`)),
     '## Mutating actions this run performed',

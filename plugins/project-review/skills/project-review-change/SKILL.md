@@ -154,14 +154,14 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    questions step 4 put to the user.
 
    Where an edit was made, run every command under `## Checks run` again on the edited
-   tree and report each result. A command that passed, in the review or in the caller's
+   tree, except those listed as could not run, and report each result. A command that passed, in the review or in the caller's
    run, and fails now goes first in the report: the batch stays in the tree, for the
    caller to correct.
 
    Leave the result uncommitted: the commit belongs to whoever asked for the review.
 
-   Done when every settled action is applied, or named with the reason it was not, and
-   every command under `## Checks run` has run again, with its result reported.
+   Done when every settled action is applied, or named with the reason it was not, and,
+   where an edit was made, each of those commands has run again, with its result reported.
 
 ## Not covered
 

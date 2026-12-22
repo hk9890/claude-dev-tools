@@ -3,7 +3,7 @@ name: web-perf
 description: "Measure how fast a web page loads: chrome-devtools traces under throttling, and a Lighthouse performance score."
 user-invocable: true
 disable-model-invocation: true
-argument-hint: "[page-or-url] [--compare <git-ref>]"
+argument-hint: "[page] [--compare <git-ref>]"
 ---
 
 **Measure page load.** Scope: $ARGUMENTS
@@ -20,7 +20,7 @@ Make `<scratch>` as `<session scratchpad>/web-perf`, or `${TMPDIR:-/tmp}/web-per
 
 Measure a production build, never the dev server: a dev server sends unbundled, unminified code. Take the build command and the command that serves the build from the project's run docs. Where they name no build or no way to serve it, stop and tell the user which is missing. Run the build and wait for it to exit. Then read `<base directory for this skill>/../../references/start-app.md` and follow it, with the serve command as the start command. `<url>` is the `<url>` that file prints, with the page from the scope appended.
 
-For `--compare`, build the ref in its own worktree (`git worktree add --detach <scratch>/base <git-ref>`, as the ref may be checked out elsewhere), after the setup the project's docs name for a fresh checkout. Serve one build at a time, take each URL from its own ready line, and put `base-` in front of the file names of the ref's runs.
+For `--compare`, build the ref in its own worktree (`git worktree add --detach <scratch>/base <git-ref>`, as the ref may be checked out elsewhere), after the setup the project's docs name for a fresh checkout. Serve one build at a time, take each `<url>` from its own start, and put `base-` in front of the file names of the ref's runs.
 
 ## 3. Trace
 
@@ -43,7 +43,7 @@ chrome-devtools click 1 <uid> --sessionId=${CLAUDE_SESSION_ID}
 chrome-devtools performance_stop_trace 1 --sessionId=${CLAUDE_SESSION_ID} --filePath <scratch>/interaction-<n>.json.gz
 ```
 
-Use `fill 1 <uid> <text> --sessionId=${CLAUDE_SESSION_ID}` first where the action needs input. Reload the page between runs with `navigate_page 1 --sessionId=${CLAUDE_SESSION_ID} --type reload --ignoreCache true`. Run it 5 times, `<n>` from 1 to 5, and keep INP and the `INPBreakdown` insight.
+Use `fill 1 <uid> <text> --sessionId=${CLAUDE_SESSION_ID}` first where the action needs input. Reload the page between runs with `navigate_page 1 --sessionId=${CLAUDE_SESSION_ID} --type reload --ignoreCache true`, then take a new snapshot: a reload makes the old `uid`s invalid. Run it 5 times, `<n>` from 1 to 5, and keep INP and the `INPBreakdown` insight.
 
 ## 5. Score
 
@@ -57,6 +57,6 @@ Run it 3 times, `<n>` from 1 to 3, and keep the median of the score, LCP, TBT an
 
 Run `chrome-devtools stop --sessionId=${CLAUDE_SESSION_ID}`, stop each server you started with `TaskStop`, and for `--compare` run `git worktree remove --force <scratch>/base`.
 
-Report two tables, because Lighthouse simulates its throttling while the trace applies real throttling: the trace medians (LCP, CLS, and INP of the interaction) and the Lighthouse medians (score, LCP, TBT, CLS), each with a before and after column for `--compare`. Add the top insights. State that the numbers come from throttling on this machine, that they compare only with runs on this machine, and that every run measured a cold load.
+Report two tables, because Lighthouse simulates its throttling while the trace applies real throttling: the trace medians (LCP, CLS, and INP of the interaction) and the Lighthouse medians (score, LCP, TBT, CLS), each with a before and after column for `--compare`. Add the top insights. State that the numbers come from throttling on this machine, that they compare only with runs on this machine, and that every load trace and Lighthouse run measured a cold load.
 
 Done when both tables are reported, or a skipped part and the reason for it are reported, and nothing you started is still running.

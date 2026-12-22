@@ -454,18 +454,20 @@ function rulesProcedure(rulesFile) {
   return `Dimension: RULES — does the codebase do what the project's own documents say it must?\n\n` +
     `Read the procedure at ${rulesFile} and follow it exactly. It names the documents that form the standard, what ` +
     `counts as a finding, what does not, and which commands you may run. It is written for a review of one CHANGE; ` +
-    `here the subject is THE WHOLE TREE. Four things that scope changes:\n` +
+    `here the subject is THE WHOLE TREE. Five things that scope changes:\n` +
     `1. UNFINISHED DUTIES BECOME STANDING ONES. You are not diffing anything, so you cannot find them by looking for ` +
     `recent edits. Walk each document's stated requirements against the tree instead: a plugin the marketplace file ` +
     `never registered, a rename the alias table never recorded, a committed helper no suite covers.\n` +
     `2. REPORT VIOLATIONS ONLY. Drop the one-line items the procedure routes to code-review, simplify or ` +
-    `project-review-docs: over a whole tree they are unbounded, and the other dimensions and the docs review own them. ` +
-    `A gap worth naming goes in cross_dimension_notes at most.\n` +
+    `project-review-docs: over a whole tree they are unbounded, and the other dimensions and the docs review own them.\n` +
     `3. EVERY DECISION RECORD BEARS. Over one change the procedure reads the records that bear on what the change ` +
     `touches; over the tree, read every record. Your findings carry no settled-or-open tag, so start the finding of a ` +
     `tree that goes against a record with "AGAINST A DECISION RECORD": the stage that tags the actions reads that mark.\n` +
     `4. SKIP THE DOC STANDARD, instruction-writing:writing-project-docs, where a document holds doc changes to it: ` +
-    `over the tree it binds every doc, which project-review-docs audits against the same standard.\n\n` +
+    `over the tree it binds every doc, which project-review-docs audits against the same standard.\n` +
+    `5. A CHECK TO BUILD STAYS WITH ITS FINDING. Where the procedure gives a mechanical rule break a second action, ` +
+    `write the fix first in recommended_action, then a sentence that starts with "CHECK TO BUILD:". The stage that ` +
+    `tags the actions makes that sentence an open action of its own.\n\n` +
     `SEVERITY: weight by what the violation costs today, not by the fact that a rule was broken. Old, load-bearing ` +
     `code that contradicts a rule everyone has since ignored is a signal the DOCUMENT is wrong — say so and route it ` +
     `to the docs review rather than demanding the code change.\n\n` +
@@ -621,12 +623,13 @@ if (typeof agent === 'function') {
           `Severity: ${f.severity}\nLocation: ${f.location}\nClaim: ${f.observation}\nEvidence cited: ${f.evidence}\n\n` +
           `Return {refuted, reason}.`,
           { label: `verify:${d.key}`, phase: 'Verify (ultra only)', model: 'opus', schema: VERIFY_SCHEMA }
-        ).then(v => ({ f, refuted: !!(v && v.refuted), reason: v ? (v.reason || '') : 'no verdict' }))
+        ).catch(() => null).then(v => ({ f: v ? f : { ...f, unverified: true }, refuted: !!(v && v.refuted), reason: v ? (v.reason || '') : '' }))
       )).then(verdicts => {
         const vs = verdicts.filter(Boolean)
         const kept = vs.filter(v => !v.refuted).map(v => v.f)
         const refuted = vs.filter(v => v.refuted).map(v => ({ observation: v.f.observation, reason: v.reason }))
-        log(`verify:${d.key} — ${kept.length}/${review.findings.length} findings survived refutation`)
+        const unverified = kept.filter(f => f.unverified).length
+        log(`verify:${d.key} — ${kept.length - unverified}/${review.findings.length} findings survived refutation${unverified ? `, ${unverified} got no verdict` : ''}`)
         return { ...review, findings: kept, refuted }
       })
     }
@@ -645,14 +648,14 @@ if (typeof agent === 'function') {
 
   const report = await agent(
     `You are assembling the final codebase-review report for ${repoRoot}. ${scopeLine(scope)}\n\n` +
-    `PER-DIMENSION RESULTS${ultra ? ' (findings already survived adversarial refutation)' : ''}:\n` +
+    `PER-DIMENSION RESULTS${ultra ? ' (findings already survived adversarial refutation, except those marked unverified: their verifier gave no verdict)' : ''}:\n` +
     `${JSON.stringify(reviews, null, 2)}\n\n` +
     `Do all of the following:\n` +
     `1. SPOT-VERIFY the load-bearing findings before you report them: for EVERY blocker and major finding, independently ` +
     `re-check its cited evidence against the repo yourself (read-only — \`wc -l\`, \`grep\`, read the cited lines). Drop ` +
     `a finding whose evidence does not hold up, or downgrade its severity to match what you can actually confirm, and ` +
     `record what you dropped or downgraded in cross_dimension_notes. Do this first so a hallucinated or overstated ` +
-    `major cannot anchor the report${ultra ? ' (findings already passed a per-finding refutation pass, so treat this as a fast final confirmation, not a re-litigation)' : ''}.\n` +
+    `major cannot anchor the report${ultra ? ' (findings already passed a per-finding refutation pass, so treat this as a fast final confirmation, not a re-litigation; check a finding marked unverified in full, whatever its severity, and name it in cross_dimension_notes as not refutation-tested)' : ''}.\n` +
     `2. Merge and DEDUPE findings across dimensions — the same defect surfaced by two dimensions is ONE finding: keep ` +
     `the strongest evidence and tag it with the dimension whose recommended action is most actionable. A finding that ` +
     `only one dimension reported keeps that dimension.\n` +
@@ -669,7 +672,7 @@ if (typeof agent === 'function') {
     `deliverable. Then tag every action \`settled\` or \`open\`, leaving none untagged. SETTLED is a plain bug, a typo, ` +
     `a dead exemption, a doc that contradicts code that is clearly right — one correct answer, nothing to weigh. OPEN acts on a finding marked ` +
     `"AGAINST A DECISION RECORD" (the code changes, or a new record replaces the old one: the user's call), changes a public ` +
-    `API or a name people type, builds a check the project does not have yet, picks one convention over another the repo also uses, trades one cost against another, ` +
+    `API or a name people type, builds a check the project does not have yet (each "CHECK TO BUILD:" sentence of a finding is an action of its own), picks one convention over another the repo also uses, trades one cost against another, ` +
     `or is large enough that "not now" is a real answer. A proven bug with one obvious fix is settled: asking about ` +
     `it wastes the developer's attention. An action is open where a finding it names is marked plausible, or where ` +
     `a competent person could answer it differently. For every OPEN action also fill \`question\` (what is being decided, in ` +
