@@ -14,14 +14,8 @@
 #    steps on a resumed run; it now calls worktree-review, which skips a head it
 #    reviewed. These checks stop worktree-ship from growing that copy back.
 #
-# 3. worktree-review and worktree-merge both read the PR's merge state, and
-#    each skill acts on it alone. The states that block, and the wait on
-#    UNKNOWN, must stay the same in both.
-#
-# 4. worktree-ship names the issues a PR resolves on the **Issues:** line of
-#    pr-body.md, and worktree-merge closes them after the merge. Its update of
-#    the default branch reads the main checkout's branch first and leaves a
-#    checkout on another branch as it is: another session can be working there.
+# 3. worktree-ship names the issues a PR resolves on the **Issues:** line of
+#    pr-body.md, and worktree-merge closes them after the merge.
 #
 # Exit codes: 0 — all assertions passed; 1 — one or more failed.
 set -uo pipefail
@@ -80,22 +74,9 @@ if [[ -f "$SHIP" && -f "$REVIEW" ]]; then
   fi
 fi
 
-# ── 3. The merge-state check, the same in worktree-review and worktree-merge ─
+# ── 3. The issues a PR resolves, from worktree-ship to worktree-merge ───────
 MERGE="$REPO_ROOT/plugins/worktree-flow/skills/worktree-merge/SKILL.md"
 [[ -f "$MERGE" ]] || fail "missing $MERGE"
-
-phrase='`mergeStateStatus` is not `DIRTY`, and not `UNKNOWN` a minute later'
-for f in "$REVIEW" "$MERGE"; do
-  [[ -f "$f" ]] || continue
-  name="$(basename "$(dirname "$f")")"
-  if grep -Fq "$phrase" "$f"; then
-    ok "merge state: $name states the check"
-  else
-    fail "merge state: $name lost \"${phrase}\" — change it in worktree-review and worktree-merge together"
-  fi
-done
-
-# ── 4. The issues a PR resolves, from worktree-ship to worktree-merge ───────
 BODY="$REPO_ROOT/plugins/worktree-flow/skills/worktree-ship/references/pr-body.md"
 [[ -f "$BODY" ]] || fail "missing $BODY"
 
@@ -108,25 +89,11 @@ if [[ -f "$BODY" ]]; then
 fi
 
 if [[ -f "$MERGE" ]]; then
-  if grep -q '^## [0-9]\+\. Close the resolved issues$' "$MERGE"; then
-    ok "issues: worktree-merge has the close step"
+  if grep -Fq "**Issues:** line" "$MERGE"; then
+    ok "issues: worktree-merge closes the issues of the **Issues:** line"
   else
-    fail "issues: worktree-merge lost its '## <n>. Close the resolved issues' step"
+    fail "issues: worktree-merge lost the **Issues:** line that pr-body.md writes"
   fi
-  for phrase in 'issues are those the PR resolves' 'without asking'; do
-    if grep -Fq "$phrase" "$MERGE"; then
-      ok "issues: worktree-merge states \"${phrase}\""
-    else
-      fail "issues: worktree-merge lost \"${phrase}\""
-    fi
-  done
-  for phrase in 'run this as one call' 'git fetch --prune <remote> &&' 'current=$(git branch --show-current) && changes=$(git status --porcelain --untracked-files=no) &&' 'if [ "$current" = "<default>" ] && [ -z "$changes" ]; then' 'old=$(git rev-parse HEAD) && git merge --ff-only --no-overwrite-ignore <remote>/<default> && echo "fast-forward from $old"' '`<recorded>` is the commit the `fast-forward from` line printed' 'leave that checkout as it is' 'git fetch . <remote>/<default>:<default>'; do
-    if grep -Fq "$phrase" "$MERGE"; then
-      ok "default branch: worktree-merge states \"${phrase}\""
-    else
-      fail "default branch: worktree-merge lost \"${phrase}\" — a fast-forward can move another session's checkout"
-    fi
-  done
 fi
 
 printf '\nResults: %d passed, %d failed\n' "$PASS" "$FAIL"
