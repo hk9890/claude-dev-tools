@@ -45,6 +45,7 @@ MONOGRAMS = {
     'go-dev': 'GO',
     'ts-dev': 'TS',
     'status-line': 'ST',
+    'performance': 'PF',
 }
 
 GLYPHS = {

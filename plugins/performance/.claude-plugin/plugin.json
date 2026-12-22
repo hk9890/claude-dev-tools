@@ -1,0 +1,13 @@
+{
+  "name": "performance",
+  "description": "Performance work on any program, held to three rules: name the operation and the moment the user waits for, test everything the slow code provided before it goes, and report only what the final build measured. One skill you type; it brings no tools and no method of its own.",
+  "version": "3.3.0",
+  "author": {
+    "name": "Hans Kohlreiter",
+    "email": "hans.kohlreiter@gmail.com"
+  },
+  "homepage": "https://github.com/hk9890/claude-dev-tools",
+  "repository": "https://github.com/hk9890/claude-dev-tools",
+  "license": "MIT",
+  "keywords": ["performance", "optimization", "latency", "memory", "scaling", "measurement"]
+}
