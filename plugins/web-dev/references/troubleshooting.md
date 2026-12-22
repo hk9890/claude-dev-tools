@@ -15,7 +15,7 @@ Install or upgrade the tool after the user agrees, as the intro says. From `web-
 - **A new install** — where `~/.config/mise/config.toml` exists, add `"npm:<package>" = "latest"` under its `[tools]` table and run `mise install`. Else run `npm install -g <package>`.
 - **An upgrade or reinstall** — use the manager that owns the path `command -v <command>` prints: where the path holds `/mise/`, run `mise upgrade npm:<package>`; else run `npm install -g <package>@latest`.
 
-Then check again what sent you here: `command -v <command>` for a new install, or the version or file check of the section you came from. Where `command -v` still finds nothing, the Claude process started before the install and its `PATH` lacks the new directory: tell the user to restart Claude.
+Then check again what sent you here: `command -v <command>` for a new install, or the version or file check of the section you came from. After a new install of `@playwright/cli`, also run `playwright-guide.sh` as [the next section](#playwright-cli-names-no-agent-skill) says, to load the guide. Where `command -v` still finds nothing, the Claude process started before the install and its `PATH` lacks the new directory: tell the user to restart Claude.
 
 ## playwright-cli names no agent skill
 
