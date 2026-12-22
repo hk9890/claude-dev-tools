@@ -20,8 +20,8 @@ Slow code often does a second job that nobody wrote down. Before you remove or r
 
 ## 3. An honest result
 
-Measure the target before and after with the same workload, one that runs the changed code. Take the "after" from the final build: measure again after the last edit, merge or rebase.
+Measure the target before the first change and again on the final build, after the last edit, merge or rebase. Use the same workload for both, one that runs the changed code.
 
-Report the gain with the number of runs and their spread. Beside it, name each outlier, each run that disagrees, each cost that went up, and each part you did not test, the real program included where you measured a stand-in.
+Report the difference with the number of runs and their spread; one inside the spread is no gain. Beside it, name each outlier, each run that disagrees, each cost that went up, and each part you did not test, the real program included where you measured a stand-in.
 
 **Done when** the target is named, each thing the old code provided has a test result or is reported as lost, and each "after" number in the report comes from a run of the final build.
