@@ -38,11 +38,13 @@ from pathlib import Path, PurePosixPath
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Results with is_error set where no tool failed: Claude Code refused a command it
-# could not prove stays in the worktree, or skipped the siblings of an interrupted batch.
+# could not prove stays in the worktree, or skipped the siblings of an interrupted batch or
+# the calls of a script that stopped.
 # The refusal opens "This session is isolated" in a session and "This agent is isolated"
 # in a subagent. Claude Code wraps some of its own errors in ERROR_TAG.
 ISOLATION_REFUSAL = "is isolated in the worktree"
 CANCELLED_SIBLING = "Cancelled: parallel tool call"
+STOPPED_SCRIPT = "This tool call did not run"
 ERROR_TAG = "<tool_use_error>"
 
 INTERRUPT = "[Request interrupted by user"
@@ -72,7 +74,7 @@ PICK_LEGEND = {
     "Its skill_versions, pushback, errors and output_tokens count the records after that time only, and so do its changed_files",
     "buckets": {
         "pushback": "seconds in which the user interrupted the agent or rejected a tool call; one interrupt counts once",
-        "errors": "failed tool results; a call that never ran is left out: a denial, a worktree-isolation refusal, the cancelled siblings of an interrupted batch",
+        "errors": "failed tool results; a call that never ran is left out: a denial, a worktree-isolation refusal, the cancelled siblings of an interrupted batch, the calls of a script that stopped. The error of a REPL script itself is left out too: the call that failed in it counts",
         "output_tokens": "output tokens, each API message once; ranks long sessions first, whatever their quality",
         "changed": "ran, at a version after release.previous, a plugin that changed since release.previous; sessions that ran a changed skill first, a random draw inside each group",
         "random": "a random draw from the candidates no other bucket took; --seed repeats it",
@@ -147,6 +149,22 @@ def records(path):
                 continue
             if isinstance(record, dict):
                 yield record
+
+
+def attributed_records(path):
+    """The records of a transcript, each call of a REPL script with the skill of the turn that ran the script.
+
+    Claude Code writes such a call as an assistant record with `isVirtual`: it has no attribution,
+    and no API message stands behind it.
+    """
+    attribution = {}
+    for record in records(path):
+        if record.get("type") == "assistant":
+            if record.get("isVirtual"):
+                record.update(attribution)
+            elif any(block.get("name") == "REPL" for block in blocks(record)):
+                attribution = {key: record.get(key) for key in ("attributionSkill", "attributionPlugin")}
+        yield record
 
 
 def size(path):
@@ -224,7 +242,8 @@ def summarize(session_file, plugins, reviewed_until=""):
         loaded = {}
         # The skill turn that made each tool call, to give its result to the same skill and version.
         call_owner = {}
-        for record in records(path):
+        script_calls = set()
+        for record in attributed_records(path):
             timestamp = record.get("timestamp") or ""
             started = started or record.get("timestamp")
             ended = max(ended or "", timestamp)
@@ -246,12 +265,15 @@ def summarize(session_file, plugins, reviewed_until=""):
                     usage[skill]["versions"].add(label)
                     if unreviewed(timestamp):
                         unreviewed_versions[skill].add(label)
-                    usage[skill]["turns"] += 1
-                    trouble[prefix + "turns"] += 1
+                    if not record.get("isVirtual"):
+                        usage[skill]["turns"] += 1
+                        trouble[prefix + "turns"] += 1
                 for block in blocks(record):
                     invoked = (block.get("input") or {}).get("skill") if block.get("name") == "Skill" else None
                     if owned(invoked):
                         usage[invoked]["model_invoked"] += 1
+                    if block.get("type") == "tool_use" and block.get("name") == "REPL":
+                        script_calls.add(block.get("id"))
                     if block.get("type") == "tool_use" and skill and plugin in plugins:
                         call_owner[block.get("id")] = (trouble, prefix)
                 # One API message spans several records, and its usage grows up to the last.
@@ -290,7 +312,8 @@ def summarize(session_file, plugins, reviewed_until=""):
                         elif not (
                             denial
                             or ISOLATION_REFUSAL in text.lower()
-                            or text.removeprefix(ERROR_TAG).startswith(CANCELLED_SIBLING)
+                            or block.get("tool_use_id") in script_calls
+                            or text.removeprefix(ERROR_TAG).startswith((CANCELLED_SIBLING, STOPPED_SCRIPT))
                         ):
                             if counts:
                                 errors += 1
@@ -499,7 +522,7 @@ def context_of(transcript, repo, roots):
         kind = record.get("type")
         if kind == "assistant":
             message = record.get("message") or {}
-            if message.get("id") not in seen:
+            if message.get("id") not in seen and not record.get("isVirtual"):
                 seen.add(message.get("id"))
                 calls.append(index)
             for block in blocks(record):
@@ -669,7 +692,7 @@ def context_table(report):
         "with or without plugin use, as the skill listing reaches each of them. All sizes are in characters. "
         "A char-read is one character sent in one API call: a text counts once for each call after it, up to the next compaction.",
         "",
-        "Not counted: what Bash commands print, agent system prompts, and the prompts a workflow gives its agents.",
+        "Not counted: what Bash commands print, what a REPL script reads or prints, agent system prompts, and the prompts a workflow gives its agents.",
         "",
         "The counts show what a file cost and what followed a read, not why: whether a session needed the file is the reviewers' judgment, in context-judgments.json.",
         "",
@@ -982,7 +1005,7 @@ def render(args):
             print(f"{label}: {text}\n")
 
     marked = not args.reviewed_until
-    for record in records(args.transcript):
+    for record in attributed_records(args.transcript):
         if not marked and (record.get("timestamp") or "") > args.reviewed_until:
             print(f"{REVIEWED_MARK}\n")
             marked = True
