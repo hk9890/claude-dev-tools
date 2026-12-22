@@ -286,7 +286,11 @@ function reachabilitySummary(workers) {
   // `sites`, not `probed`: it counts every mutation site at an audited component, killed
   // mutants included. Only survivors earn a throw probe, so "probed" would read as the
   // smaller number and make the cap's share look larger than it is.
-  return { sites: mutants.length, unreached, inconclusive, reached: mutants.length - unreached - inconclusive, runaway: all.length - mutants.length }
+  const killed = mutants.filter(m => m && m.outcome === 'KILLED').length
+  // A survivor no test reaches measures missing tests, not weak ones, so it leaves the rate.
+  const scored = killed + mutants.filter(m => m && m.outcome === 'SURVIVED' && m.reached !== 'no').length
+  const kill_rate = scored ? Math.round(killed / scored * 1000) / 1000 : null
+  return { sites: mutants.length, unreached, inconclusive, reached: mutants.length - unreached - inconclusive, runaway: all.length - mutants.length, killed, scored, kill_rate }
 }
 
 // kill_rate excludes sites no test reaches, so a suite that executes almost nothing can post
@@ -820,7 +824,8 @@ if (typeof agent === 'function') {
     `2. BASELINE RUN: run the command once, cleanly, in the live tree, through the guard with label baseline. Record run_verdict, wall_s, peak_mb and memory_limit_mb (its limit_mb) from its verdict line: later agents size their limits from these. ` +
     `The guard bounds only the processes the command starts. Where the command hands the work to something that already runs or that another manager starts — a container runtime, a build daemon, a system service — name it in outside_guard, else leave that empty. ` +
     `On ${ENDED_BY_GUARD}, record green=false and name the verdict in notes — that IS a valid measurement, not a failure of yours. ` +
-    `If it is RED (verdict failed), capture the failing tests' names and output excerpt in red_details, set green=false, and still attempt steps 4-7 cheaply if possible; accuracy of red_details matters most.\n` +
+    `If it is RED (verdict failed), capture the failing tests' names and output excerpt in red_details, and set green=false; accuracy of red_details matters most. ` +
+    `On any verdict but ok the audit stops after this baseline and uses nothing from the later steps, except step 4 after a timeout: leave out steps 3, 5, 6 and 7, and step 4 unless the run timed out, and return their required fields as false.\n` +
     `Also capture per-test timings if the runner offers them cheaply (a timing/durations flag or reporter it already has); summarize the slowest tests in slow_tests. ` +
     `If the runner offers no per-test timing output, record that fact in slow_tests and MOVE ON — do not dig for it.\n\n` +
     `3. COVERAGE — OPTIONAL, and a short search. The audit measures for itself which lines the tests execute, so a repo with no coverage report is fully auditable; ` +
@@ -1364,7 +1369,7 @@ if (typeof agent === 'function') {
     `PER-COMPONENT WORKER RECORDS${dial.verify ? ' (survivors already adversarially verified; refuted findings dropped, see notes)' : ''}:\n${JSON.stringify(workers, null, 2)}\n\n` +
     `NOT-CHECKED LIST (include verbatim, plus anything you notice is missing):\n${JSON.stringify(notChecked, null, 2)}\n\n` +
     `Build the report:\n` +
-    `1. scores: kill_rate = killed / (killed + survivors whose reached is "yes" or "inconclusive") across AUDITED components. ` +
+    `1. scores: kill_rate = the kill_rate in REACHABILITY above, copied, not recomputed; where it is null, no mutant could be scored: report 0 and say so in the headline. It is killed / (killed + survivors whose reached is "yes" or "inconclusive") across AUDITED components. ` +
     `Survivors with reached="no" leave BOTH halves of that ratio: no test executes those lines, so they measure missing tests rather than weak ones, and counting them would report a coverage gap as an assertion gap. ` +
     `An "inconclusive" survivor stays in the denominator — the pessimistic reading, because the audit could not prove the line is unreached. ` +
     `A RUNAWAY mutant leaves both halves too: the guard ended its run at the time or memory limit, so the run measured nothing about the tests. It is no finding by itself. ` +

@@ -38,8 +38,8 @@ constraints and cannot: it has no way to know what the app reaches. Point it at 
    If no level token is given, ask with `AskUserQuestion` (header "Level"):
    - `low` — 2 iterations, documented happy paths only. The rung to pick when you are
      unsure what the environment can absorb.
-   - `medium` (recommended) — 4 iterations, plus edge cases and unhappy paths.
-   - `high` — 8 iterations, pushing hard: volume, interruption, malformed input.
+   - `medium` (recommended) — 4 iterations, plus edge cases, interruption and unhappy paths.
+   - `high` — 8 iterations, pushing hard: volume too, such as hundreds of new entries.
    - `ultra` — `high`, plus a repro-confirm pass that re-runs each finding in isolation
      and reports whether it happened again. The only rung that runs the app a second
      time to check itself, so each finding's repro changes the data a second time.
