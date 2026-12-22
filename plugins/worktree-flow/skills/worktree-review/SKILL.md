@@ -1,7 +1,7 @@
 ---
 name: worktree-review
 description: "Review a PR and push the fixes: the project's rules review, then the code review."
-when_to_use: "Use when a PR is ready for review. Triggers on 'review the PR and push the fixes'. Also loaded by name at the review step of a change workflow. Not for a review without a push (`code-review`), nor for the rules review alone (`project-review:project-review-change`)."
+when_to_use: "Use when a PR, or only its new commits, is ready for review. Triggers on 'review the PR and push the fixes'. Also loaded by name at the review step of a change workflow. Not for a review without a push (`code-review`), nor for the rules review alone (`project-review:project-review-change`)."
 argument-hint: "[pr-number] [answers]"
 ---
 
@@ -11,7 +11,7 @@ argument-hint: "[pr-number] [answers]"
 
 **Another forge** — where the PR's remote is not on GitHub, follow [another-forge.md](references/another-forge.md) from step 1 on.
 
-With no argument, the PR is the one of the current branch's upstream without the remote name (`git rev-parse --abbrev-ref @{upstream}`), which can differ from the local name. With no upstream, or the default branch as upstream, ask for the PR number. Text after the PR number is the user's reply to the open questions of a step-5 report this session gave for that PR: do the checks of step 1, then step 6. Where this session gave no such report, give it now and ask for the reply again: the item numbers are that report's. The run ends at a reviewed PR: the user starts `/worktree-flow:worktree-merge`.
+With no argument, the PR is the one of the current branch's upstream without the remote name (`git rev-parse --abbrev-ref @{upstream}`), which can differ from the local name. With no upstream, or the default branch as upstream, ask for the PR number. Text after the PR number, except a request for only the new commits, is the user's reply to the open questions of a step-5 report this session gave for that PR: do the checks of step 1, then step 6. Where this session gave no such report, give it now and ask for the reply again: the item numbers are that report's. The run ends at a reviewed PR: the user starts `/worktree-flow:worktree-merge`.
 
 Run it in a session that has the Agent tool, which a subagent can lack, one PR after the other.
 
@@ -75,6 +75,6 @@ Done when the report, or the lists kept for `worktree-ship`, hold each item or s
 
 ## 6. Act on the reply
 
-Where the user's reply applies a change, make it, then run each gate and repeat each drive as step 3 says. Take back first what a drive needs and this run no longer holds, such as a VM or a test server. Commit and push. A change that is the option as the question stated it, with no new logic, gets no second review. Any other gets one `code-review`, called as in step 3 with `<through>...HEAD` as the subject: fix a defect of the change, and report any other finding, which holds up no merge. Then do step 4 again, and report the outcome.
+Where the user's reply applies a change, make it, then run each gate and repeat each drive as step 3 says. Take back first what a drive needs and this run no longer holds, such as a VM or a test server. Commit and push. A change that is the option as the question stated it, with no new logic, gets no second review. Any other gets one `code-review`, called as in step 3 with `<through>...HEAD` as the subject: fix a defect of the change, and report any other finding, which holds up no merge. Then do step 4 again, also where the reply changes nothing: the **Review** line records each answer, so that no later run asks again. Report the outcome.
 
-Done when each gate and drive ran on the final head, or is reported with the reason, and the commit after `through` is `headRefOid`.
+Done when each answered question is applied or recorded as declined, each gate and drive ran on the final head, or is reported with the reason, and the commit after `through` is `headRefOid`.

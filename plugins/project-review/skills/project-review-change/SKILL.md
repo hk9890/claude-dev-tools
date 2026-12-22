@@ -32,7 +32,9 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    A worktree-isolated session refuses this form: that refusal is a failed fetch.
    `<base>` is `<baseRefOid>`, `<head>` is `<headRefOid>`.
 
-   A branch, the current one included, is `<head>`. Where `gh pr view <branch> --json
+   A branch, the current one included, is `<head>`. Where the argument names a commit hash
+   as its base, that range is the subject, also where the branch has a pull request. Else,
+   where `gh pr view <branch> --json
    number,state` prints an `OPEN` pull request (leave out `<branch>` for the current one),
    the subject is that pull request; where `command -v gh` prints nothing, skip this test.
    Else `<base>` is the `<base branch>` the argument names, taken as it is; else the
