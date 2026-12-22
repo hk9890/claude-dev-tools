@@ -58,7 +58,7 @@ Write the body as it is now to a file outside the checkout, with a redirect that
 
 `<head commit>` is the full `git rev-parse HEAD` after the last push. Keep `;` and `through` out of each placeholder: they split the line.
 
-Done when, in `gh pr view <pr-number> --json headRefOid,body`, the commit after `through` in the **Review** line is `headRefOid`, and `diff` of the two files shows only lines this step changes.
+Done when, in `gh pr view <pr-number> --json headRefOid,body`, the commit after `through` in the **Review** line is `headRefOid`, except where step 6 leaves it, and `diff` of the two files shows only lines this step changes.
 
 ## 5. Report
 
