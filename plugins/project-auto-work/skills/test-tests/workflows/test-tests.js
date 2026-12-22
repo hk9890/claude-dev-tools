@@ -852,7 +852,7 @@ if (typeof agent === 'function') {
     `A recipe naming variables the code never reads would run green while denying nothing, and that reads as proof of isolation when none was obtained.\n` +
     `If the repo declares no split, set declared=false and record in why_not what is missing — a split inferred from file names alone is a guess, and the audit reports the absent declaration instead.\n\n` +
     `6. WORKSPACE PROBE: create a throwaway worktree and check the suite runs there:\n` +
-    `   git -C ${repoRoot} worktree add ${scratchDir}/probe-wt HEAD\n` +
+    `   git -C ${repoRoot} worktree add --detach ${scratchDir}/probe-wt HEAD\n` +
     `   (run the test command inside ${scratchDir}/probe-wt, through the guard with label probe-wt-1; a re-run takes probe-wt-2, and so on)\n` +
     `A fresh worktree contains ONLY committed files, and suites often depend on uncommitted, gitignored runtime state. ` +
     `So if the suite fails in the worktree although it was green in the live tree, that is a WORKSPACE defect, not a suite defect: ` +
@@ -945,7 +945,7 @@ if (typeof agent === 'function') {
     const probePrompt = (n) =>
       `Hermeticity probe ${n} of a test-suite audit. Target repo: ${repoRoot}.\n` +
       `Create a worktree, run ONE test slice in it, remove the worktree, report the outcome:\n` +
-      `  git -C ${repoRoot} worktree add ${scratchDir}/herm-${n} HEAD\n` +
+      `  git -C ${repoRoot} worktree add --detach ${scratchDir}/herm-${n} HEAD\n` +
       (baseline.worktree_setup
         ? `  (replay the baseline's workspace setup verbatim, adjusting only the worktree path: ${baseline.worktree_setup})\n`
         : '') +
@@ -992,8 +992,8 @@ if (typeof agent === 'function') {
   const workspaceProtocol = (idx, labelPrefix) => {
     const wt = `${scratchDir}/wt-${idx}`
     return `WORKSPACE: create your own worktree and do ALL work inside it — the user's tree is never touched:\n` +
-      `  git -C ${repoRoot} worktree add ${wt} HEAD\n` +
-      `(If worktree add fails with a git lock/contention error — other workers create worktrees concurrently — retry once after a short pause.)\n` +
+      `  git -C ${repoRoot} worktree add --detach ${wt} HEAD\n` +
+      `(If worktree add fails with a git lock/contention error — other workers create worktrees concurrently — retry once after a short pause. Run no selector until \`cd ${wt}\` succeeds: without the worktree it would run in the user's live checkout.)\n` +
       (baseline.worktree_setup
         ? `Then replay the baseline's workspace setup verbatim, adjusting only the worktree path:\n  ${baseline.worktree_setup}\n`
         : '') +

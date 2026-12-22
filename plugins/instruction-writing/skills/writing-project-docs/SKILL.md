@@ -20,7 +20,8 @@ under discussion.
    rather than getting softened to fit.
 2. **What does that file look like?** [`examples/`](examples/) holds a worked example of every file
    with real structure (`CLAUDE.md`'s is its single `@AGENTS.md` line, fixed in the contract).
-   Match its structure and register.
+   Match its structure and register, and leave its policy: a branch prefix, merge method,
+   approval or blocking rule comes from this repository or from the user.
 3. **How is it written?** [`references/project-doc-guidelines.md`](references/project-doc-guidelines.md)
    — the six named rules (*Ownership*, *Local delta*, *Anchors*, *Command register*, *Economy*,
    *Obligation*), the failure modes, and the bar any change must clear before it lands.

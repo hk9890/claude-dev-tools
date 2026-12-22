@@ -35,7 +35,7 @@ The web-dev plugin bundles the server, so its tools are named `mcp__plugin_web-d
 
 ## The chrome-devtools MCP cannot reach Chrome
 
-An error such as `Could not find DevToolsActivePort`, or a refused connection, on the first call means that the user's Chrome does not run, or runs without remote debugging.
+An error such as `Could not find DevToolsActivePort`, or a refused connection, on the first call means that the user's Chrome does not run, or runs without remote debugging. `timed out after 60000ms waiting for the browser connection to be established` means the same, or that Chrome shows an `Allow remote debugging?` dialog that waits for the user. Each retry waits 60 s again, so go to step 1 after the first one, and call no chrome-devtools tool until the user confirms.
 
 1. Ask the user to start Chrome 144 or later, open `chrome://inspect/#remote-debugging`, and turn remote debugging on. Where Chrome asks whether to allow the connection, they allow it.
 2. When they confirm, call `list_pages`. Where it lists the tabs, go on with the task.

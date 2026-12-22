@@ -17,19 +17,32 @@ reviewing agent where none does. Carry each item into the group it came back in.
 Relay the two groups separately: the settled ones as a batch you can just do, then the
 open ones last, numbered continuously across two lists that the user answers in one reply:
 
-1. **Done on "go"** — each open item whose recommendation you stand behind, where the
-   change stays inside what was reviewed and is easy to undo: one line each, the item
-   and the option you take. A "go" takes every item of this list; the user names only
-   those they object to.
-2. **Needs you** — each open item that the user owns: it changes a project rule, a name
-   or interface other people use, or another repository, it rewrites pushed history,
-   it accepts a cost or risk that falls on the user, or it has no `recommendation`.
-   Lead each with that reason in one sentence. The question reads without the review
-   beside it: what is wrong, where, and what each option changes for the user. It
-   carries the item's `options` in the review's words; the option its `recommendation`
-   picks comes first, marked as recommended, with the reason and the cost the review
-   gave. An item with no `options` asks whether to apply it as stated; an item with no
-   `recommendation` says that it has none.
+- **Done on "go"** — each open item whose recommendation you stand behind, where the
+  change stays inside what was reviewed and is easy to undo: one line each, the item
+  and the option you take. A "go" takes every item of this list; the user names only
+  those they object to.
+- **Needs you** — each open item that the user owns: it changes a project rule, a name
+  or interface other people use, or another repository, it rewrites pushed history,
+  it accepts a cost or risk that falls on the user, or it has no `recommendation`.
+  Lead each with that reason in one sentence. The question reads without the review
+  beside it: what is wrong, where, and what each option changes for the user. It
+  carries the item's `options` in the review's words; the option its `recommendation`
+  picks comes first, marked as recommended, with the reason and the cost the review
+  gave. An item with no `options` asks whether to apply it as stated; an item with no
+  `recommendation` says that it has none.
+
+The numbers belong to the items, never to the lists:
+
+```markdown
+**Done on "go"**
+
+1. <item>: <the option you take>
+2. <item>: <the option you take>
+
+**Needs you**
+
+3. <the reason it is theirs>. <question, with its options>
+```
 
 An open item that misses any condition of **Done on "go"** goes to **Needs you**. The
 relay picks the list; the item stays open, and nothing in either list is applied before
