@@ -1127,10 +1127,13 @@ if (typeof agent === 'function') {
     blocked: ledger.blocked, stopReason, failedIterations, confirmRuns, failedCleanups, unboundedStarts,
   })
 
-  const drift = buildDrift([...ledger.builds, ...confirmRuns.map(c => ({ run: c.run, title: c.title, build_identity: c.build_identity }))])
+  // Without a version command each driver words its build in its own way: no text to compare.
+  const drift = !launch.version_check ? null : buildDrift([...ledger.builds, ...confirmRuns.map(c => ({ run: c.run, title: c.title, build_identity: c.build_identity }))])
   if (drift) {
     log(`Build drift: ${drift}`)
     notChecked.push(`a single consistent build — ${drift}`)
+  } else if (!launch.version_check && ledger.builds.length > 1) {
+    notChecked.push('a single consistent build — the project documents no version command, so the builds were not compared')
   }
 
   // A confirm run that died, could not launch or was skipped never reported a reproduction:

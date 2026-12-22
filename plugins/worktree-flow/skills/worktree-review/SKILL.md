@@ -26,7 +26,7 @@ Stop and report at the first failure:
 
 **Reviewed already** — where `headRefOid` starts with the commit after `through` in the **Review** line of the body, and this session did not write that line outside a run of this skill, do the **Threads** review of step 3, and where it changed the tree the rest of step 3 and step 4, then go to step 5, unless that line records the rules review as skipped and `project-review:project-review-change` is in your available skills: run step 2, then the **Rules** review of step 3, where it applied a fix the **Code** review, and then the **Threads** review.
 
-**New commits only** — where the user asks for a review of only the commits after `through`, that commit is an ancestor of HEAD, and no merge of the base came in since, do the full run with `<through>...HEAD` in place of `<pr-number>` in both review calls.
+**New commits only** — where the user asks for only the commits after `through`, do the full run with `<through>...HEAD` in place of `<pr-number>` in both review calls, or `<merge commit>...HEAD` where each of them came after a merge of the base without hand edits. Where neither range holds exactly the new commits, review the whole PR and say so.
 
 Done when the checks hold and the run is known: the full review, the new commits only, the rules review with the threads, or the threads and the report.
 

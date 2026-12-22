@@ -92,6 +92,7 @@ const healthyRecon = (flows = 12) => ({
     ready_check: 'the process exits',
     teardown_cmd: 'none needed',
     source: 'README.md',
+    version_check: 'taskmgr --version',
     complete: true,
   },
   monitoring_contract: {
@@ -633,10 +634,8 @@ async function main() {
       .test(confirmNoLaunch.prompts[confirmNoLaunch.labels.indexOf('synthesis')] || ''));
 
   // The confirm agent runs the version check, so a confirm run on another build is drift.
-  const versionedRecon = healthyRecon();
-  versionedRecon.launch_contract.version_check = 'taskmgr --version';
   const confirmOtherBuild = await runTest({ level: 'ultra' }, {
-    recon: versionedRecon, analyst: twoFindings, build: () => 'v1.0', confirmBuild: (n) => (n === 2 ? 'v0.9' : 'v1.0'),
+    analyst: twoFindings, build: () => 'v1.0', confirmBuild: (n) => (n === 2 ? 'v0.9' : 'v1.0'),
   });
   truthy('orchestration: the confirm agent is given the version check',
     /version: taskmgr --version/.test(confirmOtherBuild.prompts[confirmOtherBuild.labels.indexOf('confirm-1')] || ''));
@@ -1024,6 +1023,14 @@ async function main() {
   truthy('orchestration: the drift is handed to the synthesis agent',
     mixed.prompts.some((p, i) => mixed.labels[i] === 'synthesis' && /BUILD DRIFT/.test(p)));
   eq('orchestration: one consistent build reports no drift', null, full.ret && full.ret.build_drift);
+  const unversionedRecon = healthyRecon();
+  delete unversionedRecon.launch_contract.version_check;
+  const worded = await runTest({ level: 'medium' }, {
+    recon: unversionedRecon, analyst: finding, build: (i) => `commit 2d44344, wording ${i}`,
+  });
+  eq('orchestration: without a version command the wording of a build is no drift', null, worded.ret && worded.ret.build_drift);
+  truthy('orchestration: without a version command the report says that the builds were not compared',
+    worded.ret && worded.ret.raw.not_checked.some((s) => /builds were not compared/.test(s)));
 
   // ── the blocked-flow livelock (orchestration) ────────────────────────────────
   // THE bug this guards: keying the planner on COMPLETION means a flow the driver cannot

@@ -431,8 +431,8 @@ test_private_root() {
   rm -rf "$dir" "$dir-link"
 }
 test_private_hidden_agents_md() {
-  local dir; dir=$(make_private_fixture)
-  local parent; parent=$(dirname "$dir")
+  local parent; parent=$(tmpdir)
+  local dir; dir=$(TMPDIR="$parent" make_private_fixture)
   rm -f "$parent/CLAUDE.md"
   mkdir -p "$parent/.claude"
   printf '# rules\n' > "$parent/AGENTS.md"
