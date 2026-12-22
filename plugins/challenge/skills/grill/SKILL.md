@@ -57,11 +57,12 @@ is **complex**. Where you are not sure, it is complex.
 not available, they go out as prose too.
 
 - Max 4 questions, 4 options, 12-char `header`; more options, prose.
-- More than four simple questions go out as back-to-back calls, still one round.
+- More than four simple questions go out as back-to-back calls, still one round:
+  when a call returns, recompute the frontier and send only the questions still on it.
 - Each `header` names the decision its question settles ("Auth model", "Rollout").
 - Your recommendation leads the options, its `label` ending in `(Recommended)`. Each
-  `description` says what choosing that option commits us to; the recommended one adds why, what
-  it costs, and what would change your mind.
+  `description` says what choosing that option commits us to and what it costs; the recommended one
+  adds why, and what would change your mind.
 
 **Complex** questions go out as prose, as many to a message as a cold reader can weigh with
 care: usually one, more only where each is short. Each takes this shape:
@@ -81,8 +82,8 @@ A question about the user's goal or situation ends on
 `**My guess: <one option's label, exactly>.** Why I think so: <the evidence, in plain words>.` in
 place of the recommendation, and its one line asks the question neutrally.
 
-In a round with both kinds, make the `AskUserQuestion` call first, then write the prose questions
-once it returns.
+In a round with both kinds, make the `AskUserQuestion` call first, then, once it returns,
+recompute the frontier and write the prose questions still on it.
 
 ## Answers and discussion
 
