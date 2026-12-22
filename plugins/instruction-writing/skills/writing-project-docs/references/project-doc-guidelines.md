@@ -173,7 +173,10 @@ set's version of sediment is the routing file swelling into a handbook.
 
 ## Before you land the change
 
-1. Every path and command you wrote is real, and every link and anchor resolves.
+1. Every path and command you wrote is real, every search expression ran and found what its
+   comment says, and every link and anchor resolves. Every rule has a source: the code, config,
+   git history, the doc it replaces, or the user's words. Ask the user about a rule that has none,
+   or leave it out.
 2. A skill-backed section names the skill and states only the delta.
 3. The change is an **edit, not an append** — it names what the new text replaces, or says why
    nothing is superseded. Rounds of pure addition are each locally reasonable and leave the doc set
