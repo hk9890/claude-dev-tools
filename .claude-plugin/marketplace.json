@@ -232,7 +232,7 @@
     {
       "name": "performance",
       "source": "./plugins/performance",
-      "description": "Performance work on any program, held to three rules: name the operation and the moment the user waits for, test everything the slow code provided before it goes, and report only what the final build measured. One skill you type; it brings no tools and no method of its own.",
+      "description": "Performance work on any program, held to three rules: name the operation and the moment the user waits for, list what the slow code provided and test it on the final build, and report no gain that the runs do not show. One skill you type; it brings no tools and no method of its own.",
       "version": "3.3.0",
       "author": {
         "name": "Hans Kohlreiter",
