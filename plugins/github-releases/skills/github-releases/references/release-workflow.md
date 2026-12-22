@@ -139,7 +139,8 @@ Write the structured notes to the printed path. Where `mktemp` fails or Write re
 remove any printed file and stop before the tag: tell the user the reason, that the version bump
 is already pushed, and that the release resumes at Phase 7 with the same version once a path is
 writable. Once Write succeeds, run this, with the flag that
-[Pre-release Versions](version-management.md#pre-release-versions) adds for a pre-release:
+[Pre-release Versions](version-management.md#pre-release-versions) adds for a pre-release, and with the
+path of each asset the release ships after `gh release create v<version>`:
 
 ```bash
 # Tag the release and create it from the notes; a failed step stops the chain
