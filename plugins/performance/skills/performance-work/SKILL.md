@@ -10,8 +10,6 @@ argument-hint: "[what-is-slow]"
 
 With no argument, take the performance problem under discussion; where there is none, ask what is slow.
 
-Three rules bind the work, whatever the program and the tools.
-
 ## 1. The right target
 
 Before the first change, name the **target**: the operation the user waits for or that uses too much, and the moment in it that counts, such as the first output or the complete result. Take it from the request and from records of real use. Where two targets fit and lead to different work, ask the user which one counts.
@@ -26,4 +24,4 @@ Measure the target before and after with the same workload, one that runs the ch
 
 Report the gain with the number of runs and their spread. Beside it, name each outlier, each run that disagrees, each cost that went up, and each part you did not test, the real program included where you measured a stand-in.
 
-**Done when** the target is named, each thing the old code provided has a test result or is reported as lost, and each number in the report comes from a run of the final build.
+**Done when** the target is named, each thing the old code provided has a test result or is reported as lost, and each "after" number in the report comes from a run of the final build.
