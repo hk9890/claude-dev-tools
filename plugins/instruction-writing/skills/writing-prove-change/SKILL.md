@@ -60,8 +60,8 @@ in copies of the repository and leaves the repository itself as it is.
    They print `<out>` and `<runs>`. Done when `ls` and both `mktemp` calls succeeded.
 
 4. **With `audit`, let the user pick the findings to test.** Without `audit`, go to step 5.
-   Say that the audit starts no test session, but is paid too: one agent for each path and up
-   to two for each finding. Then call the **Workflow** tool:
+   Say that the audit starts no test session, but is paid too: one agent to
+   prepare, one for each path and up to two for each finding. Then call the **Workflow** tool:
    - `scriptPath`: `<SKILL_DIR>/workflows/prove-change.js`
    - `args`: `{ "repo": "<repo>", "scriptsDir": "<SKILL_DIR>/scripts", "out": "<out>", "runRoot": "<runs>", "audit": [<the paths>] }`
 
@@ -106,8 +106,9 @@ in copies of the repository and leaves the repository itself as it is.
    Report an error, or a `report` that is null, as a failed test, and nothing else.
    Otherwise relay `report`, the report as markdown: the counts first, then each
    **Needs you** item with its question.
-   - Without `audit`: keep means the change made no check worse, so commit it; drop means
-     it made the agent worse on a check, and the report says on which.
+   - Without `audit`: keep means no check lost 2 or more of its 3 runs, so commit it; a loss
+     of 1 counts as chance and shows in the scores. Drop means a check lost 2 or more, and
+     the report says which.
    - With `audit`: where `patch` names a file, it holds the findings to keep; give the
      command `git -C <repo> apply <patch>` and leave the apply to the user. Where `patch` is
      empty, no finding is kept.
@@ -115,8 +116,8 @@ in copies of the repository and leaves the repository itself as it is.
    Name `<out>`, which holds each task, its checks and the grade's answers, and `<runs>`,
    which holds each run and the blind summaries the grade read.
 
-   For a question on how the test chose its tasks, ran or decided, read the head of
-   `<SKILL_DIR>/workflows/prove-change.js` and the usage text at the head of each script in
+   For a question on how the test chose its tasks, ran or decided, read
+   `taskGuide` and `decide` in `<SKILL_DIR>/workflows/prove-change.js` and the usage text at the head of each script in
    `<SKILL_DIR>/scripts/`; never answer from memory.
 
    Done when the counts, each **Needs you** question, `<out>` and `<runs>` are relayed.

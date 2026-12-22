@@ -1,7 +1,5 @@
 # Overview
 
-REST API for widget inventory. Exposes CRUD endpoints over HTTP/JSON backed by PostgreSQL.
-
 ## Repository layout
 
 ```
