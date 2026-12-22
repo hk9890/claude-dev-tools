@@ -228,6 +228,18 @@
       },
       "category": "workflow",
       "keywords": ["status-line", "statusline", "catppuccin", "nerd-font", "mod"]
+    },
+    {
+      "name": "performance",
+      "source": "./plugins/performance",
+      "description": "Performance work on any program, held to three rules: name the operation and the moment the user waits for, list what the slow code provided and test it on the final build, and report no gain that the runs do not show. One skill you type; it brings no tools and no method of its own.",
+      "version": "3.3.0",
+      "author": {
+        "name": "Hans Kohlreiter",
+        "email": "hans.kohlreiter@gmail.com"
+      },
+      "category": "code-quality",
+      "keywords": ["performance", "optimization", "latency", "memory", "scaling", "measurement"]
     }
   ]
 }
