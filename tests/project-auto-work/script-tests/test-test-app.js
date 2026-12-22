@@ -1029,6 +1029,8 @@ async function main() {
     recon: unversionedRecon, analyst: finding, build: (i) => `commit 2d44344, wording ${i}`,
   });
   eq('orchestration: without a version command the wording of a build is no drift', null, worded.ret && worded.ret.build_drift);
+  truthy('orchestration: without a version command the report says that the builds were not compared',
+    worded.ret && worded.ret.raw.not_checked.some((s) => /builds were not compared/.test(s)));
 
   // ── the blocked-flow livelock (orchestration) ────────────────────────────────
   // THE bug this guards: keying the planner on COMPLETION means a flow the driver cannot

@@ -1132,6 +1132,8 @@ if (typeof agent === 'function') {
   if (drift) {
     log(`Build drift: ${drift}`)
     notChecked.push(`a single consistent build — ${drift}`)
+  } else if (!launch.version_check && ledger.builds.length > 1) {
+    notChecked.push('a single consistent build — the project documents no version command, so the builds were not compared')
   }
 
   // A confirm run that died, could not launch or was skipped never reported a reproduction:
