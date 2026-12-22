@@ -610,7 +610,13 @@ async function main() {
   });
   const serialWorkers = serialCap.labels.filter((l) => l.startsWith('worker:'));
   truthy('orchestration: serialized workers still work in worktrees of their own',
-    promptsOf(serialCap, 'worker:').every((p, i) => p.includes(`git -C /repo worktree add /tmp/sc/wt-${i} HEAD`)));
+    promptsOf(serialCap, 'worker:').every((p, i) => p.includes(`git -C /repo worktree add --detach /tmp/sc/wt-${i} HEAD`)));
+  truthy('orchestration: every worktree of the audit is detached, as a guard can refuse any other',
+    ['baseline', 'hermeticity-', 'worker:'].every((prefix) =>
+      promptsOf(serialCap, prefix).length > 0 && promptsOf(serialCap, prefix).every((p) => p.includes('worktree add --detach /tmp/sc/')))
+    && !serialCap.prompts.some((p) => /worktree add (?!--detach|fails)/.test(p)));
+  truthy('orchestration: a worker with no worktree runs no selector',
+    promptsOf(serialCap, 'worker:').every((p, i) => p.includes(`Run no selector until \`cd /tmp/sc/wt-${i}\` succeeds`)));
   eq('cap: a serialized audit stops taking on components once the findings are in', 3, serialWorkers.length);
   // raw.not_checked is the list assembled in code; report.not_checked is the agent's copy
   // of it, so the code-assembled one is what proves the cap cannot go unmentioned.
