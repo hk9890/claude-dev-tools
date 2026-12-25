@@ -33,7 +33,7 @@ A suite whose prerequisite is absent skips rather than fails, and prints the rea
 
 ## Mod tests — `claude plugin test`
 
-A mod's tests live inside the plugin, at `plugins/<plugin>/tests/*.test.ts`, and run against the engine with no session, sign-in or network:
+A mod's tests live inside the plugin, at `plugins/<plugin>/tests/*.test.ts`, or `*.test.tsx` where the test mounts a pane, and run against the engine with no session, sign-in or network:
 
 ```bash
 claude plugin validate --strict plugins/<plugin>   # manifest, load-time static analysis, a type check of the hooks module (2.1.323+); fails on a warning, a plugin directory one excepted
@@ -44,9 +44,7 @@ claude plugin test plugins/<plugin>                # the plugin's tests
 
 ### Writing a mod test
 
-- The test stands for the host: register a hook for every event and `$` call the mod reaches (`process.run`, `ui.status`, `session.id`), or the call fails with `no implementation for <event>`.
-- A stub for a `$` call answers `{ value: ... }`; a stub for an event answers the event's own result.
-- Drive time with `mock.clock(on)` and `clock.advance(ms)`.
+- Call the `plugin-authoring` skill first, as [MODS.md](MODS.md) says: it carries the test API.
 - Model a new test on the one nearest in shape: [`worktree-flow.test.ts`](../plugins/worktree-flow/tests/worktree-flow.test.ts) (denied tool calls), [`tasks-board.test.tsx`](../plugins/tasks/tests/tasks-board.test.tsx) (a command and a mounted pane), [`keep-awake.test.ts`](../plugins/keep-awake-linux/tests/keep-awake.test.ts) (a spawned child's life, timers, plugin options).
 
 ## Skill trigger evals — `mise run test-triggers`
@@ -79,15 +77,17 @@ python3 "$SCR/manifest.py" . --format=text           # CLAUDE.md invariant, miss
 The manifest is informational — check its summary line for a false `claude_md_ok`, missing canonical docs, or unresolved links.
 ## CI — `.github/`
 
-`ci.yml` runs five jobs on every PR against `master` and every push to `master`; all five must be green to merge. Four have a local equivalent; the doc validators above run in no job, the size limits excepted.
+`ci.yml` runs five jobs on every PR against `master` and every push to `master`; all five must be green to merge. Four have a local equivalent.
 
-| Job | What it checks | Locally |
-|---|---|---|
-| `test` | Full script-test suite, the plugin suite included: the job installs the latest Claude Code, so a new release can fail it with no change here; the suite log names the version | `mise run test` |
-| `consistency` | Cross-references, version mirrors, marketplace, plugin-root layout, Claude Code config paths, "its step <n>" and quoted phrases in a call of another plugin's skill | `mise run check-consistency` |
-| `manifests` | JSON well-formedness of every plugin and marketplace manifest | `for f in .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json; do jq empty "$f"; done` |
-| `shellcheck` | ShellCheck over every tracked shell script | `mise run lint` |
-| `gitleaks` | Leaked-secret scan over full history | CI-only (needs the `gitleaks` binary) |
+| Job | Locally |
+|---|---|
+| `test` | `mise run test` |
+| `consistency` | `mise run check-consistency` |
+| `manifests` | `for f in .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json; do jq empty "$f"; done` |
+| `shellcheck` | `mise run lint` |
+| `gitleaks` | CI-only (needs the `gitleaks` binary) |
+
+The `test` job installs the latest Claude Code, so a new release can fail it with no change here; the suite log names the version.
 
 `codeql.yml` adds CodeQL analysis on the same triggers plus a weekly scan, and `.github/dependabot.yml` keeps the pinned GitHub Actions current. Neither has a local equivalent.
 

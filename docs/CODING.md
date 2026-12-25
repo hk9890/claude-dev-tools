@@ -38,7 +38,7 @@ Every skill is loaded with a `Base directory for this skill: <absolute path>` li
 - Put a file one skill owns under that skill, and one that two or more skills share at the plugin root: a doc or a workflow in `references/`, an executable in `libexec/`. A plugin-root `workflows/` holds only a workflow launched by name ([decision 0003](decisions/0003-files-that-skills-of-one-plugin-share-live-at-the-plugin-root.md)).
 - Reach a shared file with `<base directory for this skill>/../../<dir>/<file>`, and say in the skill that the plugin-root layout applies, or the `../..` reads as a mistake. `project-auto-work` is the worked example.
 - Never `find` the plugin: it can select a stale cached version. Stop and tell the user when a needed file is missing.
-- `${CLAUDE_PLUGIN_ROOT}` is substituted in hook commands, `settings.json`, and a skill's `` !`…` `` lines and `allowed-tools`, and so is `${CLAUDE_SKILL_DIR}` in a skill. Neither is in a `Bash` call's environment.
+- In a `Bash` call, use the base directory line: `${CLAUDE_PLUGIN_ROOT}` is not set there.
 
 ### Reaching another plugin's files
 
@@ -84,4 +84,3 @@ when_to_use: "Use when … Triggers on '…', '…'. Also loaded by name when �
 
 - Where an argument opens a branch, name that branch in `when_to_use` in the user's words (`--all` as 'for every package').
 - Where a Schema B skill's domain overlaps a sibling's, disambiguate in **both** directions in the same change: exclude the sibling here, add the reverse pointer there.
-- Say what an empty argument does ([REVIEWING.md](REVIEWING.md#quality-rules)).
