@@ -34,7 +34,7 @@ Every route below is **mandatory, not advisory**. Load the document BEFORE the f
 
 ### Testing a plugin
 
-**MUST read [docs/TESTING.md](docs/TESTING.md) before running or writing tests**, or editing ANY file under `tests/` or `.github/workflows/`. It owns the mise tasks, the script-test layout, and the CI gates.
+**MUST read [docs/TESTING.md](docs/TESTING.md) before running or writing tests, before each push**, or editing ANY file under `tests/` or `.github/workflows/`. It owns the mise tasks, the script-test layout, and the push, release and CI gates.
 
 ### Run a plugin to reproduce a bug or verify a change
 
@@ -42,7 +42,7 @@ Every route below is **mandatory, not advisory**. Load the document BEFORE the f
 
 ### Commit, branch, PR workflow
 
-**MUST read [docs/CHANGE-WORKFLOW.md](docs/CHANGE-WORKFLOW.md) before ANY git operation** — commit, branch, push, or opening a PR. It owns branch naming, the pre-push gates, and the PR flow.
+**MUST read [docs/CHANGE-WORKFLOW.md](docs/CHANGE-WORKFLOW.md) before ANY git operation** — commit, branch, push, or opening a PR. It owns branch naming and the PR flow.
 
 ### Reviewing changes
 
@@ -50,7 +50,7 @@ Every route below is **mandatory, not advisory**. Load the document BEFORE the f
 
 ### Releasing plugins
 
-**MUST read [docs/RELEASING.md](docs/RELEASING.md) before cutting a release** or bumping plugin versions. It owns the release gates, the version choice, the release steps, and the release-notes structure.
+**MUST read [docs/RELEASING.md](docs/RELEASING.md) before cutting a release** or bumping plugin versions. It owns the version choice, the release steps, and the release-notes structure.
 
 ### Analyze plugin usage
 

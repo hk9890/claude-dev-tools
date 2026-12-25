@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # list-shell-scripts.sh — the tracked-file set `mise run lint` and the CI `shellcheck`
-# job both check. Shared here so the two cannot drift apart (CHANGE-WORKFLOW.md states
-# that the job mirrors the gate).
+# job both check. Shared here so the two cannot drift apart (TESTING.md states that
+# the job mirrors the gate).
 #
 # Every tracked *.sh, plus any plugin libexec/ or skill scripts/ file without that
 # extension whose shebang names a POSIX-family shell. A plain `*.sh` glob misses the
