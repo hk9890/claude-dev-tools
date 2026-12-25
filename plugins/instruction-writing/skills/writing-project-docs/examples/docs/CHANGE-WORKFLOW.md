@@ -17,7 +17,7 @@ Call the Skill tool with `commit-commands:commit` for the standard flow.
 
 1. Open PR against `main`.
 2. Fill in the PR template (summary + test plan).
-3. Review the PR against [REVIEWING.md](REVIEWING.md): call the Skill tool with `worktree-flow:worktree-review` and the argument `<pr>`. Every PR takes this step but one its [skip list](REVIEWING.md#skip-list) names. One approval required before merge.
+3. Review the PR against [REVIEWING.md](REVIEWING.md): call the Skill tool with `worktree-flow:worktree-review` and the argument `<pr>`. One approval required before merge.
 4. Squash-merge; delete branch after merge.
 
 ## Worktrees
@@ -30,5 +30,5 @@ Use one whenever the main checkout holds work you are not part of.
 
 ## CI — required checks
 
-- Run the checks locally first — [TESTING.md](TESTING.md) has the list; CI adds the Docker image build.
+- Run the [required checks](TESTING.md#required-checks-before-each-push) before each push; CI adds the Docker image build.
 - Fix a red check before asking for review; a red check blocks the merge button.
