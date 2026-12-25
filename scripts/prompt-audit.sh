@@ -9,17 +9,27 @@
 #   --out    the directory for the reports (default: a new temp directory)
 #
 # Each <path> is a file or directory in the repository, such as plugins/revier/skills/revier.
-# The shell expands a glob: scripts/prompt-audit.sh plugins/*/skills/*
+# The shell expands a glob:
+#   scripts/prompt-audit.sh plugins/*/skills/* plugins/*/agents plugins/*/references
 #
-# Each session is told not to change any file; check `git status` after a run.
+# Each session costs one full audit: ask the user first. It is told to report only and
+# change no file; check `git status` after a run.
 # The report of <path> is <out>/<path with / as __>.md, its stderr the same name with .err.
+# Check a finding against its source before you act on it: the audit picks between two
+# conflicting texts by `git blame`, not by which is true.
+#
+# To test findings before you apply them, the user runs
+#   ./scripts/claude-dev "/instruction-writing:writing-prove-change audit <path>"
+# It audits the path itself and A/B-tests the findings the user picks. Each test session
+# works in a copy of this repository, so a skill that needs another kind of project, such as
+# a TUI app for tui-dev, gets no real test there: judge a `keep` for it by reading.
 set -euo pipefail
 
 model="claude-opus-5-6"
 jobs=4
 out=""
 
-usage() { sed -n '5,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit "${1:-2}"; }
+usage() { sed -n '5,25p' "$0" | sed 's/^# \{0,1\}//' >&2; exit "${1:-2}"; }
 
 value_of() {
   [[ $# -ge 2 && "$2" != -* ]] || { echo "$1 needs a value" >&2; usage; }

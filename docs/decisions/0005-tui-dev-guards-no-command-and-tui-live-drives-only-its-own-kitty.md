@@ -1,4 +1,4 @@
-# 0005: tui-dev keeps its safety rules in skill text and guards no command
+# 0005: tui-dev guards no command, and tui-live drives only its own kitty
 
 The sandbox of `tui-drive` and the container of `tui-kitty` keep an app off the user's desktop,
 `tui-live` drives only a kitty of its own, and each skill states the risk of going past that. An

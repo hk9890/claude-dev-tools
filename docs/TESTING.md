@@ -1,6 +1,24 @@
 # Testing a Plugin
 
-How to run this marketplace's automated suites and validators.
+How to run this marketplace's automated suites and validators, and which of them gate a push and a release.
+
+## Gates
+
+Every gate that applies must pass before each push to a branch.
+
+| Gate | Applies to | Passes when | CI job |
+|---|---|---|---|
+| **Test-Run** | every change | `mise run test` passes | `test` |
+| **Consistency-Check** | every change | `mise run check-consistency` exits 0 | `consistency` |
+| **Plugin-Structure-Check** | a change to any plugin's `.claude-plugin/plugin.json`, `agents/`, `skills/`, `commands/` or `hooks/` | [`plugin-dev:plugin-validator`](#structural-validation--plugin-devplugin-validator) reports zero errors on every changed plugin | none |
+| **Docs-Route-Check** | `AGENTS.md`, `CLAUDE.md`, `README.md`, or a file under `docs/` | `validate-routes.py` exits 0 ([Docs validation](#docs-validation)) | none |
+| **Shell-Lint** | a `*.sh`, or an extensionless script under a plugin's `libexec/` or a skill's `scripts/` | `mise run lint` passes | `shellcheck` |
+
+A Plugin-Structure-Check result stands for the commit it ran on: run it again for a plugin whose files changed since.
+
+### Release gates
+
+A release runs every gate but Shell-Lint over the whole repo, whatever the release commit changed. Plugin-Structure-Check then covers **every** plugin; skip it only if `plugin-dev` cannot be installed.
 
 ## mise tasks
 
@@ -53,20 +71,11 @@ The `claude plugin eval` cases in `plugins/instruction-writing/evals/` check tha
 
 ## Prompt audit — `mise run prompt-audit`
 
-Runs Claude Code's `/doctor prompt-audit` on each path, one headless session per path. Each session is told to report only and change no file: check `git status` after a run. Each session costs one full audit, so no CI job runs it: ask the user first.
-
-```bash
-mise run prompt-audit -- plugins/*/skills/* plugins/*/agents plugins/*/references
-mise run prompt-audit -- --model <id> --out <dir> plugins/revier/skills/revier
-```
-
-`--help` lists the options. Each report states what it found; check a finding against its source before acting on it, since the audit picks between two conflicting texts by `git blame`, not by which is true.
-
-To test the findings of an audit before you apply them, the user runs `./scripts/claude-dev "/instruction-writing:writing-prove-change audit <path>"`: it audits the path itself and A/B-tests the findings the user picks. Each test session works in a copy of this repository, so a skill that needs another kind of project, such as a TUI app for `tui-dev`, gets no real test there: judge a `keep` for it by reading.
+Audits prompt text in one paid session per path: ask the user first, and check `git status` after. `mise run prompt-audit -- --help` has the rest.
 
 ## Docs validation
 
-Neither validator runs in CI, the size limits excepted (`test-doc-sizes.sh`) — run both locally on any change to `AGENTS.md`, `CLAUDE.md`, `README.md`, or a file under `docs/`, from the repo root:
+Neither validator runs in CI, the size limits excepted (`test-doc-sizes.sh`). For Docs-Route-Check, run both from the repo root:
 
 ```bash
 SCR=plugins/project-review/skills/project-review-docs/scripts
@@ -75,17 +84,13 @@ python3 "$SCR/manifest.py" . --format=text           # CLAUDE.md invariant, miss
 ```
 
 The manifest is informational — check its summary line for a false `claude_md_ok`, missing canonical docs, or unresolved links.
+
 ## CI — `.github/`
 
-`ci.yml` runs five jobs on every PR against `master` and every push to `master`; all five must be green to merge. Four have a local equivalent.
+`ci.yml` runs five jobs on every PR against `master` and every push to `master`; all five must be green to merge. Three mirror a [gate](#gates). The other two:
 
-| Job | Locally |
-|---|---|
-| `test` | `mise run test` |
-| `consistency` | `mise run check-consistency` |
-| `manifests` | `for f in .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json; do jq empty "$f"; done` |
-| `shellcheck` | `mise run lint` |
-| `gitleaks` | CI-only (needs the `gitleaks` binary) |
+- `manifests` — locally `for f in .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json; do jq empty "$f"; done`
+- `gitleaks` — CI-only (needs the `gitleaks` binary)
 
 The `test` job installs the latest Claude Code, so a new release can fail it with no change here; the suite log names the version.
 
@@ -100,7 +105,7 @@ Install the external `plugin-dev` inside Claude Code:
 /plugin install plugin-dev@claude-code-plugins
 ```
 
-The `plugin-dev:plugin-validator` agent checks a plugin's manifest, component frontmatter, hook schema, and file organisation. [CHANGE-WORKFLOW.md](CHANGE-WORKFLOW.md#pre-push-checklist) and [RELEASING.md](RELEASING.md) say when it runs. Invoke it as:
+The `plugin-dev:plugin-validator` agent checks a plugin's manifest, component frontmatter, hook schema, and file organisation. Invoke it as:
 
 ```
 Validate the plugin at plugins/my-plugin

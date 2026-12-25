@@ -20,7 +20,7 @@ Each is a condition to check on the diff.
   Review the skill at plugins/my-plugin/skills/my-skill/SKILL.md
   ```
 
-  It is an aid, not a gate: of the `plugin-dev` tools, only `plugin-dev:plugin-validator` blocks a PR ([CHANGE-WORKFLOW.md](CHANGE-WORKFLOW.md)). The rubric binds the lines the change wrote: a defect on an older line of the same file is a non-blocking suggestion.
+  It is an aid, not a gate: of the `plugin-dev` tools, only `plugin-dev:plugin-validator` blocks a PR ([TESTING.md](TESTING.md#gates)). The rubric binds the lines the change wrote: a defect on an older line of the same file is a non-blocking suggestion.
 - **Doc text.** A new, changed or moved Markdown file outside `plugins/` and `tests/` meets the `instruction-writing:writing-project-docs` standard. Call the Skill tool with `instruction-writing:writing-project-docs` and an argument that says the review only reads its standard, even where it loaded earlier in this session, and apply every rule of the files it names as its standard to the lines the change wrote and to the name and place of each doc it creates or moves.
 - **`argument-hint` shape.** The hint names the shape in a short bracketed placeholder, because the slash-command picker truncates anything longer, and spells out an enum-valued argument: `[low|medium|high|ultra]`, not `[level]`.
 - **Empty argument.** A skill that takes an argument states what an empty one does — defaults it ("with no argument, review the whole test suite") or asks.
