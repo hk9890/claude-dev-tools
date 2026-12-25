@@ -33,7 +33,7 @@ A suite whose prerequisite is absent skips rather than fails, and prints the rea
 
 ## Mod tests — `claude plugin test`
 
-A mod's tests live inside the plugin, at `plugins/<plugin>/tests/*.test.ts`, and run against the engine with no session, sign-in or network:
+A mod's tests live inside the plugin, at `plugins/<plugin>/tests/*.test.ts`, or `*.test.tsx` where the test mounts a pane, and run against the engine with no session, sign-in or network:
 
 ```bash
 claude plugin validate --strict plugins/<plugin>   # manifest, load-time static analysis, a type check of the hooks module (2.1.323+); fails on a warning, a plugin directory one excepted

@@ -33,7 +33,7 @@ plugins/<plugin-name>/
   references/            # .md or workflow .js shared by two or more of its skills, reached with ../..
   scripts/               # build-time scripts, not loaded at runtime
   skills/                # <skill-name>/SKILL.md + optional references/, scripts/, examples/, workflows/
-  tests/                 # a mod's *.test.ts — every other test lives in the repo's tests/
+  tests/                 # a mod's *.test.ts or *.test.tsx — every other test lives in the repo's tests/
   themes/                # color themes
   types/                 # a mod's $.state contract (index.d.ts)
   workflows/             # Workflow-tool scripts (.js) launched by name

@@ -4,7 +4,7 @@ The session review: pick the Claude Code sessions of this machine or of an ssh h
 
 ## Data source
 
-Claude Code writes a session to `~/.claude/projects/<slug>/<uuid>.jsonl`, and its subagents to `<uuid>/subagents/**/agent-*.jsonl` beside it, one JSON record per line. It deletes a transcript about 30 days after its last write.
+Claude Code writes a session to `~/.claude/projects/<slug>/<uuid>.jsonl`, and its subagents to `<uuid>/subagents/**/agent-*.jsonl` beside it, one JSON record per line. It deletes a transcript about 30 days after its last write. Read one as text with `python3 scripts/pick-sessions.py render <transcript>`.
 
 | `type` | Carries |
 |---|---|
