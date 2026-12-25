@@ -10,7 +10,7 @@ Every route below is **mandatory, not advisory**. Load the document BEFORE the f
 
 ### Research, planning, analysis
 
-**MUST read [docs/OVERVIEW.md](docs/OVERVIEW.md) before your first `grep`, `rg`, `Glob`, or `ls` in this repo.** It is the map — repo and plugin layout, and the expressions that locate things fast.
+**MUST read [docs/OVERVIEW.md](docs/OVERVIEW.md) before your first search for a file or text in this repo.** It is the map — repo and plugin layout, and the expressions that locate things fast.
 
 ### Coding and file changes
 
