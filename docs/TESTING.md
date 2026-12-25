@@ -10,7 +10,7 @@ Every gate that applies must pass before each push to a branch.
 |---|---|---|---|
 | **Test-Run** | every change | `mise run test` passes | `test` |
 | **Consistency-Check** | every change | `mise run check-consistency` exits 0 | `consistency` |
-| **Plugin-Structure-Check** | a plugin whose `.claude-plugin/plugin.json`, `agents/`, `skills/`, `commands/` or `hooks/` changed | [`plugin-dev:plugin-validator`](#structural-validation--plugin-devplugin-validator) reports zero errors | none |
+| **Plugin-Structure-Check** | a change to any plugin's `.claude-plugin/plugin.json`, `agents/`, `skills/`, `commands/` or `hooks/` | [`plugin-dev:plugin-validator`](#structural-validation--plugin-devplugin-validator) reports zero errors on every changed plugin | none |
 | **Docs-Route-Check** | `AGENTS.md`, `CLAUDE.md`, `README.md`, or a file under `docs/` | `validate-routes.py` exits 0 ([Docs validation](#docs-validation)) | none |
 | **Shell-Lint** | a `*.sh`, or an extensionless script under a plugin's `libexec/` or a skill's `scripts/` | `mise run lint` passes | `shellcheck` |
 
