@@ -137,16 +137,25 @@ workflow returns a structured report; relay it, then apply what the user approve
 
    On either path, stop: steps 6 and 7 do not run.
 
-   Before you put the open findings to the user, take each open finding whose options turn
-   on a fact in the code (it says to check the code first, or an option holds only if the
-   code does something): read the code, and make the option the fact picks its
-   recommendation, with the `file:line`. A finding that asks which of a doc and a decision
-   record is in force, or whose option edits a record, keeps the review's recommendation.
-   Then follow `<SKILL_DIR>/../../references/decision-split.md` over the open findings.
-   "The docs audit" is what was reviewed.
+   Before you put an open finding to the user, look for its answer in the standard, the code,
+   the git history (`git log -S '<text>'`) and this repository's old sessions (`*.jsonl` under
+   `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/`), in that order. Where one shows the answer,
+   the finding is settled: move it to the settled batch with the source (`file:line`, commit or
+   session). So where a doc contradicts itself, another doc, a decision record or the code, and
+   a source shows that the present behavior is intended, the fix corrects the doc; and where a decision record
+   lacks its reason, the fix is the reason a source holds.
 
-   Done when each open finding that turns on a fact in the code carries the recommendation
-   that fact picks, the size table is shown and each file still over its limit after the cuts is
+   Ask the user, under **Needs you**, only:
+   - a finding no source answers with certainty, and for which you have no recommendation
+     you stand behind. For a record whose reason no source holds, ask whether it can go;
+   - a real choice: security, data sent out, legal, product behavior, a public interface;
+   - a change to what a decision record decides, or a conflict between two records.
+
+   Every other open finding is **Done on "go"**. Relay both lists as
+   `<SKILL_DIR>/../../references/decision-split.md` says. "The docs audit" is what was reviewed.
+
+   Done when each open finding names the sources searched or the choice that makes it the
+   user's, the size table is shown and each file still over its limit after the cuts is
    named, every open item has been put to the user, and the settled batch has been named.
 
 6. Apply what the user approved. After the user's reply, call the Skill tool with
@@ -162,7 +171,7 @@ workflow returns a structured report; relay it, then apply what the user approve
 
 7. Record what the user declined. Skip this step where the step-1 path holds no `AGENTS.md`:
    a decision line there routes nowhere, so say that the declined items come back in the
-   next audit. Take each declined item: an open item about where content
+   next audit. Take each declined item: an item, settled or open, about where content
    sits, how much of it a doc holds, or a gap, that step 6 did not apply. Show the line it gets among the
    decisions of `docs/DOCUMENTING.md` under the step-1 path: the file, the content that
    stays or what stays undocumented, and why it stays. The why is the reason the user gave,
@@ -176,7 +185,7 @@ workflow returns a structured report; relay it, then apply what the user approve
    Where `AGENTS.md` does not route to it, add the route in the form that folder's example
    of `AGENTS.md` gives its `docs/DOCUMENTING.md` route, in place of a route for the same
    use case to `instruction-writing:writing-project-docs`. Where the folder holds no such
-   example, stop and say the `instruction-writing` install is broken. Each other open item that step 6
+   example, stop and say the `instruction-writing` install is broken. Each other item that step 6
    did not apply gets no line, because no decision settles it: say that it comes back in the
    next audit.
 
