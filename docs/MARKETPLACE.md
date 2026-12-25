@@ -18,7 +18,7 @@ The new name obeys step 1 of [Adding a new plugin](#adding-a-new-plugin).
 2. Add the old-to-new entry to the top-level `renames` map in `.claude-plugin/marketplace.json`. Claude Code follows it when an installed name is no longer found and migrates the user's `enabledPlugins`; without it every existing install loses the plugin, and no gate catches the omission.
 3. Rename every `<old-name>:<skill>` reference and every `dependencies` entry that names the plugin. `mise run check-consistency` checks only references to plugins that exist, and nothing finds a stale name in `dependencies`. Then fix what `git grep -n '<old-name>' -- AGENTS.md docs tests scripts` still finds.
 4. Re-key its `MONOGRAMS` entry in `scripts/generate-plugin-icons.py` and run the generator.
-5. Carry the rename in the release notes ([RELEASING.md](RELEASING.md#release-notes)).
+5. Carry the rename in the release notes, under "Changed behavior worth knowing", with the new install name ([RELEASING.md](RELEASING.md#release-notes)). Where the plugin ships a theme, tell users to select the theme again with `/theme`, because the stored `custom:<plugin>:<theme>` id is not migrated.
 
 ## Adding a canonical doc
 
@@ -27,7 +27,5 @@ Register a new canonical topic doc in three plugins; each owns its own list of t
 1. `instruction-writing`, under `plugins/instruction-writing/skills/writing-project-docs/`: the name in the `## Canonical topic set` block and an ownership block (Audience, Inside, Not inside, Size) in `references/project-setup.md`, a worked example at `examples/docs/<NAME>.md`, and a route in `examples/AGENTS.md`.
 2. `project-review`, under `plugins/project-review/skills/project-review-docs/`: the name in `CANONICAL_DOCS` in `scripts/manifest.py`, in topic-set order, its size limit in `SIZE_LIMITS` there, one use case in `USE_CASE_DOCS` in `scripts/history.py` and in `USE_CASES` in `workflows/review-docs.js`, and the name in the canonical-topic list of the NON-STANDARD prompt in `workflows/review-docs.js`.
 3. `project-execute`: a row in the earned-topic table of `plugins/project-execute/skills/project-exec-init/SKILL.md`. Without it `/project-exec-init` never writes the doc.
-
-A canonical tree (`decisions/`) takes the same steps, with three differences. It has no use case and no Size: its route fires on edits to the paths its records govern, which no history label isolates. Its example is a folder holding at least one `NNNN-slug.md` record. In `scripts/manifest.py` it also needs the pattern that classifies its records (`DECISION_FILE_RE`) and the reach of a link to its folder (`folder_docs`), and in `workflows/review-docs.js` the prompt its records are judged by as a set (`recordsPrompt`) and the placement block for a record outside the tree's shape.
 
 No test checks the example route, the NON-STANDARD prompt list or the exec-init row.
