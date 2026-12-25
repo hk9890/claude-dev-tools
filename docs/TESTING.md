@@ -53,16 +53,7 @@ The `claude plugin eval` cases in `plugins/instruction-writing/evals/` check tha
 
 ## Prompt audit — `mise run prompt-audit`
 
-Runs Claude Code's `/doctor prompt-audit` on each path, one headless session per path. Each session is told to report only and change no file: check `git status` after a run. Each session costs one full audit, so no CI job runs it: ask the user first.
-
-```bash
-mise run prompt-audit -- plugins/*/skills/* plugins/*/agents plugins/*/references
-mise run prompt-audit -- --model <id> --out <dir> plugins/revier/skills/revier
-```
-
-`--help` lists the options. Each report states what it found; check a finding against its source before acting on it, since the audit picks between two conflicting texts by `git blame`, not by which is true.
-
-To test the findings of an audit before you apply them, the user runs `./scripts/claude-dev "/instruction-writing:writing-prove-change audit <path>"`: it audits the path itself and A/B-tests the findings the user picks. Each test session works in a copy of this repository, so a skill that needs another kind of project, such as a TUI app for `tui-dev`, gets no real test there: judge a `keep` for it by reading.
+Audits prompt text in one paid session per path: ask the user first, and check `git status` after. `mise run prompt-audit -- --help` has the rest.
 
 ## Docs validation
 
