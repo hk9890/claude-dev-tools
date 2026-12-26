@@ -58,24 +58,30 @@ import sys
 
 # A backtick fence takes no backtick in its info string: ```x``` is inline code.
 _FENCE_OPEN_RE = re.compile(r"`{3,}(?!.*`)|~{3,}")
+# Markdown reads a marker indented this much deeper than its fence as text.
+_CODE_INDENT = 4
 
 
 def unfenced_lines(content):
     """Yield (line number, line) for every line of *content* outside a fenced code block.
 
     A fence closes on a line that holds only its own marker character, at least as many
-    times as the opening line. Any other marker line in it is text of the block.
+    times as the opening line, and is indented less than four columns deeper than it. Any
+    other marker line in it is text of the block.
     """
-    fence = None
+    fence, fence_indent = None, 0
     for lineno, line in enumerate(content.splitlines(), 1):
         stripped = line.strip()
+        expanded = line.expandtabs(4)
+        indent = len(expanded) - len(expanded.lstrip())
         if fence:
-            if stripped.startswith(fence) and not stripped.strip(fence[0]):
+            if (stripped.startswith(fence) and not stripped.strip(fence[0])
+                    and indent < fence_indent + _CODE_INDENT):
                 fence = None
             continue
         opening = _FENCE_OPEN_RE.match(stripped)
         if opening:
-            fence = opening.group()
+            fence, fence_indent = opening.group(), indent
             continue
         yield lineno, line
 

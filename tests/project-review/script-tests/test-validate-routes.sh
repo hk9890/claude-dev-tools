@@ -317,6 +317,12 @@ test_nested_and_mixed_fences() {
   printf '# Agents\n\n[text][label]\n\n```\n[label]: missing.md\n```\n' > "$agents"
   assert_exit "fence-ref-def: a reference definition inside a block defines nothing" 0 python3 "$SCRIPT" "$dir"
 
+  printf '# Agents\n\n[later](AGENTS.md#later)\n\n```markdown\n- item\n\n    ```bash\n    true\n    ```\n```\n\n## Later\n' > "$agents"
+  assert_exit "fence-indented: a marker four columns deeper closes no block" 0 python3 "$SCRIPT" "$dir"
+
+  printf '# Agents\n\n- item\n\n    ```bash\n    true\n    ```\n\n[x](missing.md)\n' > "$agents"
+  assert_exit "fence-in-list: a block inside a list item closes at its own indentation" 1 python3 "$SCRIPT" "$dir"
+
   printf '# Agents\n\n```\ntext\n````\n\n[x](missing.md)\n' > "$agents"
   assert_exit "fence-longer-close: a longer marker closes the block, and a broken link after it fails" 1 python3 "$SCRIPT" "$dir"
 
