@@ -142,12 +142,14 @@ workflow returns a structured report; relay it, then apply what the user approve
    `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/`), in that order. Where one shows the answer,
    the finding is settled: move it to the settled batch with the source (`file:line`, commit or
    session). So where a doc contradicts itself, another doc, a decision record or the code, and
-   a source shows that the present behavior is intended, the fix corrects the doc; and where a decision record
-   lacks its reason, the fix is the reason a source holds.
+   a source shows that the present behavior is intended, the fix corrects the doc; and where a
+   decision record lacks its reason, the fix is the reason a source holds.
 
    Ask the user, under **Needs you**, only:
    - a finding no source answers with certainty, and for which you have no recommendation
-     you stand behind. For a record whose reason no source holds, ask whether it can go;
+     you stand behind;
+   - a decision record that gives no reason, where no source holds one: ask whether the record
+     can go, and derive no reason yourself;
    - a real choice: security, data sent out, legal, product behavior, a public interface;
    - a change to what a decision record decides, or a conflict between two records.
 
