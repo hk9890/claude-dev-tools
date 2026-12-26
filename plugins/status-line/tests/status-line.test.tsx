@@ -320,7 +320,7 @@ for (const { name, script, shown } of USAGE_ANSWERS) {
     const [, session] = await rowTexts($, 160)
 
     expect(seen.ran).toEqual([[USAGE_SCRIPT]])
-    expect(session).toMatch(new RegExp(`usage ━+ ${shown.replace(/[?$]/g, '\\$&')} `))
+    expect(session?.replace(/━+/g, '━')).toContain(`usage ━ ${shown} `)
   })
 }
 
