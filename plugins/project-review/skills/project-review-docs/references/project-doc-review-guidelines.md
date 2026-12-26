@@ -113,6 +113,9 @@ script deciding what counts as a claim, which is guessing.
    drops each finding those decisions settle, the ones a batch agent marked `covered_by`
    included, naming in `cross_file_notes` what it
    dropped and which decision covered it — so a suppression is visible rather than silent.
+   What the standard or the evidence answers is tagged `settled`. Synthesis opens no code, so
+   step 5 of `SKILL.md` looks for the answer to each `open` finding in the code, the git history
+   and old sessions, and asks the user only what none of them answers and what is a real choice.
 
 ## Where the bars live
 
@@ -129,6 +132,7 @@ Change them at the authoritative site. This table is the index, not the source.
 | What each level buys | `LEVEL_CONFIG` in `review-docs.js` |
 | History finding floor | `MIN_SEGMENTS_FOR_FINDING` in `review-docs.js` |
 | What a repo's recorded doc decisions may suppress | the decisions blocks in `batchPrompt` and in the synthesis prompt, `review-docs.js`; the standard's contract for `docs/DOCUMENTING.md` states what they may settle |
+| What is settled, what is open, and what reaches the user | instruction 7 of the synthesis prompt in `review-docs.js`; step 5 of `SKILL.md` |
 | Overall verdict (`accurate` / `minor gaps` / `significant gaps` / `misleading`) | `REPORT_SCHEMA` and the synthesis prompt |
 
 ## The history stage
