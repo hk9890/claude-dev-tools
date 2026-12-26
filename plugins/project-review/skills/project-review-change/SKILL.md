@@ -73,17 +73,31 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    Done when you can name the subject in one sentence, list the files it touches, and say
    whether it is checked out here and whether `--fix` still holds.
 
-2. **Build the two absolute paths** from `SKILL_DIR`, the **base directory for this
-   skill** given when the skill loads. Both files sit at the plugin root, so the `../..`
+2. **Build the three absolute paths** from `SKILL_DIR`, the **base directory for this
+   skill** given when the skill loads. The files sit at the plugin root, so the `../..`
    climb is correct here:
 
    - the procedure: `<SKILL_DIR>/../../references/rules-conformance.md`
    - the settled-or-open vocabulary: `<SKILL_DIR>/../../references/decision-split.md`
+   - the record check: `<SKILL_DIR>/../../libexec/manifest.py`
 
-   Run `ls` on both. Never `find` the plugin and never improvise either path: where a
+   Run `ls` on all three. Never `find` the plugin and never improvise either path: where a
    file is missing, stop and say the install is broken.
 
-   Done when `ls` printed both paths.
+   Where the file list holds a path under `docs/decisions/`, run the record check over
+   those paths, from the top of the repository, with `--rev=<head>` for a subject not
+   checked out here:
+
+   ```bash
+   python3 "<the manifest.py path>" . --records [--rev=<head>] <each path, quoted>
+   ```
+
+   It prints each line of a record's shape that breaks the contract of the
+   `instruction-writing:writing-project-docs` standard, then how many records it checked.
+   Where it fails, or `python3` is missing, say in step 4 that the record check did not run.
+
+   Done when `ls` printed the three paths, and the record check ran, failed, or had no path
+   to check.
 
 3. **Invoke the reviewer.** Use the **Agent** tool with `subagent_type`
    `project-review:project-reviewer` — that agent carries the adversarial posture, the
@@ -113,6 +127,12 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    > to the tree since: `<each command this session saw pass on that commit, with no
    > edit, commit or checkout in this tree after it, for a subject checked out here that
    > is not a dirty tree | none>`.
+   >
+   > The record check, a script, printed for the decision records of this change: `<its
+   > output | not run>`. Where a project document names the
+   > `instruction-writing:writing-project-docs` standard, or states the rule itself, each
+   > `<path>: <breach>` line is a proven finding, and that line is its quote. Take the line
+   > count of a record from this output alone.
    >
    > Grade every finding `proven` or `plausible` in its Observation.
    >

@@ -317,6 +317,31 @@ test_record_facts() {
   rm -rf "$dir"
 }
 
+# 9c. --records: the record check alone, over the paths of one change
+test_records_option() {
+  local dir; dir=$(make_fixture); local t="$dir/docs/decisions"; mkdir -p "$t"
+  { printf '# 0001: At the limit\n\n'; printf 'Line %s.\n' 1 2 3 4 5 6 7 8; } > "$t/0001-at-the-limit.md"
+  { printf '# 0002: Over the limit\n\n'; printf 'Line %s.\n' 1 2 3 4 5 6 7 8 9; } > "$t/0002-over.md"
+  printf 'An index.\n' > "$t/README.md"
+  local over="docs/decisions/0002-over.md: 9 lines under the heading, the contract allows 8"
+  assert_eq "records: 8 lines under the heading print no breach" "records checked: 1" \
+    "$("$SCRIPT" "$dir" --records docs/decisions/0001-at-the-limit.md)"
+  assert_eq "records: 9 lines print the file, the count and the limit" "$over"$'\nrecords checked: 1' \
+    "$("$SCRIPT" "$dir" --records docs/decisions/0002-over.md)"
+  assert_eq "records: a path that is no record, or is gone, is left out" "records checked: 0" \
+    "$("$SCRIPT" "$dir" --records AGENTS.md docs/decisions/README.md docs/decisions/0003-gone.md)"
+  assert_exit "records: no path: exit 2" 2 "$SCRIPT" "$dir" --records
+  assert_exit "records: --rev without --records: exit 2" 2 "$SCRIPT" "$dir" --rev=HEAD
+  # The record of a commit, not the one in the working tree.
+  git -C "$dir" init -q && git -C "$dir" add -A &&
+    git -C "$dir" -c user.name=t -c user.email=t@example.com commit -qm fixture
+  rm "$t/0002-over.md"
+  assert_eq "records: --rev reads the record from the commit" "$over"$'\nrecords checked: 1' \
+    "$("$SCRIPT" "$dir" --records --rev=HEAD docs/decisions/0002-over.md)"
+  assert_exit "records: an unknown commit: exit 2" 2 "$SCRIPT" "$dir" --records --rev=no-such-commit docs/decisions/0002-over.md
+  rm -rf "$dir"
+}
+
 # 10. CLAUDE.md invariant
 test_claude_ok() {
   local dir; dir=$(make_fixture)
@@ -541,6 +566,7 @@ test_dir_link_ok
 test_reachability
 test_decision_records
 test_record_facts
+test_records_option
 test_claude_ok
 test_claude_bad
 test_claude_symlink

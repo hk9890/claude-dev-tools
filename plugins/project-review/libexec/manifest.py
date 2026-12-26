@@ -3,6 +3,7 @@
 
 Usage:
     manifest.py <repo-root> [--format=json|text] [--brief]
+    manifest.py <repo-root> --records [--rev=<commit>] <path>...
 
 Emits ONE structured manifest describing every Markdown doc in <repo-root>. This
 is the entire hand-off from the deterministic layer to the review workflow: the
@@ -32,6 +33,11 @@ What is a *fact* here (and therefore lives in this script, never in an agent):
 What is NOT a fact and is deliberately absent: any judgment about whether a doc's
 content is accurate, belongs where it sits, or is well-written. That is the
 workflow's per-file reading agents. Scripts do facts; agents do judgment.
+
+--records checks only the decision records among the paths, each relative to <repo-root>,
+in the working tree or in <commit>, and prints one `<path>: <flag>` line per breach, then
+the count of records it checked. A path that is no record, or is gone from that tree, is
+left out.
 
 Exits 0 on success, 2 on bad invocation. Never non-zero for doc problems — this
 is an inventory, not a gate.
@@ -199,14 +205,25 @@ def classify(rel_path):
 # Decision records
 # ---------------------------------------------------------------------------
 
-def record_facts(vr, abs_path, rel_path):
+def read_record(repo_root, rel_path, rev=None):
+    """A record's text in the working tree, or in the commit rev; None where it is not there."""
+    if rev:
+        r = subprocess.run(["git", "-C", repo_root, "show", f"{rev}:./{rel_path}"], capture_output=True)
+        raw = r.stdout if r.returncode == 0 else None
+    else:
+        try:
+            with open(os.path.join(repo_root, rel_path), "rb") as fh:
+                raw = fh.read()
+        except OSError:
+            raw = None
+    return None if raw is None else raw.decode("utf-8-sig", errors="replace")
+
+
+def record_facts(vr, content, rel_path):
     """The shape of one record against the tree's contract: its number, the lines under
     its heading, the records it replaces, and a flag for each breach a script can see."""
     number = os.path.basename(rel_path)[:4]
-    try:
-        with open(abs_path, encoding="utf-8-sig", errors="replace") as fh:
-            content = fh.read()
-    except OSError:
+    if content is None:
         return {"number": number, "body_lines": 0, "replaces": [], "flags": ["unreadable"]}
     filled = [(n, ln.strip()) for n, ln in enumerate(content.splitlines(), 1) if ln.strip()]
     unfenced = {n for n, _ in vr.unfenced_lines(content)}
@@ -224,6 +241,19 @@ def record_facts(vr, abs_path, rel_path):
     replaces = [r for m in (_RECORD_REPLACES_RE.match(ln) for _, ln in prose) if m
                 for r in re.findall(r"\b[0-9]{4}\b", m.group(1)) if r != number]
     return {"number": number, "body_lines": len(body), "replaces": replaces, "flags": flags}
+
+
+def check_records(repo_root, paths, rev=None):
+    """The --records output for the decision records among paths."""
+    vr = _load_validate_routes()
+    lines, checked = [], 0
+    for rel in paths:
+        content = read_record(repo_root, rel, rev) if DECISION_FILE_RE.match(rel) else None
+        if content is None:
+            continue
+        checked += 1
+        lines.extend(f"{rel}: {flag}" for flag in record_facts(vr, content, rel)["flags"])
+    return "\n".join([*lines, f"records checked: {checked}"])
 
 
 def tree_facts(repo_root, files):
@@ -502,7 +532,7 @@ def build(repo_root):
             "unresolved_links": [x for x in links if not x["resolved"]],
         }
         if cls == "decision":
-            entry["record"] = record_facts(vr, abs_path, rel)
+            entry["record"] = record_facts(vr, read_record(repo_root, rel), rel)
         if rel in SIZE_LIMITS and m:
             entry["size"] = size_facts(repo_root, rel, m["bytes"], base)
         if canon:
@@ -654,12 +684,18 @@ def main():
     args = sys.argv[1:]
     fmt = "json"
     brief = False
+    records = False
+    rev = None
     positional = []
     for a in args:
         if a.startswith("--format="):
             fmt = a.split("=", 1)[1]
         elif a == "--brief":
             brief = True
+        elif a == "--records":
+            records = True
+        elif a.startswith("--rev="):
+            rev = a.split("=", 1)[1]
         elif a in ("-h", "--help"):
             print(__doc__)
             return
@@ -668,9 +704,11 @@ def main():
             sys.exit(2)
         else:
             positional.append(a)
-    if not positional:
+    if not positional or (records and len(positional) == 1) or (rev is not None and not records):
+        name = os.path.basename(sys.argv[0])
         print(
-            f"Usage: {os.path.basename(sys.argv[0])} <repo-root> [--format=json|text] [--brief]",
+            f"Usage: {name} <repo-root> [--format=json|text] [--brief]\n"
+            f"       {name} <repo-root> --records [--rev=<commit>] <path>...",
             file=sys.stderr,
         )
         sys.exit(2)
@@ -678,6 +716,12 @@ def main():
     if not os.path.isdir(repo_root):
         print(f"Error: {repo_root!r} is not a directory", file=sys.stderr)
         sys.exit(2)
+    if records:
+        if rev is not None and not _git(repo_root, "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}"):
+            print(f"Error: {rev!r} is not a commit of {repo_root}", file=sys.stderr)
+            sys.exit(2)
+        print(check_records(repo_root, positional[1:], rev))
+        return
     data = build(repo_root)
     if fmt == "text":
         print(format_text(data))
