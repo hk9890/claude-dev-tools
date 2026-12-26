@@ -1,7 +1,7 @@
 ---
 name: project-review-change
 description: "Rules review of one change against the project's own written rules; --fix applies the settled fixes."
-when_to_use: "Use when the user asks whether a change obeys the project's rules. Triggers on 'rules review'. Also loaded by name when another skill needs the rules review. Not for correctness bugs (`code-review`), reuse or simplification (`simplify`), a review with its fixes pushed (`worktree-flow:worktree-review`), or a docs or whole-tree audit (`project-review-docs`, `project-review-codebase`)."
+when_to_use: "Use when the user asks whether a change obeys the project's rules, or wants the clear rule breaks fixed too (`--fix`). Triggers on 'rules review'. Also loaded by name when another skill needs the rules review. Not for correctness bugs (`code-review`), reuse or simplification (`simplify`), a review with its fixes pushed (`worktree-flow:worktree-review`), or a docs or whole-tree audit (`project-review-docs`, `project-review-codebase`)."
 argument-hint: "[--fix] [pr|[base...]branch|path]"
 ---
 
@@ -171,5 +171,6 @@ Correctness bugs → `code-review`. Reuse and simplification → `simplify`. Whe
 documents themselves are right → `project-review-docs`. Rule debt in files this change
 never touched, plus consistency, layout and architecture → `project-review-codebase`,
 whose rules dimension runs this same procedure over the whole tree. Empirical test-suite
-strength → `project-auto-work:test-tests`. A retrospective on one coding session →
+strength → `/project-auto-work:test-tests` (needs the separate `project-auto-work`
+plugin). A retrospective on one coding session →
 `project-review-session`.
