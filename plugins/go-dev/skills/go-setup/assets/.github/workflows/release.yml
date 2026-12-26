@@ -1,0 +1,30 @@
+name: Release
+
+# A pushed version tag publishes a GitHub release: the gate runs first, then
+# GoReleaser builds and uploads what .goreleaser.yaml describes.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # GoReleaser makes the changelog from the commits since the previous tag.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          # This job can write: it restores no cache that a pull request could have written.
+          cache: false
+      - run: mise run quality
+      - run: goreleaser release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
