@@ -5,11 +5,8 @@ and the authoring rules — is `instruction-writing:writing-project-docs`, which
 ([REVIEWING.md](REVIEWING.md)); this file records only the local delta, and wins where the two
 conflict.
 
-## Gates
+## Conventions
 
-- `make docs-lint` runs markdownlint and the link checker over `docs/` and every root `*.md`. Run
-  it before pushing a doc change — it is not in the PR check list, so nothing else catches a dead
-  link.
 - Cite a source symbol, never a line number — `internal/store/widget.go` and `Store.GetWidget`, not
   `widget.go:42`. Line numbers move and the citation goes on reading as if it were true.
 

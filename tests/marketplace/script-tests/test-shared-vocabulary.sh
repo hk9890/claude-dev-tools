@@ -17,6 +17,9 @@
 # 3. worktree-ship names the issues a PR resolves on the **Issues:** line of
 #    pr-body.md, and worktree-merge closes them after the merge.
 #
+# 4. instruction-writing states which PRs need no review, and worktree-review obeys
+#    it. Each plugin owns its copy, so this test keeps the two exceptions the same.
+#
 # Exit codes: 0 — all assertions passed; 1 — one or more failed.
 set -uo pipefail
 
@@ -95,6 +98,17 @@ if [[ -f "$MERGE" ]]; then
     fail "issues: worktree-merge lost the **Issues:** line that pr-body.md writes"
   fi
 fi
+
+# ── 4. The PRs that need no review ───────────────────────────────────────────
+STANDARD="$REPO_ROOT/plugins/instruction-writing/skills/writing-project-docs/references/project-setup.md"
+phrase='a Dependabot PR with no commit by anyone else.* a PR that changes only version numbers for a release bump, with the lockfile entries that follow'
+for f in "$STANDARD" "$REVIEW"; do
+  if grep -q "$phrase" "$f"; then
+    ok "no review needed: ${f#"$REPO_ROOT"/} names both exceptions"
+  else
+    fail "no review needed: ${f#"$REPO_ROOT"/} lost \"${phrase}\""
+  fi
+done
 
 printf '\nResults: %d passed, %d failed\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
