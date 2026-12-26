@@ -4,7 +4,7 @@
 // swaps per flavour. This mirrors the upstream Catppuccin port structure and
 // keeps the four theme files impossible to drift out of sync by hand.
 //
-// Run:  node scripts/generate-themes.mjs
+// Run:  node plugins/catppuccin-themes/scripts/generate-themes.mjs
 // The committed themes/*.json must always equal this script's output; the
 // plugin's script-tests enforce that (drift check).
 

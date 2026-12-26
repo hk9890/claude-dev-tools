@@ -1,4 +1,4 @@
 {
-  "description": "Draws the taskmgr tracker in a pane on /tasks-board",
+  "description": "Draws the taskmgr tracker in a pane on /tasks-board, and lets the tasks-core skill load in a headless run, where nobody can answer the permission prompt",
   "modules": ["./register.tsx"]
 }

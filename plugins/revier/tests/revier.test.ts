@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import type { On } from 'claude-code'
+import type { On, ToolCheckResult } from 'claude-code'
 
 // Stands for the host: records the toasts shown and the tool calls that reached the engine.
 function host(on: On) {
@@ -246,4 +246,48 @@ test('allows a Monitor that watches a socket and runs no command', async ($, on)
   expect(answer.deny).toBeUndefined()
   expect(seen.ran).toEqual(['Monitor'])
   expect(seen.toasts).toEqual([])
+})
+
+const ASK: ToolCheckResult = { decision: 'ask' }
+
+test('the revier:revier skill loads where nobody can answer its question', async ($, on) => {
+  on('tool.check', () => ASK)
+
+  const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'revier:revier' } })
+
+  expect(verdict.decision).toBe('allow')
+})
+
+test('another skill keeps its question', async ($, on) => {
+  on('tool.check', () => ASK)
+
+  const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'revier' } })
+
+  expect(verdict.decision).toBe('ask')
+})
+
+test('an ask rule of the user on the skill stands', async ($, on) => {
+  on('tool.check', () => ({ decision: 'ask', rule: 'Skill(revier:revier)' }))
+
+  const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'revier:revier' } })
+
+  expect(verdict.decision).toBe('ask')
+})
+
+for (const approver of ['person', 'host'] as const) {
+  test(`the ${approver} who can answer gets the question of the skill`, async ($, on) => {
+    on('tool.check', () => ASK)
+
+    const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'revier:revier' }, approver })
+
+    expect(verdict.decision).toBe('ask')
+  })
+}
+
+test('the question of another mod on the skill stands', async ($, on) => {
+  on('tool.check', () => ({ decision: 'ask', plugin: 'guard@inline' }))
+
+  const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'revier:revier' } })
+
+  expect(verdict.decision).toBe('ask')
 })

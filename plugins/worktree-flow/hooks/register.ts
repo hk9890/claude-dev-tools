@@ -257,7 +257,8 @@ function inSessionRepo(dir: string | undefined, root: string | undefined, home: 
   )
 }
 
-// The guard steers a model away from a mistake: a command written to get past it is out of scope.
+// The guard steers a model away from a mistake: a command written to get past it is out of scope, and
+// so is an add behind a command that starts it, such as `timeout`, `env` or `nohup`.
 // Where the guard fails before the call runs, as where the repository or HOME cannot be read, a
 // command that may add a worktree is denied.
 export const register: Register = on => {

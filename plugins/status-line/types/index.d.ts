@@ -20,7 +20,7 @@ export type StatusPlace = {
 
 export type StatusUsage = {
   text: string
-  // null for a spend limit or a stale reading: no meter.
+  // null for a spend limit, a stale reading or a limit with no used_pct: no meter.
   percent: number | null
 }
 

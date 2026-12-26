@@ -258,18 +258,8 @@ def _scan_file_for_section_refs(filepath, vr_mod, repo_root):
 
     source_dir = os.path.dirname(os.path.abspath(filepath))
     results = []
-    in_fence = False
 
-    for lineno, raw_line in enumerate(content.splitlines(), 1):
-        stripped = raw_line.strip()
-
-        # Track fenced code blocks
-        if stripped.startswith("```") or stripped.startswith("~~~"):
-            in_fence = not in_fence
-            continue
-        if in_fence:
-            continue
-
+    for lineno, raw_line in vr_mod.unfenced_lines(content):
         # Strip inline code spans before scanning
         line = vr_mod.strip_inline_code(raw_line)
 
@@ -990,7 +980,7 @@ def main():
     # Summary
     # ------------------------------------------------------------------
     if all_failures:
-        print(f"\n{len(all_failures)} check(s) failed.")
+        print(f"\n{len(all_failures)} failure(s) found.")
         sys.exit(1)
     else:
         print("\nAll checks passed.")

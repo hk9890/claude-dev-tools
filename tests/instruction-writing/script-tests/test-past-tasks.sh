@@ -102,6 +102,13 @@ wt="$(CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo/.claude/worktrees
 nested="$(CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo" sub/CLAUDE.md)"
 [[ "$(jq '.candidates | length' <<<"$nested")" == 0 ]] && ok "a nested CLAUDE.md meets only a session that reads it" || fail "nested: $nested"
 
+# A transcript that is listed but gone when it is read, and JSON lines that are no record.
+mkdir -p "$T/partial/projects/$slug"
+ln -s "$T/deleted.jsonl" "$T/partial/projects/$slug/gone.jsonl"
+{ printf '%s\n' '["no record"]' null; cat "$P/$slug/a.jsonl"; } >"$T/partial/projects/$slug/a.jsonl"
+partial="$(CLAUDE_CONFIG_DIR="$T/partial" python3 "$SCRIPT" "$T/repo" docs/TESTING.md)"
+[[ "$(jq -r '.candidates | map(.session) | join(" ")' <<<"$partial")" == s-read ]] && ok "a deleted transcript and a JSON line that is no object are skipped" || fail "partial: $partial"
+
 CLAUDE_CONFIG_DIR="$T/config" python3 "$SCRIPT" "$T/repo" x --patch "$T/missing" >/dev/null 2>&1
 [[ $? == 2 ]] && ok "a missing patch exits 2" || fail "missing patch"
 empty="$(CLAUDE_CONFIG_DIR="$T/none" python3 "$SCRIPT" "$T/repo" docs/TESTING.md)"

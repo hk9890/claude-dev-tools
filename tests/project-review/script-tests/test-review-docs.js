@@ -2,12 +2,6 @@
 // test-review-docs.js — unit tests for the pure helpers in
 // plugins/project-review/skills/project-review-docs/workflows/review-docs.js.
 //
-// review-docs.js is a Workflow-tool script: it begins with `export const meta` (ESM
-// syntax) and uses top-level `await`/`return`, so stock require()/import() cannot load it.
-// We strip the lone `export ` keyword and run the body inside an async-function wrapper —
-// the same shape the Workflow runtime uses. The script assigns module.exports before its
-// orchestration block, so the helpers are reachable whichever path that takes.
-//
 // Coverage:
 //   - normalizeArgs parses a JSON-*string* args payload and rejects an unusable config
 //     here rather than at the `python3 undefined/manifest.py` invocation
@@ -25,61 +19,14 @@
 //   - the bad-args bailout returns the diagnostic error object without spawning agents
 //   - a broken runtime (no agent hook) fails loudly instead of no-op
 
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
+const { ok, bad, eq, truthy, runSuite, workflow } = require('../../lib/workflow-harness');
 
-const SCRIPT = path.resolve(
-  __dirname,
-  '../../../plugins/project-review/skills/project-review-docs/workflows/review-docs.js'
+const { run, runWithBadArgs, assertMissingAgentHookThrows } = workflow(
+  'plugins/project-review/skills/project-review-docs/workflows/review-docs.js'
 );
 
-async function load(globals = {}) {
-  const src = fs.readFileSync(SCRIPT, 'utf8').replace(/^export const meta/m, 'const meta');
-  const moduleObj = { exports: {} };
-  const names = Object.keys(globals);
-  const wrapper = `(async function(module, exports${names.length ? ', ' + names.join(', ') : ''}) {\n${src}\n})`;
-  const fn = vm.runInThisContext(wrapper, { filename: SCRIPT });
-  const ret = await fn(moduleObj, moduleObj.exports, ...names.map((n) => globals[n]));
-  return { exports: moduleObj.exports, ret };
-}
-
-let pass = 0;
-let fail = 0;
-
-function ok(label) {
-  console.log(`PASS: ${label}`);
-  pass += 1;
-}
-
-function bad(label, detail) {
-  console.log(`FAIL: ${label}${detail ? ' — ' + detail : ''}`);
-  fail += 1;
-}
-
-function eq(label, expected, actual) {
-  const e = JSON.stringify(expected);
-  const a = JSON.stringify(actual);
-  if (e === a) ok(label);
-  else bad(label, `expected ${e}, got ${a}`);
-}
-
-function truthy(label, value, detail) {
-  if (value) ok(label);
-  else bad(label, detail);
-}
-
 async function main() {
-  let agentCalled = false;
-  const throwIfCalled = (name) => () => { throw new Error(`${name} must not be called on the bad-args path`); };
-  const { exports: helpers, ret } = await load({
-    agent: () => { agentCalled = true; throw new Error('agent must not be called on the bad-args path'); },
-    args: '{}',
-    log: () => {},
-    phase: throwIfCalled('phase'),
-    parallel: throwIfCalled('parallel'),
-    pipeline: throwIfCalled('pipeline'),
-  });
+  const { exports: helpers, ret, calls } = await runWithBadArgs();
 
   const {
     normalizeArgs, parseManifest, checkManifest, checkPromptIndex, checkEvidence, splitReviewTargets, orderTargets, packBatches,
@@ -91,8 +38,7 @@ async function main() {
   const missingExport = Object.keys(required).filter((k) => typeof required[k] !== 'function');
   if (missingExport.length) {
     bad('review-docs.js exposes its pure helpers', `missing or not a function: ${missingExport.join(', ')}`);
-    console.log(`\nResults: ${pass} passed, ${fail} failed`);
-    process.exit(1);
+    return;
   }
   ok('review-docs.js exposes its pure helpers');
 
@@ -413,8 +359,7 @@ async function main() {
     ret && typeof ret.error === 'string' && /repoRoot/.test(ret.error),
     `got ${JSON.stringify(ret)}`);
   eq('bailout: the error object echoes the received args type', 'string', ret && ret.got && ret.got.type);
-  if (!agentCalled) ok('bailout: no agent spawned on the bad-args path');
-  else bad('bailout: no agent spawned on the bad-args path');
+  eq('bailout: no agent spawned on the bad-args path', 0, calls.length);
 
   // ── orchestration ────────────────────────────────────────────────────────────
   // Drive the FULL manifest → read-review → history → synthesis pipeline through stubbed
@@ -468,12 +413,8 @@ async function main() {
     const base = manifestOverride || manifest;
     const manifestForRun = { ...base, summary: { ...base.summary, total_md: base.files.length } };
     const labels = [];
-    const prompts = [];
-    const calls = [];
     const agent = async (prompt, opts = {}) => {
       labels.push(opts.label);
-      prompts.push(prompt);
-      calls.push(opts);
       if (opts.label.startsWith('manifest')) {
         // The relays a model retyping the JSON has returned: cut short mid-string, cut short
         // with its brackets closed, or no reply at all from a skipped agent.
@@ -519,15 +460,12 @@ async function main() {
       }
       return { verdict: 'minor gaps', headline: 'h', findings: [] };
     };
-    const { ret } = await load({
+    const { ret, calls: made } = await run({
       agent,
       args: { repoRoot: '/repo', scriptsDir: '/s/scripts', standardFiles: STD, scratchDir: '/tmp/sc', ...argOver },
-      log: () => {},
-      phase: () => {},
-      parallel: async (thunks) => Promise.all(thunks.map((t) => t())),
-      pipeline: async () => { throw new Error('the workflow no longer pipelines'); },
+      hooks: { pipeline: async () => { throw new Error('the workflow no longer pipelines'); } },
     });
-    return { ret, labels, prompts, calls };
+    return { ret, labels, prompts: made.map((c) => c.prompt), calls: made.map((c) => c.opts) };
   };
 
   const deep = await runAudit({ level: 'ultra' });
@@ -1004,32 +942,15 @@ async function main() {
     noHistory.ret && noHistory.ret.report && noHistory.ret.report.verdict);
 
   // An unparseable manifest must abort with its own error, not proceed on garbage.
-  const { ret: badManifest } = await load({
+  const { ret: badManifest } = await run({
     agent: async (_p, o) => (o.label.startsWith('manifest') ? 'no json here' : null),
     args: { repoRoot: '/repo', scriptsDir: '/s/scripts', standardFiles: STD, scratchDir: '/tmp/sc' },
-    log: () => {},
-    phase: () => {},
-    parallel: async (thunks) => Promise.all(thunks.map((t) => t())),
-    pipeline: async () => [],
   });
   truthy('orchestration: an unparseable manifest aborts loudly',
     badManifest && /manifest relay failed/.test(badManifest.error || ''), `got ${JSON.stringify(badManifest)}`);
 
   // ── broken-runtime guard ─────────────────────────────────────────────────────
-  let threw = false;
-  try {
-    await load();
-  } catch (err) {
-    threw = /did not inject the .agent. hook/.test(String(err && err.message));
-  }
-  if (threw) ok('broken-runtime: missing agent hook fails loudly');
-  else bad('broken-runtime: missing agent hook fails loudly', 'expected a throw');
-
-  console.log(`\nResults: ${pass} passed, ${fail} failed`);
-  if (fail > 0) process.exit(1);
+  await assertMissingAgentHookThrows();
 }
 
-main().catch((err) => {
-  console.log(`FAIL: unexpected error — ${err && err.stack ? err.stack : err}`);
-  process.exit(1);
-});
+runSuite(main);

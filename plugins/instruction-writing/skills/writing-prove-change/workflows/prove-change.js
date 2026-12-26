@@ -59,6 +59,11 @@ function normalizeArgs(raw) {
   return out
 }
 
+// The keys that arrived, for a caller with a misspelled one: the error names only the expected keys.
+function receivedKeys(raw) {
+  try { return Object.keys((typeof raw === 'string' ? JSON.parse(raw) : raw) || {}) } catch { return [] }
+}
+
 // The decision rule. A check counts the runs of each copy whose answer is the good one.
 // worse: the new text gave the good answer in at least MARGIN fewer runs; better: in at
 // least MARGIN more. A smaller difference is no change: one run can differ by chance.
@@ -243,7 +248,11 @@ if (typeof module !== 'undefined' && module.exports) {
 }
 
 if (typeof agent === 'function') {
-  if (opts.error) return { error: opts.error }
+  if (opts.error) {
+    const got = { type: typeof args, keys: receivedKeys(args) }
+    log(`writing-prove-change: ${opts.error} (args arrived as type "${got.type}", keys: ${got.keys.join(', ') || 'none'})`)
+    return { error: opts.error, got }
+  }
   const S = opts.scriptsDir
 
   phase('Prepare')
@@ -382,4 +391,7 @@ Return the report, the path of keep.patch, and the conflicts.`, { label: 'report
     patch: report ? report.patch : null,
     counts: { keep: count('keep'), drop: count('drop'), needsYou: count('needs-you') },
   }
+} else {
+  // A return of undefined would be recorded as a completed run.
+  throw new Error('writing-prove-change: the Workflow runtime did not inject the `agent` hook')
 }

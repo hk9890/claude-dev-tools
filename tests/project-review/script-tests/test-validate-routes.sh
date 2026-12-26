@@ -7,6 +7,7 @@
 #   - fail: broken anchor exits non-zero
 #   - pass: duplicate heading anchors with -1/-2 suffixes
 #   - ignore: @-imports inside fenced code blocks
+#   - fences: a marker of another kind or a shorter one, or one with an info string, closes no fence
 #   - ignore: @-imports inside inline code
 #   - ignore: @ in prose (e.g., user@example.com)
 #   - ignore: external URLs (http/https)
@@ -14,7 +15,7 @@
 #   - pass: --include-docs extends validation to docs/*.md and docs/decisions/*.md
 #   - pass: --include-plugins extends validation to plugins/**/*.md
 #   - scope: a directory link (no anchor) resolves in plugins/ but is flagged in steering/docs
-#   - misc: no args → exit 1; bad dir → exit 1
+#   - misc: no args, bad dir, unknown option → exit 2
 set -uo pipefail
 
 REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
@@ -50,7 +51,7 @@ assert_exit() {
 
 assert_contains() {
   local label="$1" needle="$2" haystack="$3"
-  if grep -qF "$needle" <<<"$haystack"; then
+  if grep -qF -- "$needle" <<<"$haystack"; then
     ok "$label"
   else
     fail "$label — expected to contain $(printf '%q' "$needle")"
@@ -59,7 +60,7 @@ assert_contains() {
 
 assert_not_contains() {
   local label="$1" needle="$2" haystack="$3"
-  if ! grep -qF "$needle" <<<"$haystack"; then
+  if ! grep -qF -- "$needle" <<<"$haystack"; then
     ok "$label"
   else
     fail "$label — expected NOT to contain $(printf '%q' "$needle")"
@@ -87,14 +88,15 @@ rmdir "$probe"
 
 # ── test cases ────────────────────────────────────────────────────────────────
 
-# 1. No args → exit 1
+# 1. No args or an unknown option → exit 2
 test_no_args() {
-  assert_exit "no-args: exit 1" 1 python3 "$SCRIPT"
+  assert_exit "no-args: exit 2" 2 python3 "$SCRIPT"
+  assert_exit "unknown-option: exit 2" 2 python3 "$SCRIPT" . --nope
 }
 
-# 2. Non-existent directory → exit 1
+# 2. Non-existent directory → exit 2
 test_bad_dir() {
-  assert_exit "bad-dir: exit 1" 1 python3 "$SCRIPT" /nonexistent/path/xyz99
+  assert_exit "bad-dir: exit 2" 2 python3 "$SCRIPT" /nonexistent/path/xyz99
 }
 
 # 3. @AGENTS.md in CLAUDE.md resolves cleanly → exit 0
@@ -294,6 +296,42 @@ test_at_in_tilde_fence() {
   rm -rf "$dir"
 }
 
+# A fence closes only on its own marker character, at least as long as the opening line and
+# with no info string: the marker lines a block shows as text neither close nor open one.
+test_nested_and_mixed_fences() {
+  local dir; dir=$(tmpdir)
+  touch "$dir/CLAUDE.md"
+  local agents="$dir/AGENTS.md"
+
+  printf '# Agents\n\n[same](AGENTS.md#real)\n\n```text\n~~~\n```\n\n## Real\n' > "$agents"
+  assert_exit "fence-mixed: a heading after a backtick block that shows ~~~ is an anchor" 0 python3 "$SCRIPT" "$dir"
+
+  printf '# Agents\n\n~~~\n```\n[x](missing.md)\n```\n~~~\n' > "$agents"
+  assert_exit "fence-mixed: a backtick block inside ~~~ is text" 0 python3 "$SCRIPT" "$dir"
+
+  printf '# Agents\n\n````\n```text\n[x](missing.md)\n```\n[y](missing.md)\n````\n' > "$agents"
+  assert_exit "fence-nested: a shorter marker closes no four-backtick block" 0 python3 "$SCRIPT" "$dir"
+
+  printf '# Agents\n\n```\n```python\n[x](missing.md)\n```\n' > "$agents"
+  assert_exit "fence-info-string: a marker with an info string closes no block" 0 python3 "$SCRIPT" "$dir"
+
+  printf '# Agents\n\n[text][label]\n\n```\n[label]: missing.md\n```\n' > "$agents"
+  assert_exit "fence-ref-def: a reference definition inside a block defines nothing" 0 python3 "$SCRIPT" "$dir"
+
+  printf '# Agents\n\n[later](AGENTS.md#later)\n\n```markdown\n- item\n\n    ```bash\n    true\n    ```\n```\n\n## Later\n' > "$agents"
+  assert_exit "fence-indented: a marker four columns deeper closes no block" 0 python3 "$SCRIPT" "$dir"
+
+  printf '# Agents\n\n- item\n\n    ```bash\n    true\n    ```\n\n[x](missing.md)\n' > "$agents"
+  assert_exit "fence-in-list: a block inside a list item closes at its own indentation" 1 python3 "$SCRIPT" "$dir"
+
+  printf '# Agents\n\n```\ntext\n````\n\n[x](missing.md)\n' > "$agents"
+  assert_exit "fence-longer-close: a longer marker closes the block, and a broken link after it fails" 1 python3 "$SCRIPT" "$dir"
+
+  printf '# Agents\n\n```code```\n\n[x](missing.md)\n' > "$agents"
+  assert_exit "fence-inline: a line of triple-backtick inline code opens no block" 1 python3 "$SCRIPT" "$dir"
+  rm -rf "$dir"
+}
+
 # 19. Nothing-to-check: empty CLAUDE.md/AGENTS.md emits explicit message
 #     (prevents false reassurance from a silent "all 0 references resolved")
 test_nothing_to_check_message() {
@@ -468,6 +506,7 @@ test_include_docs
 test_json_output
 test_link_in_fenced_block
 test_at_in_tilde_fence
+test_nested_and_mixed_fences
 test_nothing_to_check_message
 test_nothing_to_check_scanned_context
 test_nothing_to_check_include_docs

@@ -577,6 +577,14 @@ test('an ask rule of the user on the skill stands', async ($, on) => {
   expect(verdict.decision).toBe('ask')
 })
 
+test('the question of another mod on the skill stands', async ($, on) => {
+  on('tool.check', () => ({ decision: 'ask', plugin: 'guard@inline' }))
+
+  const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'web-dev:web-drive' } })
+
+  expect(verdict.decision).toBe('ask')
+})
+
 const NETWORK_LIST = 'mcp__plugin_web-dev_chrome-devtools__list_network_requests'
 
 // The calls of a real session. The first two overflowed the tool result. The third fit only

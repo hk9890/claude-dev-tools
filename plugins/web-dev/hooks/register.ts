@@ -360,8 +360,8 @@ async function runsOnLinux($: EngineInterface) {
 }
 
 // The mode's own question, which the mod may answer; one from a rule, a hook or a setting of the
-// user stays theirs.
-const isModeAsk = (verdict: ToolCheckResult) => verdict.decision === 'ask' && !verdict.rule && !verdict.hook && !verdict.setting
+// user, or from another mod, stays.
+const isModeAsk = (verdict: ToolCheckResult) => verdict.decision === 'ask' && !verdict.rule && !verdict.hook && !verdict.setting && !verdict.plugin
 
 export const register: Register = on => {
   // No .catch: where the guard fails, the engine skips it, so the command runs, and reports the failure.

@@ -134,7 +134,7 @@ if THEMES_OUT_DIR="$tmp" node "$PLUGIN_DIR/scripts/generate-themes.mjs" >/dev/nu
     if diff -q "$THEMES_DIR/catppuccin-$flavor.json" "$tmp/catppuccin-$flavor.json" >/dev/null 2>&1; then
       ok "$flavor: committed theme matches a fresh generation"
     else
-      fail "catppuccin-$flavor.json out of sync with generate-themes.mjs (run: node scripts/generate-themes.mjs)"
+      fail "catppuccin-$flavor.json out of sync with generate-themes.mjs (run: node plugins/catppuccin-themes/scripts/generate-themes.mjs)"
     fi
   done
   gen_count="$(find "$tmp" -maxdepth 1 -name '*.json' | wc -l | tr -d ' ')"
