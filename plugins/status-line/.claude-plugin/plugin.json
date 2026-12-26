@@ -1,7 +1,7 @@
 {
   "name": "status-line",
   "description": "A two-row Claude Code status line in Catppuccin Mocha with Nerd Font icons: host, folder, branch and session id on row 1; model, context, cache, cost, weekly usage and turn timer on row 2, fitted to the terminal width",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "author": {
     "name": "Hans Kohlreiter",
     "email": "hans.kohlreiter@gmail.com"
