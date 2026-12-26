@@ -40,12 +40,14 @@ Done when each gate and drive is green, skipped, or red on the base branch too w
 
 ## 5. Open the PR
 
-Commit in the project's style, and push with upstream tracking under the project's branch naming, or, where HEAD's upstream is an open PR's head branch, to that branch. Write the body in the shape of [the PR body template](references/pr-body.md) and open the PR against the base branch, or update the body of the PR step 2 looked up; on a PR where `gh pr view <pr-number> --json author --jq .author.login` is not `gh api user --jq .login`, keep the author's text: add your body below a line `<!-- worktree-ship -->`, and in each later edit change only what is below that line in the body `gh pr view <pr-number> --json body` prints then.
+Commit in the project's style, and push with upstream tracking under the project's branch naming, or, where HEAD's upstream is an open PR's head branch, to that branch. Write the body in the shape of [the PR body template](references/pr-body.md) and open the PR against the base branch, or update the body of the PR step 2 looked up; on a PR where `gh pr view <pr-number> --json author --jq .author.login` is not `gh api user --jq .login`, keep the author's text: add your body below a line `<!-- worktree-ship -->`, and in each later edit change only what is below that line in the body as it is then. `gh` prints hints on stderr: take `<pr-number>` as the digits at the end of the PR's URL, and read a body you edit with `gh pr view <pr-number> --json body --jq .body > <file>`, with stderr kept out of the file.
 
 ## 6. Review
 
-Call the Skill tool with `worktree-flow:worktree-review` and the PR number, even where it loaded earlier in this session. Where it pushed fixes, update the parts of the body they made stale.
+Call the Skill tool with `worktree-flow:worktree-review <pr-number>`, even where it loaded earlier in this session. Where it pushed fixes, update the parts of the body they made stale.
+
+Done when that call ran to its end for this PR, or stopped with a reason you report. A rules review or `code-review` you start yourself is not that call.
 
 ## 7. Report and stop
 
-Report the PR URL, the worktree path, each gate and drive with its result, each step skipped, stray work left on the main checkout, each issue not marked, the next step (the user starts `/worktree-flow:worktree-merge`), and last the review: the **Decided** and **Needs you** lists of `worktree-review`, in their form, and why it stopped where it did not finish. Stay in the worktree.
+Report the PR URL, the worktree path, each gate and drive with its result, each step skipped, stray work left on the main checkout, each issue not marked, the next step (the user starts `/worktree-flow:worktree-merge`), and last the review: the **Decided** and **Needs you** lists of `worktree-review`, in their form, and why it stopped where it did not finish. Add to **Decided** each choice of behaviour that step 3 made and the request left open, with its alternative. Stay in the worktree.
