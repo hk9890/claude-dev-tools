@@ -324,6 +324,8 @@ async function main() {
     /only one dimension reported keeps that dimension/.test(withRules.synthesis.prompt || ''));
   truthy('synthesis: an action on a finding against a decision record is open',
     /OPEN acts on a finding marked "AGAINST A DECISION RECORD"/.test(withRules.synthesis.prompt || ''));
+  truthy('synthesis: the project docs are searched before a behaviour question is open',
+    /open, search the project's docs, the user guide included/.test(withRules.synthesis.prompt || ''));
 
   // ── the ultra refutation filter ──────────────────────────────────────────────
   // The kept list IS the ultra rung's product: users pay for the extra pass to get findings

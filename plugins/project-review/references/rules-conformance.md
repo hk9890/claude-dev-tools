@@ -77,7 +77,8 @@ file to another is `open` whatever its grade: where content lives is the user's 
 
 Walk the documents for duties deliberately. A duty is discharged somewhere the subject
 does not touch, so nothing in the code under review points at it — this is the half a
-general code review cannot see, and it is not found by waiting to trip over it.
+general code review cannot see, and it is not found by waiting to trip over it. A document
+sentence that the subject makes false is an unfinished duty too: its quote is that sentence.
 
 A broken rule is **mechanical** where a fixed pattern, a banned API, an import shape or a
 file location decides it. Where no linter rule, test, pre-commit hook or CI job of the
@@ -95,9 +96,9 @@ got wrong. A problem no document states, or one that only a rule naming no speci
 thing covers — "code must be correct", "keep it simple" — is real, but it backs no
 finding: it never changes the verdict and gets no recommended action. Name the bug or
 the missing test in one line, as routed to `code-review`, and the duplicate or the simpler
-form as routed to `simplify`; name a wrong fact in a document as routed to `project-review-docs`, which
-the user starts with `/project-review:project-review-docs`. Propose no new rule for a
-document: every line a document gains is read by every later session.
+form as routed to `simplify`; name a fact in a document that was wrong before the
+subject as routed to `project-review-docs`, which the user starts with
+`/project-review:project-review-docs`. Propose no new rule for a document: every line a document gains is read by every later session.
 
 **A stale rule.** Where a document describes a convention the project clearly moved past,
 the subject is not at fault. Route the finding to `project-review-docs`, the docs review,
