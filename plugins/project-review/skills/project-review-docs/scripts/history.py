@@ -94,7 +94,9 @@ def is_private_root(repo_root):
     """The private layout of a repository the user cannot commit to (private_root.py): the
     docs sit in a folder of the checkout, a git repository of its own, while the sessions
     run in the checkout around it."""
-    path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "private_root.py")
+    # <plugin>/skills/project-review-docs/scripts/ to <plugin>/libexec/
+    plugin = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "..")
+    path = os.path.join(plugin, "libexec", "private_root.py")
     spec = importlib.util.spec_from_file_location("private_root", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

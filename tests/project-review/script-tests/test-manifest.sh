@@ -3,7 +3,7 @@ set -uo pipefail
 
 REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 [[ -n "$REPO_ROOT" ]] || { printf 'FAIL: cannot resolve repo root from %s\n' "${BASH_SOURCE[0]}" >&2; exit 1; }
-SCRIPT="$REPO_ROOT/plugins/project-review/skills/project-review-docs/scripts/manifest.py"
+SCRIPT="$REPO_ROOT/plugins/project-review/libexec/manifest.py"
 
 PASS=0
 FAIL=0
@@ -317,6 +317,45 @@ test_record_facts() {
   rm -rf "$dir"
 }
 
+# 9c. --records: the record check alone, over the paths of one change
+test_records_option() {
+  local dir; dir=$(make_fixture); local t="$dir/docs/decisions"; mkdir -p "$t"
+  { printf '# 0001: At the limit\n\n'; printf 'Line %s.\n' 1 2 3 4 5 6 7 8; } > "$t/0001-at-the-limit.md"
+  { printf '# 0002: Over the limit\n\n'; printf 'Line %s.\n' 1 2 3 4 5 6 7 8 9; } > "$t/0002-over.md"
+  printf 'An index.\n' > "$t/README.md"
+  local over="docs/decisions/0002-over.md: 9 lines under the heading, the contract allows 8"
+  assert_eq "records: 8 lines under the heading print no breach" "records checked: 1" \
+    "$("$SCRIPT" "$dir" --records docs/decisions/0001-at-the-limit.md)"
+  assert_eq "records: 9 lines print the file, the count and the limit" "$over"$'\nrecords checked: 1' \
+    "$("$SCRIPT" "$dir" --records docs/decisions/0002-over.md)"
+  assert_eq "records: a path that is no record, or is gone, is named as left out" $'left out: docs/decisions/README.md\nleft out: docs/decisions/0003-gone.md\nrecords checked: 0' \
+    "$("$SCRIPT" "$dir" --records docs/decisions/README.md docs/decisions/0003-gone.md)"
+  assert_exit "records: no path: exit 2" 2 "$SCRIPT" "$dir" --records
+  assert_exit "records: --rev without --records: exit 2" 2 "$SCRIPT" "$dir" --rev=HEAD
+  # The record of a commit, not the one in the working tree.
+  git -C "$dir" init -q && git -C "$dir" add -A &&
+    git -C "$dir" -c user.name=t -c user.email=t@example.com commit -qm fixture
+  # With --base, a breach from before the change is told apart from a new one.
+  local old="already in the base: $over"
+  sed -i 's/^Line 1\.$/Line one./' "$t/0002-over.md"
+  printf 'Line 9.\n' >> "$t/0001-at-the-limit.md"
+  assert_eq "records: --base marks a breach the record already had" "$old"$'\nrecords checked: 1' \
+    "$("$SCRIPT" "$dir" --records --base=HEAD docs/decisions/0002-over.md)"
+  assert_eq "records: a record that grows past the limit has a new breach" \
+    "docs/decisions/0001-at-the-limit.md: 9 lines under the heading, the contract allows 8"$'\nrecords checked: 1' \
+    "$("$SCRIPT" "$dir" --records --base=HEAD docs/decisions/0001-at-the-limit.md)"
+  printf 'Line 10.\n\nDate: 2020-01-01\n' >> "$t/0002-over.md"
+  assert_eq "records: a long record that grows, and a new date line, are new breaches" \
+    "docs/decisions/0002-over.md: 11 lines under the heading, the contract allows 8"$'\ndocs/decisions/0002-over.md: line 14 is a status or date line\nrecords checked: 1' \
+    "$("$SCRIPT" "$dir" --records --base=HEAD docs/decisions/0002-over.md)"
+  assert_exit "records: an unknown base: exit 2" 2 "$SCRIPT" "$dir" --records --base=no-such-commit docs/decisions/0002-over.md
+  rm "$t/0002-over.md"
+  assert_eq "records: --rev reads the record from the commit" "$over"$'\nrecords checked: 1' \
+    "$("$SCRIPT" "$dir" --records --rev=HEAD docs/decisions/0002-over.md)"
+  assert_exit "records: an unknown commit: exit 2" 2 "$SCRIPT" "$dir" --records --rev=no-such-commit docs/decisions/0002-over.md
+  rm -rf "$dir"
+}
+
 # 10. CLAUDE.md invariant
 test_claude_ok() {
   local dir; dir=$(make_fixture)
@@ -541,6 +580,7 @@ test_dir_link_ok
 test_reachability
 test_decision_records
 test_record_facts
+test_records_option
 test_claude_ok
 test_claude_bad
 test_claude_symlink

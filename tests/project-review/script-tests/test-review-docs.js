@@ -4,7 +4,7 @@
 //
 // Coverage:
 //   - normalizeArgs parses a JSON-*string* args payload and rejects an unusable config
-//     here rather than at the `python3 undefined/manifest.py` invocation
+//     here rather than at the `python3 ""` invocation
 //   - the level vocabulary shared with project-review-codebase and test-tests, and what
 //     each rung buys
 //   - parseManifest survives the wrappings a model actually returns JSON in
@@ -44,7 +44,7 @@ async function main() {
 
   // ── normalizeArgs ────────────────────────────────────────────────────────────
   const STD = ['/std/rules.md', '/std/contracts.md', '/shared/hygiene.md'];
-  const good = normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: STD });
+  const good = normalizeArgs({ repoRoot: '/r', manifest: '/p/libexec/manifest.py', scriptsDir: '/s/scripts', standardFiles: STD });
   eq('normalizeArgs: a valid config carries no error', null, good.error);
   eq('normalizeArgs: level defaults to medium', 'medium', good.level);
   // The standard lives in another plugin, which names its own files: the workflow takes the
@@ -52,60 +52,64 @@ async function main() {
   eq('normalizeArgs: the standard files pass through as given', STD, good.standardFiles);
   // The batch agents are handed `${repoRoot}/${path}` to Read.
   eq('normalizeArgs: a trailing slash on repoRoot is dropped', '/r',
-    normalizeArgs({ repoRoot: '/r/', scriptsDir: '/s/scripts', standardFiles: STD }).repoRoot);
+    normalizeArgs({ repoRoot: '/r/', manifest: '/p/libexec/manifest.py', scriptsDir: '/s/scripts', standardFiles: STD }).repoRoot);
 
   // The regression the seam exists for: args arriving as a JSON STRING must be parsed,
-  // or every field is undefined and the run dies at "undefined/manifest.py".
+  // or every field is undefined and the run dies at `python3 ""`.
   eq('normalizeArgs: JSON-string payload is parsed (undefined-manifest regression guard)',
     '/parsed/root',
-    normalizeArgs('{"repoRoot":"/parsed/root","scriptsDir":"/s/scripts","standardFiles":["/std/rules.md"]}').repoRoot);
+    normalizeArgs('{"repoRoot":"/parsed/root","manifest":"/p/libexec/manifest.py","scriptsDir":"/s/scripts","standardFiles":["/std/rules.md"]}').repoRoot);
 
   truthy('normalizeArgs: a missing repoRoot is rejected and named',
-    /repoRoot/.test(normalizeArgs({ scriptsDir: '/s/scripts', standardFiles: STD }).error || ''));
+    /repoRoot/.test(normalizeArgs({ manifest: '/p/libexec/manifest.py', scriptsDir: '/s/scripts', standardFiles: STD }).error || ''));
   truthy('normalizeArgs: a missing scriptsDir is rejected and named',
-    /scriptsDir/.test(normalizeArgs({ repoRoot: '/r', standardFiles: STD }).error || ''));
+    /scriptsDir/.test(normalizeArgs({ repoRoot: '/r', manifest: '/p/libexec/manifest.py', standardFiles: STD }).error || ''));
+  truthy('normalizeArgs: a missing manifest is rejected and named',
+    /^manifest is required/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: STD }).error || ''));
   // Without it the read-review agents lose the authoring rules and every file loses its
   // ownership contract — the audit would still run and quietly grade against nothing.
   truthy('normalizeArgs: a missing standardFiles is rejected and named',
-    /standardFiles/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts' }).error || ''));
+    /standardFiles/.test(normalizeArgs({ repoRoot: '/r', manifest: '/p/libexec/manifest.py', scriptsDir: '/s/scripts' }).error || ''));
   truthy('normalizeArgs: an empty standardFiles is rejected and named',
-    /standardFiles/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: [] }).error || ''));
+    /standardFiles/.test(normalizeArgs({ repoRoot: '/r', manifest: '/p/libexec/manifest.py', scriptsDir: '/s/scripts', standardFiles: [] }).error || ''));
   truthy('normalizeArgs: a standardFiles that is not an array is rejected as such, not as missing',
-    /must be an array/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: '/std/rules.md' }).error || ''));
+    /must be an array/.test(normalizeArgs({ repoRoot: '/r', manifest: '/p/libexec/manifest.py', scriptsDir: '/s/scripts', standardFiles: '/std/rules.md' }).error || ''));
   truthy('normalizeArgs: a relative path in standardFiles is rejected',
-    /absolute paths/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: ['/std/rules.md', 'rel/std.md'] }).error || ''));
+    /absolute paths/.test(normalizeArgs({ repoRoot: '/r', manifest: '/p/libexec/manifest.py', scriptsDir: '/s/scripts', standardFiles: ['/std/rules.md', 'rel/std.md'] }).error || ''));
   truthy('normalizeArgs: non-JSON string is rejected', normalizeArgs('not json').error);
   truthy('normalizeArgs: undefined is rejected', normalizeArgs(undefined).error);
 
   // An unsubstituted "<…>" placeholder is a non-empty string, so a truthiness check would
   // pass it straight to `python3 manifest.py "<…>"`.
   truthy('normalizeArgs: an unsubstituted placeholder repoRoot is rejected',
-    /absolute path/.test(normalizeArgs({ repoRoot: '<the step-1 path>', scriptsDir: '/s/scripts' }).error || ''));
+    /absolute path/.test(normalizeArgs({ repoRoot: '<the step-1 path>', manifest: '/p/libexec/manifest.py', scriptsDir: '/s/scripts' }).error || ''));
   truthy('normalizeArgs: a relative scriptsDir is rejected',
-    /absolute path/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: 'rel/scripts' }).error || ''));
+    /absolute path/.test(normalizeArgs({ repoRoot: '/r', manifest: '/p/libexec/manifest.py', scriptsDir: 'rel/scripts' }).error || ''));
+  truthy('normalizeArgs: a relative manifest is rejected',
+    /^manifest must be an absolute path/.test(normalizeArgs({ repoRoot: '/r', manifest: 'libexec/manifest.py', scriptsDir: '/s/scripts' }).error || ''));
 
   // `cost` was renamed to `level`. Silently ignoring it hands a caller who asked for an
   // ultra audit a medium one and reports raw.level 'medium'.
   truthy('normalizeArgs: the renamed `cost` argument is rejected, not silently dropped',
-    /level/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: STD, cost: 'ultra' }).error || ''));
+    /level/.test(normalizeArgs({ repoRoot: '/r', manifest: '/p/libexec/manifest.py', scriptsDir: '/s/scripts', standardFiles: STD, cost: 'ultra' }).error || ''));
   eq('normalizeArgs: the received keys are echoed for diagnosis',
     ['repoRoot', 'scriptDir'], normalizeArgs({ repoRoot: '/r', scriptDir: '/s' }).receivedKeys);
 
   // An unsubstituted "<SCRATCH>" placeholder is truthy and would slip past a bare falsy
   // check, then be created inside the repo the audit promised not to touch.
   truthy('normalizeArgs: a relative scratchDir is rejected',
-    /absolute path/.test(normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: STD, scratchDir: '<SCRATCH>' }).error || ''));
+    /absolute path/.test(normalizeArgs({ repoRoot: '/r', manifest: '/p/libexec/manifest.py', scriptsDir: '/s/scripts', standardFiles: STD, scratchDir: '<SCRATCH>' }).error || ''));
   eq('normalizeArgs: an absolute scratchDir is accepted', null,
-    normalizeArgs({ repoRoot: '/r', scriptsDir: '/s/scripts', standardFiles: STD, scratchDir: '/tmp/x' }).error);
+    normalizeArgs({ repoRoot: '/r', manifest: '/p/libexec/manifest.py', scriptsDir: '/s/scripts', standardFiles: STD, scratchDir: '/tmp/x' }).error);
 
   // ── the shared level vocabulary ──────────────────────────────────────────────
   for (const lvl of ['low', 'medium', 'high', 'ultra']) {
-    eq(`level: ${lvl} is accepted`, lvl, normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', level: lvl }).level);
+    eq(`level: ${lvl} is accepted`, lvl, normalizeArgs({ repoRoot: '/r', manifest: '/p/libexec/manifest.py', scriptsDir: '/s', level: lvl }).level);
   }
   eq('level: an unknown token falls back to medium', 'medium',
-    normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', level: 'turbo' }).level);
+    normalizeArgs({ repoRoot: '/r', manifest: '/p/libexec/manifest.py', scriptsDir: '/s', level: 'turbo' }).level);
   eq('level: is case-insensitive', 'high',
-    normalizeArgs({ repoRoot: '/r', scriptsDir: '/s', level: 'HIGH' }).level);
+    normalizeArgs({ repoRoot: '/r', manifest: '/p/libexec/manifest.py', scriptsDir: '/s', level: 'HIGH' }).level);
 
   // Every rung must differ from the one below it in something a user can feel — a model,
   // an effort, or whether history can raise findings — not only in history sample size.
@@ -462,7 +466,7 @@ async function main() {
     };
     const { ret, calls: made } = await run({
       agent,
-      args: { repoRoot: '/repo', scriptsDir: '/s/scripts', standardFiles: STD, scratchDir: '/tmp/sc', ...argOver },
+      args: { repoRoot: '/repo', manifest: '/p/libexec/manifest.py', scriptsDir: '/s/scripts', standardFiles: STD, scratchDir: '/tmp/sc', ...argOver },
       hooks: { pipeline: async () => { throw new Error('the workflow no longer pipelines'); } },
     });
     return { ret, labels, prompts: made.map((c) => c.prompt), calls: made.map((c) => c.opts) };
@@ -944,7 +948,7 @@ async function main() {
   // An unparseable manifest must abort with its own error, not proceed on garbage.
   const { ret: badManifest } = await run({
     agent: async (_p, o) => (o.label.startsWith('manifest') ? 'no json here' : null),
-    args: { repoRoot: '/repo', scriptsDir: '/s/scripts', standardFiles: STD, scratchDir: '/tmp/sc' },
+    args: { repoRoot: '/repo', manifest: '/p/libexec/manifest.py', scriptsDir: '/s/scripts', standardFiles: STD, scratchDir: '/tmp/sc' },
   });
   truthy('orchestration: an unparseable manifest aborts loudly',
     badManifest && /manifest relay failed/.test(badManifest.error || ''), `got ${JSON.stringify(badManifest)}`);

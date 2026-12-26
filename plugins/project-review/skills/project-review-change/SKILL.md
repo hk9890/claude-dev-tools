@@ -73,17 +73,34 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    Done when you can name the subject in one sentence, list the files it touches, and say
    whether it is checked out here and whether `--fix` still holds.
 
-2. **Build the two absolute paths** from `SKILL_DIR`, the **base directory for this
-   skill** given when the skill loads. Both files sit at the plugin root, so the `../..`
+2. **Build the three absolute paths** from `SKILL_DIR`, the **base directory for this
+   skill** given when the skill loads. The files sit at the plugin root, so the `../..`
    climb is correct here:
 
    - the procedure: `<SKILL_DIR>/../../references/rules-conformance.md`
    - the settled-or-open vocabulary: `<SKILL_DIR>/../../references/decision-split.md`
+   - the record check: `<SKILL_DIR>/../../libexec/manifest.py`
 
-   Run `ls` on both. Never `find` the plugin and never improvise either path: where a
+   Run `ls` on all three. Never `find` the plugin and never improvise a path: where a
    file is missing, stop and say the install is broken.
 
-   Done when `ls` printed both paths.
+   Where the file list holds a path under `docs/decisions/`, run the record check over
+   those paths, from the top of the repository. Take each path relative to there and
+   unquoted, as `git -c core.quotePath=false` prints it. `--base` is `<base>`, or `HEAD`
+   for the default subject on a dirty tree; `--rev=<head>` is for a subject not checked out
+   here:
+
+   ```bash
+   python3 "<the manifest.py path>" . --records --base=<base> [--rev=<head>] <each path, in shell quotes>
+   ```
+
+   It prints each line of a record's shape that breaks the contract of the
+   `instruction-writing:writing-project-docs` standard, then how many records it checked.
+   A `left out:` line is right for a deleted file or one that is no record; for any other,
+   correct the path and run it again.
+
+   Done when `ls` printed the three paths, and the record check ran, failed, or had no path
+   to check.
 
 3. **Invoke the reviewer.** Use the **Agent** tool with `subagent_type`
    `project-review:project-reviewer` — that agent carries the adversarial posture, the
@@ -113,6 +130,16 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    > to the tree since: `<each command this session saw pass on that commit, with no
    > edit, commit or checkout in this tree after it, for a subject checked out here that
    > is not a dirty tree | none>`.
+   >
+   > The record check, a script, printed for the decision records of this change: `<its
+   > output | not run>`. Where a project document names the
+   > `instruction-writing:writing-project-docs` standard, or states the rule itself, each
+   > `<path>: <breach>` line is a proven finding, and that line is its quote. An
+   > `already in the base:` line is a breach from before this change: no finding, only one
+   > line that routes it to `project-review-docs`. A record written in another format, such
+   > as an ADR with its own sections, is misplaced, not a record to cut down: fold its lines
+   > into one finding whose action moves it to a folder outside `docs/decisions/`, tagged
+   > `open`. Where the check ran, take the line count of a record from this output alone.
    >
    > Grade every finding `proven` or `plausible` in its Observation.
    >
@@ -145,7 +172,10 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    For a "did you really check X?" follow-up, **re-run the skill**; never answer from the
    review text alone.
 
-   Done when every open item has been put to the user and the settled batch has been named.
+   Where the record check of step 2 failed, or `python3` is missing, say that it did not run.
+
+   Done when every open item has been put to the user, the settled batch has been named, and
+   a record check that did not run is reported.
 
 5. **Apply the settled batch**, with `--fix` only. Without it the run ends at step 4.
 
@@ -159,6 +189,9 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    tree, except those listed as could not run, and report each result. A command that passed, in the review or in the caller's
    run, and fails now goes first in the report: the batch stays in the tree, for the
    caller to correct.
+
+   Where the batch edited a file under `docs/decisions/`, run the record check of step 2 again
+   too, and report what it prints.
 
    Leave the result uncommitted: the commit belongs to whoever asked for the review.
 

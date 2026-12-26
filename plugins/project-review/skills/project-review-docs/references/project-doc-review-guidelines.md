@@ -35,7 +35,7 @@ script deciding what counts as a claim, which is guessing.
 
 `workflows/review-docs.js`, in order. `meta.phases` names them; this is what they do.
 
-1. **Manifest** — `scripts/manifest.py` emits the deterministic facts: files, present and
+1. **Manifest** — `libexec/manifest.py` at the plugin root emits the deterministic facts: files, present and
    missing canonical docs, the decision records (`docs/decisions/NNNN-*.md`) with each
    record's breaches of the shape its contract gives it and the facts of the tree (a number
    two records share, an entry that is no record, a replaced record that is still there;

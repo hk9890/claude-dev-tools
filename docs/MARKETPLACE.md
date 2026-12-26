@@ -25,7 +25,7 @@ The new name obeys step 1 of [Adding a new plugin](#adding-a-new-plugin).
 Register a new canonical topic doc in three plugins; each owns its own list of the canonical docs and names no other plugin's list:
 
 1. `instruction-writing`, under `plugins/instruction-writing/skills/writing-project-docs/`: the name in the `## Canonical topic set` block and an ownership block (Audience, Inside, Not inside, Size) in `references/project-setup.md`, a worked example at `examples/docs/<NAME>.md`, and a route in `examples/AGENTS.md`.
-2. `project-review`, under `plugins/project-review/skills/project-review-docs/`: the name in `CANONICAL_DOCS` in `scripts/manifest.py`, in topic-set order, its size limit in `SIZE_LIMITS` there, one use case in `USE_CASE_DOCS` in `scripts/history.py` and in `USE_CASES` in `workflows/review-docs.js`, and the name in the canonical-topic list of the NON-STANDARD prompt in `workflows/review-docs.js`.
+2. `project-review`: the name in `CANONICAL_DOCS` in `plugins/project-review/libexec/manifest.py`, in topic-set order, its size limit in `SIZE_LIMITS` there; then, under `plugins/project-review/skills/project-review-docs/`, one use case in `USE_CASE_DOCS` in `scripts/history.py` and in `USE_CASES` in `workflows/review-docs.js`, and the name in the canonical-topic list of the NON-STANDARD prompt in `workflows/review-docs.js`.
 3. `project-execute`: a row in the earned-topic table of `plugins/project-execute/skills/project-exec-init/SKILL.md`. Without it `/project-exec-init` never writes the doc.
 
 No test checks the example route, the NON-STANDARD prompt list or the exec-init row.

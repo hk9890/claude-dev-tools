@@ -51,7 +51,9 @@ run = "go mod tidy -diff"
 
 [tasks.build]
 description = "Build every package"
-run = "go build -trimpath ./..."
+# Without -o, a module with one package gets its binary in the tree, and
+# GoReleaser refuses a dirty tree.
+run = "go build -trimpath -o /dev/null ./..."
 
 # Only where the project ships binaries.
 [tasks."release:check"]

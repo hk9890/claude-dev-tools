@@ -135,7 +135,7 @@ def _load_validate_routes():
     """
     vr_path = os.path.join(
         _REPO_ROOT,
-        "plugins", "project-review", "skills", "project-review-docs", "scripts", "validate-routes.py",
+        "plugins", "project-review", "libexec", "validate-routes.py",
     )
     spec = importlib.util.spec_from_file_location("validate_routes", vr_path)
     if spec is None or spec.loader is None:

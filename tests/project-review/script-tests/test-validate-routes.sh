@@ -20,7 +20,7 @@ set -uo pipefail
 
 REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 [[ -n "$REPO_ROOT" ]] || { printf 'FAIL: cannot resolve repo root from %s\n' "${BASH_SOURCE[0]}" >&2; exit 1; }
-SCRIPT="$REPO_ROOT/plugins/project-review/skills/project-review-docs/scripts/validate-routes.py"
+SCRIPT="$REPO_ROOT/plugins/project-review/libexec/validate-routes.py"
 
 PASS=0
 FAIL=0

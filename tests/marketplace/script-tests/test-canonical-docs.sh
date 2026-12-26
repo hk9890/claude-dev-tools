@@ -22,7 +22,7 @@ REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 STANDARD="$REPO_ROOT/plugins/instruction-writing/skills/writing-project-docs"
 SETUP_MD="$STANDARD/references/project-setup.md"
 EXAMPLES="$STANDARD/examples/docs"
-MANIFEST="$REPO_ROOT/plugins/project-review/skills/project-review-docs/scripts/manifest.py"
+MANIFEST="$REPO_ROOT/plugins/project-review/libexec/manifest.py"
 HISTORY="$REPO_ROOT/plugins/project-review/skills/project-review-docs/scripts/history.py"
 
 PASS=0
