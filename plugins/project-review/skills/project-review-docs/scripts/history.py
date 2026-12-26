@@ -71,8 +71,9 @@ STRIP_BLOCKS = [
 _STRIP_RE = re.compile(
     r"<(" + "|".join(STRIP_BLOCKS) + r")>.*?</\1>", re.DOTALL)
 
-# How a compaction summary starts: the harness writes it as a user record.
-CONTINUED = "This session is being continued from a previous conversation"
+# A record the harness wrote as a user record: a subagent prompt, an injected skill body or
+# reminder, a compaction summary.
+HARNESS_FLAGS = ("isSidechain", "isMeta", "isCompactSummary")
 
 WRITE_TOOLS = {"Edit", "Write", "NotebookEdit"}
 READ_TOOLS = {"Read"}
@@ -205,10 +206,10 @@ def user_prose(record):
     injected skill body — machine text that would swamp the classifier. An isMeta record
     and a compaction summary are the harness's text too.
     """
-    if record.get("type") != "user" or record.get("isSidechain") or record.get("isMeta"):
+    if record.get("type") != "user" or any(record.get(flag) for flag in HARNESS_FLAGS):
         return None
     content = record.get("message", {}).get("content")
-    if not isinstance(content, str) or content.startswith(CONTINUED):
+    if not isinstance(content, str):
         return None
     text = _STRIP_RE.sub(" ", content)
     text = re.sub(r"\s+", " ", text).strip()

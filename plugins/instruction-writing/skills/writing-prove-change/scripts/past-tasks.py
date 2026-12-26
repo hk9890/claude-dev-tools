@@ -44,7 +44,9 @@ STRIP = re.compile(r"<(system-reminder|local-command-stdout|local-command-stderr
                    r"user-prompt-submit-hook|task-notification)>.*?</\1>", re.DOTALL)
 COMMAND = re.compile(r"<command-name>(.*?)</command-name>", re.DOTALL)
 COMMAND_ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.DOTALL)
-CONTINUED = "This session is being continued from a previous conversation"
+# A record the harness wrote as a user record: a subagent prompt, an injected skill body or
+# reminder, a compaction summary.
+HARNESS_FLAGS = ("isSidechain", "isMeta", "isCompactSummary")
 # Built-in commands that set up the session and ask for no work.
 SETUP_COMMANDS = {"/clear", "/compact", "/exit", "/model", "/resume", "/config", "/status", "/cost",
                   "/help", "/login", "/logout", "/permissions", "/hooks", "/agents", "/mcp", "/plugin",
@@ -111,10 +113,10 @@ def user_text(rec):
     """What the user typed in one record: a slash command as `/name args`. None for a tool
     result, a skill body or reminder Claude Code injected, a compaction summary, and a
     built-in command that only sets up the session, such as /clear."""
-    if rec.get("type") != "user" or rec.get("isSidechain") or rec.get("isMeta"):
+    if rec.get("type") != "user" or any(rec.get(flag) for flag in HARNESS_FLAGS):
         return None
     content = rec.get("message", {}).get("content")
-    if not isinstance(content, str) or content.startswith(CONTINUED):
+    if not isinstance(content, str):
         return None
     command = COMMAND.search(content)
     if command:

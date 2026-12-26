@@ -159,7 +159,7 @@ CASES = {
         (user("<command-name>/demo:skill</command-name><command-args>all</command-args>"), KEPT, KEPT),
     "an isMeta record": (user("skill body", isMeta=True), DROPPED, DROPPED),
     "a compaction summary":
-        (user("This session is being continued from a previous conversation that ran out."), DROPPED, DROPPED),
+        (user("This session is being continued from a previous conversation.", isCompactSummary=True), DROPPED, DROPPED),
     "a subagent prompt": (user("look at this", isSidechain=True), DROPPED, DROPPED),
     "a tool result": (user([{"type": "tool_result", "content": "x"}]), DROPPED, DROPPED),
     "an assistant record": ({"type": "assistant", "message": {"content": "x"}}, DROPPED, DROPPED),

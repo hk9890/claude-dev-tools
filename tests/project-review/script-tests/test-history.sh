@@ -81,7 +81,7 @@ cat > "$PROJECTS/$SLUG/sess-1.jsonl" <<EOF
 {"type":"assistant","sessionId":"sess-1","timestamp":"2020-01-01T00:00:05Z","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"$REPO/docs/CODING.md"}}]}}
 {"type":"assistant","sessionId":"sess-1","timestamp":"2020-01-01T00:00:06Z","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"pytest -q"}}]}}
 {"type":"user","sessionId":"sess-1","timestamp":"2020-01-01T00:00:07Z","isMeta":true,"message":{"content":"(Re-invocation of /demo:skill, a skill-load notice)"}}
-{"type":"user","sessionId":"sess-1","timestamp":"2020-01-01T00:00:08Z","message":{"content":"This session is being continued from a previous conversation that ran out of context."}}
+{"type":"user","sessionId":"sess-1","timestamp":"2020-01-01T00:00:08Z","isCompactSummary":true,"message":{"content":"This session is being continued from a previous conversation that ran out of context."}}
 {"type":"user","sessionId":"sess-1","timestamp":"2020-01-01T00:00:09Z","message":{"content":"<bash-input>git status</bash-input>"}}
 ["a JSON line that is no record"]
 null
