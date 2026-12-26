@@ -27,7 +27,7 @@ A park is a task with the label `kind:park`: an agent that picks it brings this 
    - `<project>` is the revier project whose `.project.path` holds `<dir>`, the deepest one where several do. The command prints `<project>` and then its path, `<project-path>`. Where it prints nothing, ask the user for both:
 
      ```bash
-     revier list --json | jq -r --arg d "<dir>" '[.[] | select(.project.remote == null) | .project | select(.path as $p | $d + "/" | startswith($p + "/"))] | max_by(.path | length) // empty | "\(.name) \(.path)"'
+     revier list --json | jq -r --arg d "<dir>" '[.[] | select(.project.remote == null and .project.path != "") | .project | select(.path as $p | $d + "/" | startswith($p + "/"))] | max_by(.path | length) // empty | "\(.name) \(.path)"'
      ```
 
 5. Write the body. A new agent continues from the summary when the transcript is gone, so point it at durable files: one under `/tmp/`, the session scratchpad included, can be gone by then. Add `--dir "<dir>"` to the command only where `<dir>` is not `<project-path>`.
