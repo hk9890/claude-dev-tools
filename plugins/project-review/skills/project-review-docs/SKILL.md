@@ -82,7 +82,9 @@ workflow returns a structured report; relay it, then apply what the user approve
 
 4. Invoke the **Workflow** tool:
    - `scriptPath`: `<SKILL_DIR>/workflows/review-docs.js`
-   - `args`: `{ "repoRoot": "<the step-1 path, made absolute>", "scriptsDir": "<SKILL_DIR>/scripts", "standardFiles": [<each STANDARD_FILES path, as a JSON string>], "level": "<the step-1 level>", "scratchDir": "<the absolute path printed above>" }`
+   - `args`: `{ "repoRoot": "<the step-1 path, made absolute>", "manifest": "<SKILL_DIR>/../../libexec/manifest.py", "scriptsDir": "<SKILL_DIR>/scripts", "standardFiles": [<each STANDARD_FILES path, as a JSON string>], "level": "<the step-1 level>", "scratchDir": "<the absolute path printed above>" }`
+   - `manifest.py` sits at the plugin root, so the `../..` climb is correct:
+     `project-review-change` runs it too.
    - `level` rungs. Every rung runs the same stages: the docs are packed into a few
      batches, and each batch agent reads its docs and the standard once, then judges them
      (`docs/CODING.md` judged as by an agent that arrives wanting to code). The decision

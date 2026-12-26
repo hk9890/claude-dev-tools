@@ -78,7 +78,7 @@ Audits prompt text in one paid session per path: ask the user first, and check `
 Neither validator runs in CI, the size limits excepted (`test-doc-sizes.sh`). For Docs-Route-Check, run both from the repo root:
 
 ```bash
-SCR=plugins/project-review/skills/project-review-docs/scripts
+SCR=plugins/project-review/libexec
 python3 "$SCR/validate-routes.py" . --include-docs   # hard-fails on broken routes
 python3 "$SCR/manifest.py" . --format=text           # CLAUDE.md invariant, missing/hollow docs, dead links
 ```

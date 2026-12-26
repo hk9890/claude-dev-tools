@@ -10,7 +10,7 @@ export const meta = {
   ],
 }
 
-// args: { repoRoot, scriptsDir, standardFiles, level?, scratchDir? }
+// args: { repoRoot, manifest, scriptsDir, standardFiles, level?, scratchDir? }
 
 // ---------------------------------------------------------------------------
 // Pure helpers — no runtime globals, so they are reachable without launching a
@@ -78,7 +78,7 @@ const STEERING_FILES = ['AGENTS.md', 'README.md', 'CONTRIBUTING.md']
 // Defensive: the runtime may hand `args` over as a JSON *string* rather than a parsed
 // object (observed in practice). A string has no `.repoRoot`, so reading it directly
 // would leave every field undefined and the run would die at the manifest with a
-// confusing "undefined/manifest.py" instead of naming the real cause.
+// confusing `python3 ""` instead of naming the real cause.
 function normalizeArgs(rawArgs) {
   let parsed = rawArgs
   if (typeof parsed === 'string') {
@@ -87,6 +87,7 @@ function normalizeArgs(rawArgs) {
   parsed = parsed || {}
 
   const repoRoot = String(parsed.repoRoot || '').replace(/\/$/, '')
+  const manifest = String(parsed.manifest || '')
   const scriptsDir = String(parsed.scriptsDir || '')
   // The authoring standard lives in a different plugin, which names its own files: SKILL.md
   // loads that skill and passes the files its text names, as absolute paths.
@@ -112,10 +113,14 @@ function normalizeArgs(rawArgs) {
     // An unsubstituted "<…>" placeholder from the SKILL.md args template is a non-empty
     // string, so a truthiness check passes it straight to `python3 manifest.py "<…>"`.
     error = `repoRoot must be an absolute path (got ${JSON.stringify(repoRoot)}) — an unsubstituted "<…>" placeholder would otherwise reach the manifest`
+  } else if (!manifest) {
+    error = 'manifest is required — it is the path of manifest.py'
+  } else if (!manifest.startsWith('/')) {
+    error = `manifest must be an absolute path (got ${JSON.stringify(manifest)}) — it is interpolated into the manifest command`
   } else if (!scriptsDir) {
-    error = 'scriptsDir is required — it locates manifest.py'
+    error = 'scriptsDir is required — it locates history.py'
   } else if (!scriptsDir.startsWith('/')) {
-    error = `scriptsDir must be an absolute path (got ${JSON.stringify(scriptsDir)}) — it is interpolated into the manifest command`
+    error = `scriptsDir must be an absolute path (got ${JSON.stringify(scriptsDir)}) — it is interpolated into the history commands`
   } else if (parsed.standardFiles !== undefined && !Array.isArray(parsed.standardFiles)) {
     error = `standardFiles must be an array of absolute paths (got ${JSON.stringify(parsed.standardFiles)})`
   } else if (!standardFiles.length) {
@@ -128,6 +133,7 @@ function normalizeArgs(rawArgs) {
 
   return {
     repoRoot,
+    manifest,
     scriptsDir,
     // On every read-review agent's read list: a review agent is spawned with paths and never
     // loads the skill, so each file of the standard has to be passed explicitly.
@@ -516,7 +522,7 @@ if (typeof agent === 'function') {
     return { error: cfg.error, got: { type: typeof args, keys: cfg.receivedKeys, repoRoot: cfg.repoRoot } }
   }
 
-  const { repoRoot, scriptsDir, standardFiles, level, levelConfig, scratchDir } = cfg
+  const { repoRoot, manifest: manifestScript, scriptsDir, standardFiles, level, levelConfig, scratchDir } = cfg
 
   // ── Manifest (deterministic facts)
 
@@ -546,7 +552,7 @@ if (typeof agent === 'function') {
   // --brief: the agent's Bash tool returns only a preview of a large output, and the full
   // manifest of a 45-doc repo is 132KB. Relaying a preview is how two runs died here.
   const manifestRelay = await relayJson(
-    `python3 "${scriptsDir}/manifest.py" "${repoRoot}" --format=json --brief`,
+    `python3 "${manifestScript}" "${repoRoot}" --format=json --brief`,
     { label: 'manifest', phaseName: 'Manifest', check: checkManifest }
   )
   if (manifestRelay.error) {
