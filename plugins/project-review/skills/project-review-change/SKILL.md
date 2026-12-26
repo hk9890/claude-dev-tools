@@ -81,7 +81,7 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    - the settled-or-open vocabulary: `<SKILL_DIR>/../../references/decision-split.md`
    - the record check: `<SKILL_DIR>/../../libexec/manifest.py`
 
-   Run `ls` on all three. Never `find` the plugin and never improvise either path: where a
+   Run `ls` on all three. Never `find` the plugin and never improvise a path: where a
    file is missing, stop and say the install is broken.
 
    Where the file list holds a path under `docs/decisions/`, run the record check over
