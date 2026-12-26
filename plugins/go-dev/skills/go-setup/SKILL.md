@@ -12,17 +12,17 @@ argument-hint: "[tools|lint|tests|ci|release|all]"
 
 | Area | Rules | Templates | Targets |
 |---|---|---|---|
-| tools | `go-mise`, `go-gate`, `go-fmt` | `mise.toml` | the mise config |
-| lint | `go-lint` | `golangci.yml` | the `.golangci.yml` the module reads (in `<module>` or a parent directory), else a new `<module>/.golangci.yml` |
-| tests | `go-tests` | the test tasks and the `CGO_ENABLED` of `[env]` of `mise.toml`, `run.build-tags` of `golangci.yml` | the mise config, the `.golangci.yml` the module reads, a rename of each tagged test file whose name does not end in `<tier>_test.go` |
-| ci | `go-ci`, `go-vuln` | `workflows/ci.yml`, `workflows/vuln.yml`, the `vuln` and `quality` tasks of `mise.toml` | `<repo>/.github/workflows/`, the mise config |
-| release | `go-release` | `goreleaser.yaml`, the `goreleaser` pin and `release:check` task of `mise.toml` | `<module>/.goreleaser.yaml`, the mise config |
+| tools | `go-mise`, `go-gate`, `go-fmt` | `.mise.toml` | the mise config |
+| lint | `go-lint` | `.golangci.yml` | the `.golangci.yml` the module reads (in `<module>` or a parent directory), else a new `<module>/.golangci.yml` |
+| tests | `go-tests` | the test tasks and the `CGO_ENABLED` of `[env]` of `.mise.toml`, `run.build-tags` of `.golangci.yml` | the mise config, the `.golangci.yml` the module reads, a rename of each tagged test file whose name does not end in `<tier>_test.go` |
+| ci | `go-ci`, `go-vuln` | `.github/workflows/ci.yml`, `.github/workflows/vuln.yml`, the `vuln` and `quality` tasks of `.mise.toml` | `<repo>/.github/workflows/`, the mise config |
+| release | `go-release` | `.goreleaser.yaml`, the `goreleaser` pin and `release:check` task of `.mise.toml` | `<module>/.goreleaser.yaml`, the mise config |
 
 The mise config is the one the standard names for `<module>`, else a new `<module>/.mise.toml`. mise runs a task in its config root: the directory of the config file, or for `.config/mise.toml` the directory that holds `.config/`. Where that root is a parent directory of `<module>`, each task this run writes there gets `dir = "{{config_root}}/<path>"`, with `<path>` the path of `<module>` under that root, and the plan names each `[env]` key this run writes there (`GOTOOLCHAIN`, `CGO_ENABLED`): it applies to every directory under that config.
 
 `all` takes every area. No area adds, removes or changes a depguard rule or path of `go-arch`: they are the project's own, in `.golangci.yml`. A `desc` or allow-list comment that step 4 offers to rewrite is no rule change.
 
-The standard is `<base directory for this skill>/../../references/standard.md`. The `../..` is the plugin-root layout: `go-standard` reads the same file. The templates are in `<base directory for this skill>/assets/`. Where a file is missing, stop and tell the user that the go-dev install is broken.
+The standard is `<base directory for this skill>/../../references/standard.md`. The `../..` is the plugin-root layout: `go-standard` reads the same file. The templates are in `<base directory for this skill>/assets/`, each at the path it takes in a new project; all are dotfiles, so list them with `ls -A`. Where a file is missing, stop and tell the user that the go-dev install is broken.
 
 ## 1. Check the tools
 
