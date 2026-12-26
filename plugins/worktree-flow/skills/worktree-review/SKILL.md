@@ -17,6 +17,8 @@ Run it in a session that has the Agent tool, which a subagent can lack, one PR a
 
 ## 1. Check the PR
 
+**No review needed** — a Dependabot PR with no commit by anyone else (author `app/dependabot`), and a PR that changes only version files for a release bump, merge without a review: report that and stop, unless the user typed this call, asks for the review or answers one, or the project's rules require it.
+
 Stop and report at the first failure:
 
 - `gh auth status` succeeds.
@@ -24,13 +26,11 @@ Stop and report at the first failure:
 - `git rev-parse HEAD` equals its `headRefOid`, and `git status --porcelain` prints nothing: both reviews edit this tree. Where the head differs, name the way in: a worktree on the PR's branch (`gh pr checkout <pr-number>`).
 - `mergeStateStatus` is not `DIRTY`, and not `UNKNOWN` a minute later; else the base must come in first, by the project's method.
 
-**No review needed** — a Dependabot PR (author `app/dependabot`, with no commit by anyone else), and a PR that changes only version files for a release bump, merge without a review: report that and stop, unless the user asks for the review or the project's rules require it.
-
 **Reviewed already** — where `headRefOid` starts with the commit after `through` in the **Review** line of the body, and this session did not write that line outside a run of this skill, do the **Threads** review of step 3, and where it changed the tree the rest of step 3 and step 4, then go to step 5, unless that line records the rules review as skipped and `project-review:project-review-change` is in your available skills: run step 2, then the **Rules** review of step 3, where it applied a fix the **Code** review, and then the **Threads** review.
 
 **New commits only** — where the user asks for only the commits after `through`, do the full run with `<through>...HEAD` in place of `<pr-number>` in both review calls, or `<merge commit>...HEAD` where each of them came after a merge of the base without hand edits. Where neither range holds exactly the new commits, review the whole PR and say so.
 
-Done when the checks hold and the run is known: the full review, the new commits only, the rules review with the threads, or the threads and the report.
+Done when no review is needed and the report says so, or when the checks hold and the run is known: the full review, the new commits only, the rules review with the threads, or the threads and the report.
 
 ## 2. Gates
 

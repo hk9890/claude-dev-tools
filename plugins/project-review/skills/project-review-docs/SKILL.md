@@ -108,7 +108,7 @@ workflow returns a structured report; relay it, then apply what the user approve
      not `HEAD`.
 
 5. Relay the report. The workflow returns `{ report: { verdict, headline, findings[], … }, sizes, growth_base, raw, … }`,
-   under `result` in its task output file — surface `.report`, and do not re-derive it beyond the code read below.
+   under `result` in its task output file — surface `.report`, and do not re-derive it beyond the search for answers below.
    `raw.not_reviewed` names any file no review agent reported back on; when it is
    non-empty, say which files went unreviewed, whatever the report says. Show `sizes` as a table:
    each file the standard gives a size limit, its bytes now and on `growth_base.date` (`bytes_then`,
@@ -139,25 +139,28 @@ workflow returns a structured report; relay it, then apply what the user approve
 
    Before you put an open finding to the user, look for its answer in the standard, the code,
    the git history (`git log -S '<text>'`) and this repository's old sessions (`*.jsonl` under
-   `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/`), in that order. Where one shows the answer,
+   `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/`, in the folders named after its path), in that
+   order. In a session, the user's words and the work count, never the findings of an earlier audit. Where one shows the answer,
    the finding is settled: move it to the settled batch with the source (`file:line`, commit or
-   session). So where a doc contradicts itself, another doc, a decision record or the code, and
-   a source shows that the present behavior is intended, the fix corrects the doc; and where a
-   decision record lacks its reason, the fix is the reason a source holds.
+   session). So where a doc contradicts itself, another doc or the code, and a source shows that
+   the present behavior is intended, or where it contradicts a decision record that the code
+   follows, the fix corrects the doc; and where a decision record lacks its reason, the fix is
+   the reason a source holds.
 
-   Ask the user, under **Needs you**, only:
+   Ask the user, under **Needs you**, only the following, the last three whatever a source shows:
    - a finding no source answers with certainty, and for which you have no recommendation
      you stand behind;
    - a decision record that gives no reason, where no source holds one: ask whether the record
      can go, and derive no reason yourself;
    - a real choice: security, data sent out, legal, product behavior, a public interface;
-   - a change to what a decision record decides, or a conflict between two records.
+   - a change to what a decision record decides, or a conflict between two records;
+   - the move of a personal file.
 
    Every other open finding is **Done on "go"**. Relay both lists as
    `<SKILL_DIR>/../../references/decision-split.md` says. "The docs audit" is what was reviewed.
 
-   Done when each open finding names the sources searched or the choice that makes it the
-   user's, the size table is shown and each file still over its limit after the cuts is
+   Done when each finding moved to the settled batch names its source, each open finding names
+   the sources searched or the choice that makes it the user's, the size table is shown and each file still over its limit after the cuts is
    named, every open item has been put to the user, and the settled batch has been named.
 
 6. Apply what the user approved. After the user's reply, call the Skill tool with

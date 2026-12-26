@@ -171,7 +171,7 @@ stays over it does so by a decision in `docs/DOCUMENTING.md` that names the file
 
 - **Audience**: AI agents, before any git operation — commit, branch, worktree, push, PR.
 - **Inside**: commit/branch/push/PR/review/merge expectations, and a link to the gates in `docs/TESTING.md`, which run before each push.
-- **Review step**: every PR is reviewed before it merges, except a Dependabot PR and a PR that changes only version files for a release bump. That default holds without a copy in the project, which states here only the step that applies `docs/REVIEWING.md`: a call of the review skill the project uses, or a review by hand. A project that differs from the default says so in the skip list of `docs/REVIEWING.md`, never here. Without the step the doc rule applies only when someone starts a review.
+- **Review step**: every PR is reviewed before it merges, except a Dependabot PR with no commit by anyone else and a PR that changes only version files for a release bump. That default holds without a copy in the project, which states here only the step that applies `docs/REVIEWING.md`: a call of the review skill the project uses, or a review by hand. A project that differs from the default says so in the skip list of `docs/REVIEWING.md`, never here. Without the step the doc rule applies only when someone starts a review.
 - **Not inside**: build/test command reference (→`docs/CODING.md`/`docs/TESTING.md`), usage, architecture.
 - **Size**: at most 3000 bytes.
 - Example: [../examples/docs/CHANGE-WORKFLOW.md](../examples/docs/CHANGE-WORKFLOW.md)
