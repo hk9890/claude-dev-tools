@@ -70,8 +70,8 @@ function movesFocus(command: string) {
 }
 
 // The mode's own question, which the mod may answer; one from a rule, a hook or a setting of the
-// user stays theirs.
-const isModeAsk = (verdict: ToolCheckResult) => verdict.decision === 'ask' && !verdict.rule && !verdict.hook && !verdict.setting
+// user, or from another mod, stays.
+const isModeAsk = (verdict: ToolCheckResult) => verdict.decision === 'ask' && !verdict.rule && !verdict.hook && !verdict.setting && !verdict.plugin
 
 export const register: Register = on => {
   // No .catch: where the guard fails, the engine skips it, so the command runs, and reports the failure.
@@ -85,12 +85,13 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // The skill's allowed-tools make the engine ask before it loads the skill, and in the default
-  // mode of a headless run nobody can answer, so the skill never loads.
+  // The skill's allowed-tools make the engine ask before it loads the skill. Where nobody can answer,
+  // in a headless run, the skill never loads. Where somebody can (`approver`), the question is theirs:
+  // the load approves commands that prompt other agents.
   on('tool.check', { tool: 'Skill' }, async ($, e, next) => {
     const verdict = await next(e)
     const { skill } = e.input as { skill?: string }
 
-    return isModeAsk(verdict) && skill === 'revier:revier' ? { decision: 'allow' } : verdict
+    return isModeAsk(verdict) && !e.approver && skill === 'revier:revier' ? { decision: 'allow' } : verdict
   }).catch(($, e, next) => next(e))
 }

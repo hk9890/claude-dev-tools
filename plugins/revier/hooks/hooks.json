@@ -1,4 +1,4 @@
 {
-  "description": "Denies the revier commands that open, raise or close a window, so the user's focus stays where it is, and lets the revier skill load without a permission prompt",
+  "description": "Denies the revier commands that open, raise or close a window, so the user's focus stays where it is, and lets the revier skill load in a headless run, where nobody can answer the permission prompt",
   "modules": ["./register.ts"]
 }
