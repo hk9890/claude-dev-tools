@@ -2,8 +2,8 @@
 # test-list-shell-scripts.sh — pin scripts/list-shell-scripts.sh's coverage against drift.
 #
 # `mise run lint` and the CI shellcheck job both depend on this list. It must keep
-# catching extensionless shell scripts under a plugin's libexec/ without pulling in non-shell
-# libexec/ scripts, such as a Node script.
+# catching extensionless shell scripts under a plugin's libexec/ and the repo-level scripts/
+# without pulling in non-shell scripts beside them, such as a Node script.
 # The fixture case runs against a throwaway repository.
 set -uo pipefail
 
@@ -22,16 +22,18 @@ output="$(cd "$REPO_ROOT" && bash "$SCRIPT")"
 
 FIXTURE="$(mktemp -d)"
 trap 'rm -rf "$FIXTURE"' EXIT
-mkdir -p "$FIXTURE/plugins/demo/libexec"
+mkdir -p "$FIXTURE/plugins/demo/libexec" "$FIXTURE/scripts"
 printf '#!/usr/bin/env bash\necho hi\n' > "$FIXTURE/plugins/demo/libexec/tool"
 printf '#!/usr/bin/env node\n' > "$FIXTURE/plugins/demo/libexec/server"
+printf '#!/usr/bin/env bash\necho hi\n' > "$FIXTURE/scripts/launcher"
+printf '#!/usr/bin/env python3\n' > "$FIXTURE/scripts/report"
 git -C "$FIXTURE" init -q && git -C "$FIXTURE" add -A
 fixture_output="$(cd "$FIXTURE" && bash "$SCRIPT")"
 
-if [[ "$fixture_output" == "plugins/demo/libexec/tool" ]]; then
-  ok "extensionless bash script under a plugin libexec/ is included, a node one beside it is not"
+if [[ "$fixture_output" == $'plugins/demo/libexec/tool\nscripts/launcher' ]]; then
+  ok "extensionless bash scripts under a plugin libexec/ and scripts/ are included, a node and a python one are not"
 else
-  fail "fixture: expected plugins/demo/libexec/tool alone, got: $fixture_output"
+  fail "fixture: expected plugins/demo/libexec/tool and scripts/launcher alone, got: $fixture_output"
 fi
 
 if grep -qF "tests/run-all.sh" <<<"$output"; then
