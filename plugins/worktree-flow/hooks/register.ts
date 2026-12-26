@@ -1,3 +1,14 @@
+// Check by hand (docs/RUNNING.md has the launch): use `--plugin-dir <repo root>/plugins/worktree-flow`,
+// `--permission-mode bypassPermissions` and `--output-format stream-json --verbose`. In the
+// default mode the permission layer stops step 3 with `This command requires approval`.
+//   1. Make two throwaway repositories (`git init` in the scratchpad, with one commit each) and
+//      run from the first, so a guard that fails adds nothing to this one.
+//   2. Ask for `git worktree add ../x`: its `tool_result` starts with DENY_REASON.
+//   3. Ask for `git -C <absolute path of the second repository> worktree add wt -b <branch>`: its
+//      result holds `Preparing worktree`.
+//   4. Remove it: `git -C <the second repository> worktree remove wt`, then
+//      `git -C <the second repository> branch -D <branch>`.
+
 import type { Register } from 'claude-code'
 
 const DENY_REASON =

@@ -1,3 +1,7 @@
+// Check by hand (docs/RUNNING.md has the launch): `claude -p "/tasks-board" --plugin-dir
+// plugins/tasks` prints the board as text, because no pane can draw under `-p`: a first line
+// `tasks: In progress (N)`, then the `Ready` and `Blocked` groups.
+
 import { atom, read, update } from 'claude-code'
 import type { Elements, EngineInterface, Register } from 'claude-code'
 

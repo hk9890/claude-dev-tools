@@ -1,3 +1,7 @@
+// Check by hand (docs/RUNNING.md has the launch): with `--permission-mode default` and
+// `--output-format stream-json --verbose`, ask it to load the `tui-dev:tui-drive` skill and quote its
+// `Wrapper:` line. The answer holds the path, and the result event lists no `permission_denials`.
+
 import type { Register, ToolCheckResult } from 'claude-code'
 
 // The mode's own question, which the mod may answer; one from a rule, a hook or a setting of the

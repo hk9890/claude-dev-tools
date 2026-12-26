@@ -1,3 +1,8 @@
+// Check by hand (docs/RUNNING.md has the launch): send any prompt and find
+// `$.process.spawn (keep-awake-linux): systemd-inhibit` in the debug file.
+// `claude -p "/keep-awake-info" --plugin-dir plugins/keep-awake-linux` lists the blocks of the
+// other sessions alone: a command starts no turn, so that run holds none.
+
 import { atom, read, update } from 'claude-code'
 import type {
   EngineInterface,

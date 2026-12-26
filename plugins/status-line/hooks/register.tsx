@@ -1,3 +1,8 @@
+// Check by hand (docs/RUNNING.md has the launch): start it in tmux at `-x 160`. Under the prompt, row 1
+// ends with the first 8 characters of the session id and row 2 starts with the model; `Cache` and
+// `Turn` show `--` until the first answer, and no field moves when a value changes.
+// `tmux resize-window -t mod -x 80` drops the session id, the meters and the labels.
+
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionUsage } from 'claude-code'
 
