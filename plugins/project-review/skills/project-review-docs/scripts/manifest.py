@@ -33,7 +33,7 @@ What is NOT a fact and is deliberately absent: any judgment about whether a doc'
 content is accurate, belongs where it sits, or is well-written. That is the
 workflow's per-file reading agents. Scripts do facts; agents do judgment.
 
-Exits 0 on success, 1 on bad invocation. Never non-zero for doc problems — this
+Exits 0 on success, 2 on bad invocation. Never non-zero for doc problems — this
 is an inventory, not a gate.
 """
 
