@@ -52,9 +52,9 @@ const CHANGES_NO_WINDOW = /\s(?:--dry-run|--help|-h)(?![\w=-])/
 // `agent new` alone has `--no-focus`: with it the tab opens and nothing is focused or raised.
 const OPENS_UNFOCUSED = new RegExp(String.raw`^${REVIER}agent\s+new\s(?:.*\s)?--no-focus(?![\w=-])`)
 
-// Without `--force`, `agent close` refuses an agent that works or waits for an answer. So it runs with
-// one full address, its machine too, written out, and nothing after it: no flag can hide in a quote or a
-// variable.
+// Without `--force`, `agent close` refuses an agent that revier sees work or wait for an answer; one of
+// status `unknown` it closes. So it runs with one full address, its machine too, written out, and
+// nothing after it: no flag can hide in a quote or a variable.
 const NAME = String.raw`\w[\w.@+-]*`
 const CLOSES_ONE_AGENT = new RegExp(String.raw`^revier\s+(?:--on\s+${NAME}\s+)?agent\s+close\s+${NAME}:${NAME}:${NAME}\s*$`)
 
@@ -63,8 +63,9 @@ const ADDS_ARGUMENTS = /\bxargs\s/
 
 // A line that ends in `\` continues on the next. A double-quoted string still runs its command
 // substitutions, so it stays from the first one on. Its escaped characters are masked first: an
-// escaped `$(` or backtick is text and starts none. The mask is quotes, not spaces, so an escaped
-// `\-\-force` stays visible after an address.
+// escaped `$(` or backtick is text and starts none. The mask is quotes, so an escaped `\-\-force`
+// stays visible after an address; it is spaces for a `\"`, which in backticks quotes a word, and for a
+// continued line.
 function runnable(command: string) {
   return command.replace(HEREDOC_BODY, '$1').replace(NOT_RUN, text => {
     if (text.startsWith('\\')) {
@@ -79,7 +80,7 @@ function runnable(command: string) {
       return QUOTED
     }
 
-    const unescaped = text.replace(ESCAPED, escaped => (escaped.endsWith('\n') ? '  ' : '""'))
+    const unescaped = text.replace(ESCAPED, escaped => (/[\n"]$/.test(escaped) ? '  ' : '""'))
     const substitution = unescaped.search(SUBSTITUTION)
 
     return substitution < 0 ? QUOTED : unescaped.slice(substitution)

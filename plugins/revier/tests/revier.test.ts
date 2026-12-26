@@ -121,6 +121,8 @@ const DENIED = [
   'revier --on $machine agent close api:home:t5',
   'revier --on "$machine" agent close api:home:t5',
   'revier --on $(hostname) agent close api:home:t5',
+  'echo "`timeout \\"30\\" revier open demo`"',
+  'echo "`revier agent close api:home:t5 \\"--force\\"`"',
   'revier --on box agent focus api:home:t5',
   'revier tab close --panel 3',
   'revier panel close --panel 3',
