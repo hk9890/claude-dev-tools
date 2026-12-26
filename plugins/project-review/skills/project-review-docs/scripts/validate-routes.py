@@ -13,7 +13,7 @@ Usage:
     validate-routes.py <repo-root> --include-plugins
     validate-routes.py <repo-root> [--include-docs] [--include-plugins] [--json]
 
-Exits 0 if all references resolve, non-zero if any are unresolved.
+Exits 0 if all references resolve, 1 if any are unresolved, 2 on wrong arguments.
 
 Reference types detected:
   - @path/to/file  import directives (first non-whitespace char is @, outside fenced
@@ -425,7 +425,7 @@ def main():
             output_json = True
         elif arg.startswith("--"):
             print(f"Unknown option: {arg}", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
         else:
             positional.append(arg)
 
@@ -435,13 +435,13 @@ def main():
             f"[--include-docs] [--include-plugins] [--json]",
             file=sys.stderr,
         )
-        sys.exit(1)
+        sys.exit(2)
 
     repo_root = positional[0]
 
     if not os.path.isdir(repo_root):
         print(f"Error: {repo_root!r} is not a directory", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
     unresolved, checked = validate(
         repo_root, include_docs=include_docs, include_plugins=include_plugins

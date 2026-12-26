@@ -73,8 +73,9 @@ probe=$(tmpdir) || { printf 'FAIL: mktemp -d unavailable — fixtures cannot be 
 rmdir "$probe"
 
 # 1. bad invocation
-test_no_args()  { assert_exit "no-args: exit 1" 1 "$SCRIPT"; }
-test_bad_dir()  { assert_exit "bad-dir: exit 1" 1 "$SCRIPT" /nonexistent/xyz; }
+test_no_args()  { assert_exit "no-args: exit 2" 2 "$SCRIPT"; }
+test_bad_dir()  { assert_exit "bad-dir: exit 2" 2 "$SCRIPT" /nonexistent/xyz; }
+test_unknown_option() { assert_exit "unknown-option: exit 2" 2 "$SCRIPT" . --nope; }
 
 # 2. valid JSON
 test_valid_json() {
@@ -530,6 +531,7 @@ test_no_git() {
 
 test_no_args
 test_bad_dir
+test_unknown_option
 test_valid_json
 test_metrics
 test_classification

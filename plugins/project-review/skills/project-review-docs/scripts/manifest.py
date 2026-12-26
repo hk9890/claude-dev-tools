@@ -665,7 +665,7 @@ def main():
             return
         elif a.startswith("--"):
             print(f"Unknown option: {a}", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
         else:
             positional.append(a)
     if not positional:
@@ -673,11 +673,11 @@ def main():
             f"Usage: {os.path.basename(sys.argv[0])} <repo-root> [--format=json|text] [--brief]",
             file=sys.stderr,
         )
-        sys.exit(1)
+        sys.exit(2)
     repo_root = positional[0]
     if not os.path.isdir(repo_root):
         print(f"Error: {repo_root!r} is not a directory", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     data = build(repo_root)
     if fmt == "text":
         print(format_text(data))

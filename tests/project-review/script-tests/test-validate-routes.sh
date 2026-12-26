@@ -15,7 +15,7 @@
 #   - pass: --include-docs extends validation to docs/*.md and docs/decisions/*.md
 #   - pass: --include-plugins extends validation to plugins/**/*.md
 #   - scope: a directory link (no anchor) resolves in plugins/ but is flagged in steering/docs
-#   - misc: no args → exit 1; bad dir → exit 1
+#   - misc: no args, bad dir, unknown option → exit 2
 set -uo pipefail
 
 REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
@@ -88,14 +88,15 @@ rmdir "$probe"
 
 # ── test cases ────────────────────────────────────────────────────────────────
 
-# 1. No args → exit 1
+# 1. No args or an unknown option → exit 2
 test_no_args() {
-  assert_exit "no-args: exit 1" 1 python3 "$SCRIPT"
+  assert_exit "no-args: exit 2" 2 python3 "$SCRIPT"
+  assert_exit "unknown-option: exit 2" 2 python3 "$SCRIPT" . --nope
 }
 
-# 2. Non-existent directory → exit 1
+# 2. Non-existent directory → exit 2
 test_bad_dir() {
-  assert_exit "bad-dir: exit 1" 1 python3 "$SCRIPT" /nonexistent/path/xyz99
+  assert_exit "bad-dir: exit 2" 2 python3 "$SCRIPT" /nonexistent/path/xyz99
 }
 
 # 3. @AGENTS.md in CLAUDE.md resolves cleanly → exit 0
