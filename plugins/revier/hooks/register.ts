@@ -1,4 +1,4 @@
-import type { Register } from 'claude-code'
+import type { Register, ToolCheckResult } from 'claude-code'
 
 const DENY_REASON =
   'This revier command opens, raises or closes a window or an agent tab the user may be typing in: give the user the exact command to run, unless the project documents a run that moves no window. With --dry-run or --help it runs here.'
@@ -69,8 +69,12 @@ function movesFocus(command: string) {
   return runs.some(run => !CHANGES_NO_WINDOW.test(run) && !OPENS_UNFOCUSED.test(run))
 }
 
-// No .catch: where the guard fails, the engine skips it, so the command runs, and reports the failure.
+// The mode's own question, which the mod may answer; one from a rule, a hook or a setting of the
+// user stays theirs.
+const isModeAsk = (verdict: ToolCheckResult) => verdict.decision === 'ask' && !verdict.rule && !verdict.hook && !verdict.setting
+
 export const register: Register = on => {
+  // No .catch: where the guard fails, the engine skips it, so the command runs, and reports the failure.
   on('tool.call', { tool: ['Bash', 'Monitor'] }, ($, e, next) => {
     if (movesFocus(e.command ?? '')) {
       $.ui.toast('blocked a revier command that is the user\'s to run')
@@ -80,4 +84,13 @@ export const register: Register = on => {
 
     return next(e)
   })
+
+  // The skill's allowed-tools make the engine ask before it loads the skill, and in the default
+  // mode of a headless run nobody can answer, so the skill never loads.
+  on('tool.check', { tool: 'Skill' }, async ($, e, next) => {
+    const verdict = await next(e)
+    const { skill } = e.input as { skill?: string }
+
+    return isModeAsk(verdict) && skill === 'revier:revier' ? { decision: 'allow' } : verdict
+  }).catch(($, e, next) => next(e))
 }

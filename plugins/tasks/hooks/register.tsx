@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { Elements, EngineInterface, Register } from 'claude-code'
+import type { Elements, EngineInterface, Register, ToolCheckResult } from 'claude-code'
 
 import type { TasksBoard, TasksIssue } from '../types'
 
@@ -93,6 +93,10 @@ async function hasPaneSurface($: EngineInterface) {
   return (await $.session.surfaces()).some(surface => surface === 'terminal' || surface === 'desktop')
 }
 
+// The mode's own question, which the mod may answer; one from a rule, a hook or a setting of the
+// user stays theirs.
+const isModeAsk = (verdict: ToolCheckResult) => verdict.decision === 'ask' && !verdict.rule && !verdict.hook && !verdict.setting
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -136,4 +140,13 @@ export const register: Register = on => {
       </Box>
     )
   })
+
+  // The skill's allowed-tools make the engine ask before it loads the skill, and in the default
+  // mode of a headless run nobody can answer, so the skill never loads.
+  on('tool.check', { tool: 'Skill' }, async ($, e, next) => {
+    const verdict = await next(e)
+    const { skill } = e.input as { skill?: string }
+
+    return isModeAsk(verdict) && skill === 'tasks:tasks-core' ? { decision: 'allow' } : verdict
+  }).catch(($, e, next) => next(e))
 }
