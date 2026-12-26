@@ -1,6 +1,6 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
-import type { On, SessionUsage } from 'claude-code'
+import type { On, SessionUsage, VcsDetectResult } from 'claude-code'
 
 import { duration, githubRepo, modelName, shortDir, tokens } from '../hooks/register'
 import type { StatusPlace, StatusTurn, StatusUsage } from '../types'
@@ -247,4 +247,176 @@ test('the helpers format as the starship line did', () => {
   expect(githubRepo('ssh://git@github.com/hk9890/claude-dev-tools.git')).toBe('https://github.com/hk9890/claude-dev-tools')
   expect(githubRepo('git@gitlab.com:hk9890/claude-dev-tools.git')).toBeNull()
   expect(githubRepo(null)).toBeNull()
+})
+
+const HOME = '/home/hans'
+const USAGE_SCRIPT = `${HOME}/.claude/scripts/usage-limits`
+const TERMINAL = { cwd: PLACE.path, surface: 'terminal', isInteractive: true } as const
+
+const COPY: VcsDetectResult = {
+  vcs: 'git',
+  root: PLACE.path,
+  mainRoot: PLACE.path,
+  revision: 'b11a9db5',
+  branch: 'feat/status-line',
+  defaultBranch: 'master',
+  remote: 'git@github.com:hk9890/claude-dev-tools.git',
+}
+
+type Outside = {
+  env?: Record<string, string>
+  files?: Record<string, string>
+  script?: { exitCode?: number; stdout: string }
+  detect?: () => VcsDetectResult | Promise<VcsDetectResult>
+}
+
+// Stands for what the readers ask: the environment, the files, the usage script and git. The state
+// starts empty, so the row shows only what the mod read. The session has its own weekly window, 42%.
+function outside(on: On, { env = {}, files = { '/etc/hostname': 'hako-workstation\n' }, script, detect = () => COPY }: Outside = {}) {
+  const seen = { ran: [] as string[][] }
+
+  mock.env(on, { HOME, ...env })
+  on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('session.cwd', () => ({ value: PLACE.path }))
+  on('session.machine', () => ({ value: { sysname: 'Darwin', release: '25.0.0', machine: 'arm64', packageManagers: [], runtimes: [] } }))
+  on('session.id', () => ({ value: 'f7deedee-56fb-4eb1-8161-c21ba9b32916' }))
+  on('session.model', () => ({ value: 'claude-opus-5-5[1m]' }))
+  on('session.usage', () => ({ value: { ...LIVE, rateLimits: [{ kind: 'seven_day', percentUsed: 42.7 }] } as SessionUsage }))
+  on('settings.read', () => ({ value: {} }))
+  on('ui.log', () => ({ value: undefined }))
+  on('fs.read', ($, e) => {
+    const text = files[e.path]
+
+    return text === undefined ? { deny: `ENOENT: ${e.path}` } : { value: text }
+  })
+  on('process.run', ($, e) => {
+    seen.ran.push([...e.argv])
+
+    return script === undefined
+      ? { deny: `ENOENT: ${e.argv[0]}` }
+      : { value: { exitCode: 0, stderr: '', isStdoutTruncated: false, isStderrTruncated: false, ...script } }
+  })
+  on('vcs.detect', () => detect())
+  on('vcs.status', () => ({ changes: [{ path: 'README.md', state: 'modified' }], unpublished: 0 }))
+
+  return { seen, clock: mock.clock(on, { now: NOW }) }
+}
+
+const USAGE_ANSWERS = [
+  { name: 'a limit', script: { stdout: '{"limits":[{"kind":"window","used_pct":17.9}]}' }, shown: '17%' },
+  { name: 'a stale reading', script: { stdout: '{"stale":true,"limits":[{"kind":"window","used_pct":17}]}' }, shown: '?' },
+  { name: 'a spend limit', script: { stdout: '{"limits":[{"kind":"spend","used":12.7,"limit":100}]}' }, shown: '$12/$100' },
+  { name: 'a script that exits 1', script: { exitCode: 1, stdout: '{"limits":[{"kind":"window","used_pct":17}]}' }, shown: '42%' },
+  { name: 'a script that prints invalid JSON', script: { stdout: 'curl: (6)' }, shown: '42%' },
+  { name: 'no script', script: undefined, shown: '42%' },
+]
+
+for (const { name, script, shown } of USAGE_ANSWERS) {
+  test(`the usage of ${name} shows as ${shown}`, async ($, on) => {
+    const { seen, clock } = outside(on, { script })
+
+    await $.session.start(TERMINAL)
+    await clock.settle()
+    const [, session] = await rowTexts($, 160)
+
+    expect(seen.ran).toEqual([[USAGE_SCRIPT]])
+    expect(session).toMatch(new RegExp(`usage ━+ ${shown.replace(/[?$]/g, '\\$&')} `))
+  })
+}
+
+for (const limit of ['{"kind":"window"}', '{"kind":"window","used_pct":null}']) {
+  test(`a limit with no used_pct shows the placeholder, not 0%: ${limit}`, async ($, on) => {
+    const { clock } = outside(on, { script: { stdout: `{"limits":[${limit}]}` } })
+
+    await $.session.start(TERMINAL)
+    await clock.settle()
+    const [, session] = await rowTexts($, 160)
+
+    expect(session).toMatch(/usage ━+ -- /)
+  })
+}
+
+for (const [configDir, path] of [
+  ['', USAGE_SCRIPT],
+  ['/etc/claude', '/etc/claude/scripts/usage-limits'],
+] as const) {
+  test(`CLAUDE_CONFIG_DIR '${configDir}' runs ${path}`, async ($, on) => {
+    const { seen, clock } = outside(on, { env: { CLAUDE_CONFIG_DIR: configDir } })
+
+    await $.session.start(TERMINAL)
+    await clock.settle()
+
+    expect(seen.ran).toEqual([[path]])
+  })
+}
+
+test('row 1 shows the host and the branch it read, red where the default branch has changes', async ($, on) => {
+  const { clock } = outside(on, { detect: () => ({ ...COPY, branch: 'master' }) })
+
+  await $.session.start(TERMINAL)
+  await clock.settle()
+  const ui = await $.ui.mount(statusLine(160))
+  const branch = await ui.find({ type: 'Link', text: 'master' })
+  const [run] = await ui.findAll({ type: 'Text', text: /^\S+  master / })
+  await ui.unmount()
+
+  expect(branch?.props.href).toBe('https://github.com/hk9890/claude-dev-tools')
+  expect(run?.props.color).toBe('#f38ba8')
+})
+
+test('a git read that fails keeps the host and the folder of row 1', async ($, on) => {
+  const { clock } = outside(on, {
+    detect: () => {
+      throw new Error('git is not on PATH')
+    },
+  })
+
+  await $.session.start(TERMINAL)
+  await clock.settle()
+  const [place] = await rowTexts($, 160)
+
+  expect(place).toContain('hako-workstation')
+  expect(place).toContain('…/github/claude-dev-tools')
+})
+
+test('without /etc/hostname and /etc/os-release the environment and the system name the host', async ($, on) => {
+  const { clock } = outside(on, { files: {}, env: { HOSTNAME: 'macbook' } })
+
+  await $.session.start(TERMINAL)
+  await clock.settle()
+  const [place] = await rowTexts($, 160)
+
+  expect(place).toStartWith('\uE61F  macbook')
+})
+
+test('a load asked for during a load runs once more after it, and its reading shows', async ($, on) => {
+  const branches = ['old', 'new']
+  const asked: string[] = []
+  let release = () => {}
+  const held = new Promise<void>(resolve => {
+    release = resolve
+  })
+  const { clock } = outside(on, {
+    detect: async () => {
+      const branch = branches[asked.length] ?? 'extra'
+      asked.push(branch)
+      await held
+
+      return { ...COPY, branch }
+    },
+  })
+  on('tool.call', () => ({ result: 'ok' }))
+
+  await $.session.start(TERMINAL)
+  await clock.settle()
+  await $.tool.call({ tool: 'Bash', command: 'git switch new' })
+  await $.tool.call({ tool: 'Bash', command: 'true' })
+  expect(asked).toEqual(['old'])
+
+  release()
+  await clock.settle()
+  const [place] = await rowTexts($, 160)
+
+  expect(asked).toEqual(['old', 'new'])
+  expect(place).toMatch(/ new /)
 })
