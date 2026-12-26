@@ -77,8 +77,10 @@ file to another is `open` whatever its grade: where content lives is the user's 
 
 Walk the documents for duties deliberately. A duty is discharged somewhere the subject
 does not touch, so nothing in the code under review points at it — this is the half a
-general code review cannot see, and it is not found by waiting to trip over it. A document
-sentence that the subject makes false is an unfinished duty too: its quote is that sentence.
+general code review cannot see, and it is not found by waiting to trip over it. Where the
+subject is a change, a sentence of any document, the README and run docs included, that says
+what the project does and that the change makes false is an unfinished duty too: its quote is
+that sentence. A sentence that states a rule stays a rule the change breaks.
 
 A broken rule is **mechanical** where a fixed pattern, a banned API, an import shape or a
 file location decides it. Where no linter rule, test, pre-commit hook or CI job of the

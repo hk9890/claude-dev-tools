@@ -675,13 +675,13 @@ if (typeof agent === 'function') {
     `API or a name people type, builds a check the project does not have yet (each "CHECK TO BUILD:" sentence of a finding is an action of its own), picks one convention over another the repo also uses, trades one cost against another, ` +
     `or is large enough that "not now" is a real answer. A proven bug with one obvious fix is settled: asking about ` +
     `it wastes the developer's attention. An action is open where a finding it names is marked plausible, or where ` +
-    `a competent person could answer it differently. Before you tag an action about what the product does as open, search the ` +
-    `project's docs, the user guide included, for that behaviour: where one states it, quote the line in \`question\` and ` +
-    `recommend the option that agrees with it, or tag the action settled where the code alone is wrong. For every OPEN action also fill \`question\` (what is being decided, in ` +
+    `a competent person could answer it differently. For every OPEN action also fill \`question\` (what is being decided, in ` +
     `ASD-STE100 Simplified Technical English — one idea per sentence, every identifier and abbreviation expanded — so ` +
     `a reader outside this review understands it), \`options\` (the real ` +
     `alternatives, including "leave it as is" wherever that is one), and \`recommendation\` (which option you would ` +
-    `pick and the tradeoff that decided it).\n` +
+    `pick and the tradeoff that decided it). For an OPEN action about what the product does, search the project's docs, ` +
+    `the user guide included, for that behaviour first: where one states it, quote the line in \`question\`, and recommend ` +
+    `the option that agrees with it unless the git history shows that the code changed on purpose.\n` +
     `6. Carry the architecture dimension's candidates into architecture_candidates, ordered by what you would tackle ` +
     `first. A candidate is a proposal built ON TOP OF findings, and it was generated BEFORE any of them were ` +
     `challenged — so re-check each one against the findings that actually survived. Drop a candidate whose supporting ` +
