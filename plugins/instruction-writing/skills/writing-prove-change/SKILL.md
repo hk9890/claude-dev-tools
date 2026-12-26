@@ -84,11 +84,11 @@ in copies of the repository and leaves the repository itself as it is.
 
    Done when the user named the ids to test.
 
-5. **Start the test.** What it costs and risks:
+5. **Start the test.** What it costs and risks; without `audit`, the description gave the
+   user the total, so start:
    - The cost: each task runs 3 times in the old copy and 3 times in the new, in sessions of
-     at most 3 USD and 15 minutes, up to 12 at the same time. Without `audit`, 3 tasks: 18
-     sessions, at most 54 USD. With `audit`, 1 task for each picked id: 6 sessions, at most
-     18 USD. The agents that choose the tasks and grade the runs come on top.
+     at most 3 USD and 15 minutes, up to 12 at the same time. Without `audit`, 3 tasks. With
+     `audit`, 1 task for each picked id, so 6 sessions and at most 18 USD for each. The agents that choose the tasks and grade the runs come on top.
    - The risk: the sessions are headless and run with all permissions and the user's own
      settings and logins. A push to `origin` cannot work in a copy; only the instruction each
      session gets stops any other change outside it, such as a pull request, a deploy or an
