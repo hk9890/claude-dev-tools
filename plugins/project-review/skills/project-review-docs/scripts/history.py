@@ -28,8 +28,8 @@ decides intent would quietly decide the stage's findings too.
 `labels-*.json` back into the same directory. `evidence` then reads those labels and
 does every remaining mechanical step, so the model between them only ever labels.
 
-Exits 0 on success, 1 on bad invocation. Never non-zero for a repository with no
-history — an empty result is an answer, not a failure.
+Exits 0 on success, 2 on bad arguments, 1 where the repo root is not a directory. Never
+non-zero for a repository with no history — an empty result is an answer, not a failure.
 """
 
 import argparse
@@ -64,12 +64,15 @@ USE_CASE_DOCS = {
 # signal of intent a user turn carries.
 STRIP_BLOCKS = [
     "system-reminder", "local-command-stdout", "local-command-stderr",
-    "local-command-caveat", "bash-stdout", "bash-stderr", "attachment",
+    "local-command-caveat", "bash-input", "bash-stdout", "bash-stderr", "attachment",
     "command-message", "user-prompt-submit-hook", "task-notification",
 ]
 
 _STRIP_RE = re.compile(
     r"<(" + "|".join(STRIP_BLOCKS) + r")>.*?</\1>", re.DOTALL)
+
+# How a compaction summary starts: the harness writes it as a user record.
+CONTINUED = "This session is being continued from a previous conversation"
 
 WRITE_TOOLS = {"Edit", "Write", "NotebookEdit"}
 READ_TOOLS = {"Read"}
@@ -178,7 +181,7 @@ def session_files(repo_root, projects_dir, limit):
 # ---------------------------------------------------------------------------
 
 def iter_records(path):
-    """Yield (line_index, record) for every parseable JSON line."""
+    """Yield (line_index, record) for every line that holds a JSON object."""
     try:
         with open(path, "r", errors="replace") as fh:
             for i, line in enumerate(fh):
@@ -186,9 +189,11 @@ def iter_records(path):
                 if not line:
                     continue
                 try:
-                    yield i, json.loads(line)
+                    record = json.loads(line)
                 except (ValueError, TypeError):
                     continue
+                if isinstance(record, dict):
+                    yield i, record
     except OSError:
         return
 
@@ -197,12 +202,13 @@ def user_prose(record):
     """The user's own text in a user record, or None.
 
     Only string content is the human turn. List content is tool_result output or an
-    injected skill body — machine text that would swamp the classifier.
+    injected skill body — machine text that would swamp the classifier. An isMeta record
+    and a compaction summary are the harness's text too.
     """
-    if record.get("type") != "user" or record.get("isSidechain"):
+    if record.get("type") != "user" or record.get("isSidechain") or record.get("isMeta"):
         return None
     content = record.get("message", {}).get("content")
-    if not isinstance(content, str):
+    if not isinstance(content, str) or content.startswith(CONTINUED):
         return None
     text = _STRIP_RE.sub(" ", content)
     text = re.sub(r"\s+", " ", text).strip()

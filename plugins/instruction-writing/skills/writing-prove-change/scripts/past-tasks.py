@@ -71,6 +71,14 @@ def slug(path):
     return re.sub(r"[^a-zA-Z0-9]", "-", os.path.abspath(path))
 
 
+def modified(path):
+    """The file's modification time, 0 where Claude Code deleted it since it was listed."""
+    try:
+        return os.path.getmtime(path)
+    except FileNotFoundError:
+        return 0
+
+
 def transcripts(root, projects_dir):
     prefix = slug(root)
     files = []
@@ -80,16 +88,23 @@ def transcripts(root, projects_dir):
             # also take a sibling repository whose name starts the same way.
             if entry == prefix or entry.startswith(prefix + "--claude-worktrees-"):
                 files.extend(glob.glob(os.path.join(projects_dir, entry, "*.jsonl")))
-    return sorted(files, key=os.path.getmtime, reverse=True)
+    return sorted(files, key=modified, reverse=True)
 
 
 def records(path):
-    with open(path, errors="replace") as fh:
+    """The records of a transcript: none where Claude Code deleted it during the scan."""
+    try:
+        fh = open(path, errors="replace")
+    except FileNotFoundError:
+        return
+    with fh:
         for line in fh:
             try:
-                yield json.loads(line)
+                record = json.loads(line)
             except ValueError:
                 continue
+            if isinstance(record, dict):
+                yield record
 
 
 def user_text(rec):

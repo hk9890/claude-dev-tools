@@ -25,15 +25,15 @@ assert_eq() {
 }
 assert_contains() {
   local label="$1" needle="$2" haystack="$3"
-  if grep -qF "$needle" <<<"$haystack"; then ok "$label"; else
+  if grep -qF -- "$needle" <<<"$haystack"; then ok "$label"; else
     fail "$label — expected to contain $(printf '%q' "$needle")"; fi
 }
-assert_missing() {
+assert_not_contains() {
   local label="$1" needle="$2" haystack="$3"
-  if grep -qF "$needle" <<<"$haystack"; then
+  if grep -qF -- "$needle" <<<"$haystack"; then
     fail "$label — did not expect $(printf '%q' "$needle")"; else ok "$label"; fi
 }
-json_val() { python3 -c "import json,sys; d=json.loads(sys.stdin.read()); print($1)"; }
+json_val() { python3 -c "import json,sys; d=json.loads(sys.stdin.read()); print($2)" <<< "$1"; }
 
 # ---------------------------------------------------------------------------
 # Fixture: a git repo with a doc, plus a fake ~/.claude/projects transcript for it.
@@ -70,6 +70,8 @@ mkdir -p "$PROJECTS/$SLUG"
 
 # One session: a real prompt, a harness-only turn, a subagent turn, and tool calls that
 # read the doc AFTER the first write — the "late" signal the judge has to be able to see.
+# Then an injected isMeta notice, a compaction summary, a `!` shell command, and two lines
+# of JSON that are no object.
 cat > "$PROJECTS/$SLUG/sess-1.jsonl" <<EOF
 {"type":"user","sessionId":"sess-1","timestamp":"2020-01-01T00:00:00Z","message":{"content":"add a new module under src"}}
 {"type":"user","sessionId":"sess-1","timestamp":"2020-01-01T00:00:01Z","message":{"content":"<system-reminder>ignore me</system-reminder>"}}
@@ -78,6 +80,11 @@ cat > "$PROJECTS/$SLUG/sess-1.jsonl" <<EOF
 {"type":"assistant","sessionId":"sess-1","timestamp":"2020-01-01T00:00:04Z","message":{"content":[{"type":"tool_use","name":"Write","input":{"file_path":"$REPO/src/a.py"}}]}}
 {"type":"assistant","sessionId":"sess-1","timestamp":"2020-01-01T00:00:05Z","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"$REPO/docs/CODING.md"}}]}}
 {"type":"assistant","sessionId":"sess-1","timestamp":"2020-01-01T00:00:06Z","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"pytest -q"}}]}}
+{"type":"user","sessionId":"sess-1","timestamp":"2020-01-01T00:00:07Z","isMeta":true,"message":{"content":"(Re-invocation of /demo:skill, a skill-load notice)"}}
+{"type":"user","sessionId":"sess-1","timestamp":"2020-01-01T00:00:08Z","message":{"content":"This session is being continued from a previous conversation that ran out of context."}}
+{"type":"user","sessionId":"sess-1","timestamp":"2020-01-01T00:00:09Z","message":{"content":"<bash-input>git status</bash-input>"}}
+["a JSON line that is no record"]
+null
 EOF
 
 OUT="$FIX/out"
@@ -87,18 +94,21 @@ OUT="$FIX/out"
 # ---------------------------------------------------------------------------
 
 P=$(python3 "$SCRIPT" prompts "$REPO" --out "$OUT" --projects-dir "$PROJECTS" 2>&1)
-assert_eq "prompts: finds the repo's transcript" "1" "$(json_val "d['transcripts_found']" <<< "$P")"
-assert_eq "prompts: writes one batch" "1" "$(json_val "len(d['batches'])" <<< "$P")"
-assert_eq "prompts: only the human turn is extracted" "1" "$(json_val "d['batches'][0]['messages']" <<< "$P")"
+assert_eq "prompts: finds the repo's transcript" "1" "$(json_val "$P" "d['transcripts_found']")"
+assert_eq "prompts: writes one batch" "1" "$(json_val "$P" "len(d['batches'])")"
+assert_eq "prompts: only the human turn is extracted" "1" "$(json_val "$P" "d['batches'][0]['messages']")"
 
 BATCH=$(cat "$OUT/prompts-01.json")
 assert_contains "prompts: the user's own text survives" "add a new module under src" "$BATCH"
-assert_missing  "prompts: harness scaffolding is stripped" "ignore me" "$BATCH"
-assert_missing  "prompts: subagent prompts are not human turns" "not the human" "$BATCH"
+assert_not_contains "prompts: harness scaffolding is stripped" "ignore me" "$BATCH"
+assert_not_contains "prompts: subagent prompts are not human turns" "not the human" "$BATCH"
+assert_not_contains "prompts: an isMeta record is not a human turn" "Re-invocation" "$BATCH"
+assert_not_contains "prompts: a compaction summary is not a human turn" "being continued" "$BATCH"
+assert_not_contains "prompts: a bash-input block is not a human turn" "git status" "$BATCH"
 assert_contains "prompts: the label vocabulary travels with the batch" '"coding"' "$BATCH"
 # Intent is judgment. If any use case ever appears in the extractor's output for a session,
 # the script has started guessing and the classifier is no longer the only labeller.
-assert_missing  "prompts: the extractor assigns no use case of its own" '"use_case"' "$BATCH"
+assert_not_contains "prompts: the extractor assigns no use case of its own" '"use_case"' "$BATCH"
 
 # Claude Code keeps its transcripts under $CLAUDE_CONFIG_DIR where that is set, so the
 # default projects dir follows it rather than a fixed ~/.claude. HOME points at an empty
@@ -108,7 +118,7 @@ mkdir -p "$CONFIG/projects/$SLUG" "$FIX/home"
 cp "$PROJECTS/$SLUG/sess-1.jsonl" "$CONFIG/projects/$SLUG/"
 PC=$(HOME="$FIX/home" CLAUDE_CONFIG_DIR="$CONFIG" python3 "$SCRIPT" prompts "$REPO" --out "$FIX/out-config" 2>&1)
 assert_eq "prompts: with no --projects-dir, reads the sessions under \$CLAUDE_CONFIG_DIR/projects" \
-  "1" "$(json_val "d['transcripts_found']" <<< "$PC")"
+  "1" "$(json_val "$PC" "d['transcripts_found']")"
 
 # '/' and '-' both encode to '-', so a sibling repository (repo-ui) gets a project directory
 # that looks like one under repo. Only the recorded cwd tells them apart.
@@ -134,7 +144,7 @@ session_at moved-out "$FIX/repo-ui" "$REPO"
 python3 "$SCRIPT" prompts "$REPO" --out "$FIX/out-near" --projects-dir "$NEAR" >/dev/null 2>&1
 assert_eq "prompts: takes the repo, its subdirectories and its worktrees, not a sibling repo" \
   "main moved-in outside-worktree removed-worktree subdir" \
-  "$(json_val "' '.join(sorted(s['session_id'] for s in d['sessions']))" < "$FIX/out-near/prompts-01.json")"
+  "$(json_val "$(cat "$FIX/out-near/prompts-01.json")" "' '.join(sorted(s['session_id'] for s in d['sessions']))")"
 git -C "$REPO" worktree remove --force "$FIX/repo-wt"
 git -C "$REPO" worktree remove --force "$FIX/repo-"$'\xe9'
 
@@ -144,7 +154,7 @@ git -C "$REPO" worktree remove --force "$FIX/repo-"$'\xe9'
 
 # With no labels there is nothing to judge — the stage must stay empty, not fall back.
 E0=$(python3 "$SCRIPT" evidence "$REPO" --scratch "$OUT" --projects-dir "$PROJECTS" 2>&1)
-assert_eq "evidence: no labels means no segments" "0" "$(json_val "d['coverage']['coding']['labelled']" <<< "$E0")"
+assert_eq "evidence: no labels means no segments" "0" "$(json_val "$E0" "d['coverage']['coding']['labelled']")"
 
 TURN=$(python3 -c "import json;print(json.load(open('$OUT/prompts-01.json'))['sessions'][0]['messages'][0]['turn'])")
 cat > "$OUT/labels-01.json" <<EOF
@@ -152,17 +162,17 @@ cat > "$OUT/labels-01.json" <<EOF
 EOF
 
 E=$(python3 "$SCRIPT" evidence "$REPO" --scratch "$OUT" --projects-dir "$PROJECTS" --per-use-case 3 2>&1)
-assert_eq "evidence: the labelled segment is picked up" "1" "$(json_val "d['coverage']['coding']['labelled']" <<< "$E")"
-assert_eq "evidence: an unchanged route keeps its segment valid" "1" "$(json_val "d['coverage']['coding']['valid']" <<< "$E")"
-assert_eq "evidence: an unlabelled use case stays empty" "0" "$(json_val "d['coverage']['testing']['labelled']" <<< "$E")"
+assert_eq "evidence: the labelled segment is picked up" "1" "$(json_val "$E" "d['coverage']['coding']['labelled']")"
+assert_eq "evidence: an unchanged route keeps its segment valid" "1" "$(json_val "$E" "d['coverage']['coding']['valid']")"
+assert_eq "evidence: an unlabelled use case stays empty" "0" "$(json_val "$E" "d['coverage']['testing']['labelled']")"
 
 EV="$OUT/evidence.json"
 # The judge reads one file per use case, so each must hold that use case's full entry.
 assert_eq "evidence: each use case gets its own file" "$OUT/evidence-coding.json" \
-  "$(json_val "d['evidence_files']['coding']" <<< "$E")"
+  "$(json_val "$E" "d['evidence_files']['coding']")"
 assert_eq "evidence: the per-use-case file holds that entry" "1" \
-  "$(json_val "len(d['segments'])" < "$OUT/evidence-coding.json")"
-seg() { json_val "d['use_cases'][[u['use_case'] for u in d['use_cases']].index('coding')]['segments'][0]$1" < "$EV"; }
+  "$(json_val "$(cat "$OUT/evidence-coding.json")" "len(d['segments'])")"
+seg() { json_val "$(cat "$EV")" "d['use_cases'][[u['use_case'] for u in d['use_cases']].index('coding')]['segments'][0]$1"; }
 assert_eq "evidence: the doc read is located" "5" "$(seg "['activity']['first_doc_read_turn']")"
 assert_eq "evidence: the first action of that kind is located" "4" "$(seg "['activity']['first_work_turn']")"
 assert_eq "evidence: writes are counted" "1" "$(seg "['activity']['counts']['writes']")"
@@ -175,15 +185,15 @@ printf '# Coding\n\nCompletely rewritten.\nAnd again.\nAnd more.\nAnd more still
 git -C "$REPO" commit -qam rewrite >/dev/null 2>&1
 E2=$(python3 "$SCRIPT" evidence "$REPO" --scratch "$OUT" --projects-dir "$PROJECTS" 2>&1)
 assert_eq "evidence: rewriting the doc does not discard the segment" "1" \
-  "$(json_val "d['coverage']['coding']['valid']" <<< "$E2")"
+  "$(json_val "$E2" "d['coverage']['coding']['valid']")"
 
 # Reword the ROUTE, and the segment stops being evidence about today's route.
 sed -i 's|before creating or editing ANY file|before you think about code|' "$REPO/AGENTS.md"
 git -C "$REPO" commit -qam reroute >/dev/null 2>&1
 E3=$(python3 "$SCRIPT" evidence "$REPO" --scratch "$OUT" --projects-dir "$PROJECTS" 2>&1)
 assert_eq "evidence: rewording the route excludes the stale segment" "1" \
-  "$(json_val "d['coverage']['coding']['excluded_route_changed']" <<< "$E3")"
-assert_eq "evidence: and leaves none standing" "0" "$(json_val "d['coverage']['coding']['valid']" <<< "$E3")"
+  "$(json_val "$E3" "d['coverage']['coding']['excluded_route_changed']")"
+assert_eq "evidence: and leaves none standing" "0" "$(json_val "$E3" "d['coverage']['coding']['valid']")"
 assert_contains "evidence: today's route is recorded for the judge" "before you think about code" \
   "$(python3 -c "
 import json; d=json.load(open('$EV'))
@@ -197,32 +207,32 @@ import json; d=json.load(open('$EV'))
 u=[x for x in d['use_cases'] if x['use_case']=='coding'][0]
 print(json.dumps(u.get('historical',[])))")
 assert_eq "historical: the superseded-route segment is kept, not dropped" "1" \
-  "$(json_val "len(d)" <<< "$HIST")"
+  "$(json_val "$HIST" "len(d)")"
 assert_contains "historical: it records the wording that was in force then" \
   "before creating or editing ANY file" "$HIST"
 assert_eq "historical: it counts how many did work under that wording" "1" \
-  "$(json_val "d[0]['did_work']" <<< "$HIST")"
-assert_eq "historical: and how many opened the doc" "1" "$(json_val "d[0]['opened_doc']" <<< "$HIST")"
+  "$(json_val "$HIST" "d[0]['did_work']")"
+assert_eq "historical: and how many opened the doc" "1" "$(json_val "$HIST" "d[0]['opened_doc']")"
 assert_contains "historical: it reaches the stdout summary synthesis reads" '"coding"' \
-  "$(json_val "json.dumps(d.get('historical',{}))" <<< "$E3")"
+  "$(json_val "$E3" "json.dumps(d.get('historical',{}))")"
 
 # Over-collection: the judge discards segments that turn out not to be that kind of
 # work, so the script hands it more candidates than the caller asked for.
 assert_eq "evidence: candidates are over-collected past the requested count" "6" \
-  "$(json_val "d['candidates_per_use_case']" <<< "$E2")"
+  "$(json_val "$E2" "d['candidates_per_use_case']")"
 
 # A use case whose doc does not exist is never reviewed and never reported missing.
 rm "$REPO/docs/TESTING.md"
 E4=$(python3 "$SCRIPT" evidence "$REPO" --scratch "$OUT" --projects-dir "$PROJECTS" 2>&1)
 assert_eq "evidence: an absent doc is skipped, not reported as a gap" "True" \
-  "$(json_val "d['coverage']['testing'].get('doc_missing', False)" <<< "$E4")"
+  "$(json_val "$E4" "d['coverage']['testing'].get('doc_missing', False)")"
 
 # A repo nobody has opened in Claude Code: an empty answer, exit 0, no crash.
 EMPTY=$(mktemp -d)
 P2=$(python3 "$SCRIPT" prompts "$REPO" --out "$EMPTY/out" --projects-dir "$EMPTY/none" 2>&1)
 rc=$?
 assert_eq "empty: a repo with no transcripts still exits 0" "0" "$rc"
-assert_eq "empty: and reports no batches" "0" "$(json_val "len(d['batches'])" <<< "$P2")"
+assert_eq "empty: and reports no batches" "0" "$(json_val "$P2" "len(d['batches'])")"
 
 # ---------------------------------------------------------------------------
 # Relay invariants: review-docs.js takes a relayed copy of this output only where these
@@ -232,11 +242,11 @@ assert_eq "empty: and reports no batches" "0" "$(json_val "len(d['batches'])" <<
 
 for out in "$P" "$P2"; do
   assert_eq "relay: a prompt index ends with complete, and batches every session it counts" "True" \
-    "$(json_val "list(d)[-1] == 'complete' and d['complete'] is True and sum(b['sessions'] for b in d['batches']) == d['sessions_with_prompts']" <<< "$out")"
+    "$(json_val "$out" "list(d)[-1] == 'complete' and d['complete'] is True and sum(b['sessions'] for b in d['batches']) == d['sessions_with_prompts']")"
 done
 for out in "$E0" "$E" "$E2" "$E3" "$E4"; do
   assert_eq "relay: an evidence summary ends with complete, and covers every use case with buckets that add up" "True" \
-    "$(json_val "list(d)[-1] == 'complete' and d['complete'] is True and set(d['coverage']) == set(d['evidence_files']) and all(sum(b['segments'] for b in d['historical'].get(u, [])) == c.get('historical_examined', 0) for u, c in d['coverage'].items())" <<< "$out")"
+    "$(json_val "$out" "list(d)[-1] == 'complete' and d['complete'] is True and set(d['coverage']) == set(d['evidence_files']) and all(sum(b['segments'] for b in d['historical'].get(u, [])) == c.get('historical_examined', 0) for u, c in d['coverage'].items())")"
 done
 rm -rf "$EMPTY"
 
@@ -257,12 +267,12 @@ GIT_AUTHOR_DATE="2019-01-01T00:00:00Z" GIT_COMMITTER_DATE="2019-01-01T00:00:00Z"
   git -C "$PRIV" commit -qm init >/dev/null 2>&1
 POUT="$FIX/private-out"
 PP=$(python3 "$SCRIPT" prompts "$PRIV" --out "$POUT" --projects-dir "$PROJECTS" 2>&1)
-assert_eq "private: the checkout's sessions are found" "1" "$(json_val "d['transcripts_found']" <<< "$PP")"
+assert_eq "private: the checkout's sessions are found" "1" "$(json_val "$PP" "d['transcripts_found']")"
 cp "$OUT/labels-01.json" "$POUT/labels-01.json"
 PE=$(python3 "$SCRIPT" evidence "$PRIV" --scratch "$POUT" --projects-dir "$PROJECTS" --per-use-case 3 2>&1)
-assert_eq "private: the labelled segment is picked up" "1" "$(json_val "d['coverage']['coding']['labelled']" <<< "$PE")"
+assert_eq "private: the labelled segment is picked up" "1" "$(json_val "$PE" "d['coverage']['coding']['labelled']")"
 assert_eq "private: a read of the checkout's doc of the same name is no read of the private doc" "None" \
-  "$(json_val "d['segments'][0]['activity']['first_doc_read_turn']" < "$POUT/evidence-coding.json")"
+  "$(json_val "$(cat "$POUT/evidence-coding.json")" "d['segments'][0]['activity']['first_doc_read_turn']")"
 
 # ---------------------------------------------------------------------------
 # Drift: the use-case table exists twice — Python owns the classifier's vocabulary,
