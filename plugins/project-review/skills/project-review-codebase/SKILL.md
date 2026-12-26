@@ -113,8 +113,9 @@ staleness → `project-review-docs`; empirical test-suite
 strength — mutation kill rate, flakiness, unit-test isolation, which lines the tests
 actually execute → `/project-auto-work:test-tests` for the user to type (needs the
 separate `project-auto-work` plugin), which proves what this skill can only read; pure
-formatting → linters; a retrospective on one coding session → `project-review-session`. Challenging
-a single design decision interactively is `/challenge:kiss` for the user to type (needs the separate `challenge`
+formatting → linters; a retrospective on one coding session →
+`/project-review:project-review-session`. Challenging a single design decision
+interactively is `/challenge:kiss` for the user to type (needs the separate `challenge`
 plugin) — the architecture dimension here is its audit-mode counterpart, not a replacement.
 
 **Implementing a candidate is not part of this skill.** Deepening candidates are

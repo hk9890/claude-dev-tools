@@ -22,7 +22,7 @@ The mise config is the one the standard names for `<module>`, else a new `<modul
 
 `all` takes every area. No area adds, removes or changes a depguard rule or path of `go-arch`: they are the project's own, in `.golangci.yml`. A `desc` or allow-list comment that step 4 offers to rewrite is no rule change.
 
-The standard is `<base directory for this skill>/../../references/standard.md`. The `../..` is the plugin-root layout: `go-standard` reads the same file. The templates are in `<base directory for this skill>/assets/`, each at the path it takes in a new project; all are dotfiles, so list them with `ls -A`. Where a file is missing, stop and tell the user that the go-dev install is broken.
+The standard is `<base directory for this skill>/../../references/standard.md`. The `../..` is the plugin-root layout: `go-standard` reads the same file. The templates are in `<base directory for this skill>/assets/`, each at the path it takes in a new project; all are hidden from a plain `ls`, so list them with `find <base directory for this skill>/assets -type f`. Where a file is missing, stop and tell the user that the go-dev install is broken.
 
 ## 1. Check the tools
 
