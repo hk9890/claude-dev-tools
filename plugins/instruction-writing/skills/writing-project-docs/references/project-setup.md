@@ -96,14 +96,14 @@ stays over it does so by a decision in `docs/DOCUMENTING.md` that names the file
 - **Stays small.** It routes and nothing else: the summary plus one entry per use case. Anything a route's destination could hold belongs in that destination. A routing file that grows procedures stops being scannable at the moment it is needed most — the first seconds of a task.
 - **Inside**: a 2–3 sentence project summary and task → doc/skill routes, every one of them an obligation.
 - **Not inside**: full procedures, README-style prose, content duplicated from the docs it routes to.
-- **No optional routes** (*Obligation*): a use case with a doc behind it reads `MUST read <doc> before <the action that triggers it>` — a release loads `RELEASING.md` first, touching a source file loads `CODING.md` first, a first `grep`, `rg` or `Glob` in the repo loads `OVERVIEW.md` first. A preamble states once that loading afterwards does not count, as the one in `examples/AGENTS.md` does. "Load X to understand Y" is advisory phrasing and is a finding.
+- **No optional routes** (*Obligation*): a use case with a doc behind it reads `MUST read <doc> before <the action that triggers it>` — a release loads `RELEASING.md` first, touching a source file loads `CODING.md` first, a first search for a file or text in the repo loads `OVERVIEW.md` first. A preamble states once that loading afterwards does not count, as the one in `examples/AGENTS.md` does. "Load X to understand Y" is advisory phrasing and is a finding.
 - **Conformance** (checked against the example): one `###` section per use case, each naming the doc/skill to load, the action that triggers it, and a one-line reason that names what the doc owns for that action — never the rules themselves (the `docs/decisions/` route keeps the reason line its block below sets); skip hollow entries; where no local doc exists, route to an installed skill as `MUST call the Skill tool with <plugin:skill> before <the action that triggers it>`, or, for a skill only the user can start (`disable-model-invocation: true`), as `MUST ask the user to run /<plugin:skill> before <the action that triggers it>`.
 - **Size**: at most 4000 bytes.
 - Example: [../examples/AGENTS.md](../examples/AGENTS.md)
 
 ### `docs/OVERVIEW.md`
 
-- **Audience**: AI agents — read before searching, so they find things in the repo quickly instead of grepping blind.
+- **Audience**: AI agents — read before searching, so they find things in the repo quickly instead of searching blind.
 - **Purpose**: a *findability map* — lets an agent locate things in and outside the repo without duplicating what the repo already contains.
 - **Stays small.** A map, not a survey: it points at where things live and how to search for them. Anything it describes in full is a second copy of the source, stale from the next rename.
 - **Inside**: high-level structure and architecture — the modules or packages and what each owns, one clause per entry, at directory or module depth; important external links; search expressions (`grep`/`rg`) for finding things.
