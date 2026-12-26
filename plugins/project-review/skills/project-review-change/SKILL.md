@@ -168,7 +168,7 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
 ## Not covered
 
 Correctness bugs → `code-review`. Reuse and simplification → `simplify`. Whether the
-documents themselves are right → `project-review-docs`. Rule debt in files this change
+documents were right before this change → `project-review-docs`. Rule debt in files this change
 never touched, plus consistency, layout and architecture → `project-review-codebase`,
 whose rules dimension runs this same procedure over the whole tree. Empirical test-suite
 strength → `/project-auto-work:test-tests` (needs the separate `project-auto-work`

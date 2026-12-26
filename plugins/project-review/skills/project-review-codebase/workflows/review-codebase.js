@@ -679,7 +679,9 @@ if (typeof agent === 'function') {
     `ASD-STE100 Simplified Technical English — one idea per sentence, every identifier and abbreviation expanded — so ` +
     `a reader outside this review understands it), \`options\` (the real ` +
     `alternatives, including "leave it as is" wherever that is one), and \`recommendation\` (which option you would ` +
-    `pick and the tradeoff that decided it).\n` +
+    `pick and the tradeoff that decided it). For an OPEN action about what the product does, search the project's docs, ` +
+    `the user guide included, for that behaviour first: where one states it, quote the line in \`question\`, and recommend ` +
+    `the option that agrees with it unless the git history shows that the code changed on purpose.\n` +
     `6. Carry the architecture dimension's candidates into architecture_candidates, ordered by what you would tackle ` +
     `first. A candidate is a proposal built ON TOP OF findings, and it was generated BEFORE any of them were ` +
     `challenged — so re-check each one against the findings that actually survived. Drop a candidate whose supporting ` +
