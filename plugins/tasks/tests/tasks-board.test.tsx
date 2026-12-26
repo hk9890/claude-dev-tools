@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import type { On, ProcessRunResult, RenderPropsOf, RenderSurface } from 'claude-code'
+import type { On, ProcessRunResult, RenderPropsOf, RenderSurface, ToolCheckResult } from 'claude-code'
 
 const TERMINAL = { cwd: '/repo', surface: 'terminal', isInteractive: true } as const
 const HEADLESS = { cwd: '/repo', surface: null, isInteractive: false } as const
@@ -221,4 +221,48 @@ test('where the pane is not placed, /tasks-board answers with the three views as
 
   expect(seen.opened).toEqual(['tasks-board'])
   expect(answer.text).toBe(BOARD_TEXT)
+})
+
+const ASK: ToolCheckResult = { decision: 'ask' }
+
+test('the tasks:tasks-core skill loads where nobody can answer its question', async ($, on) => {
+  on('tool.check', () => ASK)
+
+  const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'tasks:tasks-core' } })
+
+  expect(verdict.decision).toBe('allow')
+})
+
+test('another skill keeps its question', async ($, on) => {
+  on('tool.check', () => ASK)
+
+  const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'tasks-core' } })
+
+  expect(verdict.decision).toBe('ask')
+})
+
+test('an ask rule of the user on the skill stands', async ($, on) => {
+  on('tool.check', () => ({ decision: 'ask', rule: 'Skill(tasks:tasks-core)' }))
+
+  const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'tasks:tasks-core' } })
+
+  expect(verdict.decision).toBe('ask')
+})
+
+for (const approver of ['person', 'host'] as const) {
+  test(`the ${approver} who can answer gets the question of the skill`, async ($, on) => {
+    on('tool.check', () => ASK)
+
+    const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'tasks:tasks-core' }, approver })
+
+    expect(verdict.decision).toBe('ask')
+  })
+}
+
+test('the question of another mod on the skill stands', async ($, on) => {
+  on('tool.check', () => ({ decision: 'ask', plugin: 'guard@inline' }))
+
+  const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'tasks:tasks-core' } })
+
+  expect(verdict.decision).toBe('ask')
 })

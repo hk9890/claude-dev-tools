@@ -49,6 +49,6 @@ correct form.
 
 ## Skip list
 
-A PR on this list merges without the review step of [CHANGE-WORKFLOW.md](CHANGE-WORKFLOW.md).
+Beyond the standard's default, a PR on this list merges without the review step of [CHANGE-WORKFLOW.md](CHANGE-WORKFLOW.md).
 
 - A PR that changes only `CHANGELOG.md`, from the release checklist in [RELEASING.md](RELEASING.md): it lists PRs that each took the review.

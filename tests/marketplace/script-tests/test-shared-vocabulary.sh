@@ -17,6 +17,17 @@
 # 3. worktree-ship names the issues a PR resolves on the **Issues:** line of
 #    pr-body.md, and worktree-merge closes them after the merge.
 #
+# 4. instruction-writing states which PRs need no review, and worktree-review obeys
+#    it. Each plugin owns its copy, so this test keeps the two exceptions the same.
+#
+# 5. The guards of revier and web-dev each read a Bash command with their own copy of
+#    one parser. Eight constants must stay equal as text. WRAPPER is left out on
+#    purpose: `revier each --` runs its arguments, and web-dev lets `command -v` pass.
+#
+# 6. history.py (project-review) and past-tasks.py (instruction-writing) each decide
+#    what the user typed in a transcript record. They must keep and drop the same
+#    records, except where the list below states a deliberate difference.
+#
 # Exit codes: 0 — all assertions passed; 1 — one or more failed.
 set -uo pipefail
 
@@ -94,6 +105,98 @@ if [[ -f "$MERGE" ]]; then
   else
     fail "issues: worktree-merge lost the **Issues:** line that pr-body.md writes"
   fi
+fi
+
+# ── 4. The PRs that need no review ───────────────────────────────────────────
+STANDARD="$REPO_ROOT/plugins/instruction-writing/skills/writing-project-docs/references/project-setup.md"
+phrase='a Dependabot PR with no commit by anyone else.* a PR that changes only version numbers for a release bump, with the lockfile entries that follow'
+for f in "$STANDARD" "$REVIEW"; do
+  if grep -q "$phrase" "$f"; then
+    ok "no review needed: ${f#"$REPO_ROOT"/} names both exceptions"
+  else
+    fail "no review needed: ${f#"$REPO_ROOT"/} lost \"${phrase}\""
+  fi
+done
+
+# ── 5. The shell-parser constants of the two command guards ──────────────────
+REVIER_GUARD="$REPO_ROOT/plugins/revier/hooks/register.ts"
+WEB_GUARD="$REPO_ROOT/plugins/web-dev/hooks/register.ts"
+
+for name in HEREDOC_BODY NOT_RUN ESCAPED SUBSTITUTION ASSIGNMENT KEYWORD WRAPPER_VALUE_OPTION LEAD; do
+  a=$(grep -E "^const ${name} = " "$REVIER_GUARD")
+  b=$(grep -E "^const ${name} = " "$WEB_GUARD")
+  if [[ -z "$a" || -z "$b" ]]; then
+    fail "guard parser: no one-line \`const ${name}\` in one of the two guards"
+  elif [[ "$a" == "$b" ]]; then
+    ok "guard parser: ${name} is identical in revier and web-dev"
+  else
+    fail "guard parser: ${name} differs between the guards — edit both or they drift
+     revier:  ${a}
+     web-dev: ${b}"
+  fi
+done
+
+# ── 6. What the user typed in a transcript record ────────────────────────────
+HISTORY="$REPO_ROOT/plugins/project-review/skills/project-review-docs/scripts/history.py"
+PAST_TASKS="$REPO_ROOT/plugins/instruction-writing/skills/writing-prove-change/scripts/past-tasks.py"
+
+if decisions=$(python3 - "$HISTORY" "$PAST_TASKS" <<'EOF'
+import importlib.util
+import sys
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+user_prose = load("history", sys.argv[1]).user_prose
+user_text = load("past_tasks", sys.argv[2]).user_text
+
+
+def user(content, **fields):
+    return {"type": "user", "message": {"content": content}, **fields}
+
+
+KEPT, DROPPED = True, False
+HARNESS_BLOCKS = ["system-reminder", "local-command-stdout", "local-command-stderr", "local-command-caveat",
+                  "bash-input", "bash-stdout", "bash-stderr", "attachment", "command-message",
+                  "user-prompt-submit-hook", "task-notification"]
+# (record, kept by history.py, kept by past-tasks.py)
+CASES = {
+    "a typed message": (user("fix the tests"), KEPT, KEPT),
+    "a typed message beside a harness block":
+        (user("fix the tests <system-reminder>x</system-reminder>"), KEPT, KEPT),
+    "a skill the user started":
+        (user("<command-name>/demo:skill</command-name><command-args>all</command-args>"), KEPT, KEPT),
+    "an isMeta record": (user("skill body", isMeta=True), DROPPED, DROPPED),
+    "a compaction summary":
+        (user("This session is being continued from a previous conversation.", isCompactSummary=True), DROPPED, DROPPED),
+    "a subagent prompt": (user("look at this", isSidechain=True), DROPPED, DROPPED),
+    "a tool result": (user([{"type": "tool_result", "content": "x"}]), DROPPED, DROPPED),
+    "an assistant record": ({"type": "assistant", "message": {"content": "x"}}, DROPPED, DROPPED),
+    "an empty message": (user("  "), DROPPED, DROPPED),
+    # Deliberate difference: history.py hands every slash command to a classifier, which
+    # labels one that starts no work "none"; past-tasks.py has no classifier, and a command
+    # that only sets up the session is no task to replay.
+    "/clear": (user("<command-name>/clear</command-name>"), KEPT, DROPPED),
+}
+for tag in HARNESS_BLOCKS:
+    CASES[f"a {tag} block alone"] = (user(f"<{tag}>x</{tag}>"), DROPPED, DROPPED)
+
+for label, (record, *expected) in CASES.items():
+    got = [user_prose(record) is not None, user_text(record) is not None]
+    words = ["kept" if kept else "dropped" for kept in got]
+    print("ok" if got == expected else "fail", f"user text: {label} is {words[0]} by history.py, {words[1]} by past-tasks.py")
+EOF
+); then
+  while read -r verdict label; do
+    "$verdict" "$label"
+  done <<<"$decisions"
+else
+  fail "user text: the comparison of history.py and past-tasks.py did not run"
 fi
 
 printf '\nResults: %d passed, %d failed\n' "$PASS" "$FAIL"

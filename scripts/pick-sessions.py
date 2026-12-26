@@ -920,6 +920,7 @@ def pick(args):
     commit = subprocess.run(["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
     picks = {
         "run_dir": str(run_dir),
+        "picked": len(picked),
         "candidates": len(candidates),
         "already_reviewed": len(summaries) - len(unreviewed),
         "large_transcripts": large,

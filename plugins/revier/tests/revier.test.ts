@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import type { On } from 'claude-code'
+import type { On, ToolCheckResult } from 'claude-code'
 
 // Stands for the host: records the toasts shown and the tool calls that reached the engine.
 function host(on: On) {
@@ -77,6 +77,14 @@ const DENIED = [
   'FREE=$(df -h /) revier open demo',
   'X=`echo --dry-run` revier open demo',
   'X=$((1+2)) revier open demo',
+  'revier --on box open demo',
+  'revier --on "$machine" go web -p demo',
+  "revier --on 'box' open demo",
+  'revier --on box agent new -p x',
+  'timeout "$limit" revier open demo',
+  'env "A=b c" revier open demo',
+  'A="b c" revier open demo',
+  'revier --on box list; revier --on box open demo',
 ]
 
 const ALLOWED = [
@@ -98,7 +106,6 @@ const ALLOWED = [
   'revier session restore monday --dry-run',
   'revier shutdown --dry-run',
   'revier shutdown dt-assist-cli --targets --dry-run',
-  'revier run build -p dt-assist-cli',
   'revier each log',
   './bin/revier open demo',
   'go run ./cmd/revier go editor -p demo',
@@ -125,6 +132,12 @@ const ALLOWED = [
   'address=$(revier agent new -p x --no-focus)',
   'timeout 30 revier agent new -p x --no-focus',
   'revier agent new -p "$(basename "$PWD")" --no-focus',
+  'revier --on box list --agents --json',
+  'revier --on "$machine" list go',
+  'revier --on go list',
+  'revier --on box; open .',
+  'revier --on box open --help',
+  'revier --on box agent new --no-focus -p x',
   'revier agent new --no-focus -p x --resume 6c8b5a4e-239b-4721-af05-157e3161cd36 --dir /path',
 ]
 
@@ -233,4 +246,48 @@ test('allows a Monitor that watches a socket and runs no command', async ($, on)
   expect(answer.deny).toBeUndefined()
   expect(seen.ran).toEqual(['Monitor'])
   expect(seen.toasts).toEqual([])
+})
+
+const ASK: ToolCheckResult = { decision: 'ask' }
+
+test('the revier:revier skill loads where nobody can answer its question', async ($, on) => {
+  on('tool.check', () => ASK)
+
+  const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'revier:revier' } })
+
+  expect(verdict.decision).toBe('allow')
+})
+
+test('another skill keeps its question', async ($, on) => {
+  on('tool.check', () => ASK)
+
+  const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'revier' } })
+
+  expect(verdict.decision).toBe('ask')
+})
+
+test('an ask rule of the user on the skill stands', async ($, on) => {
+  on('tool.check', () => ({ decision: 'ask', rule: 'Skill(revier:revier)' }))
+
+  const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'revier:revier' } })
+
+  expect(verdict.decision).toBe('ask')
+})
+
+for (const approver of ['person', 'host'] as const) {
+  test(`the ${approver} who can answer gets the question of the skill`, async ($, on) => {
+    on('tool.check', () => ASK)
+
+    const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'revier:revier' }, approver })
+
+    expect(verdict.decision).toBe('ask')
+  })
+}
+
+test('the question of another mod on the skill stands', async ($, on) => {
+  on('tool.check', () => ({ decision: 'ask', plugin: 'guard@inline' }))
+
+  const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'revier:revier' } })
+
+  expect(verdict.decision).toBe('ask')
 })

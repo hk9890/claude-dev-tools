@@ -13,7 +13,7 @@ claude-dev-tools/
   docs/                  # developer topic guides
   plugins/               # one subdirectory per plugin
   scripts/               # repo maintenance scripts
-  tests/                 # structural validation and smoke tests
+  tests/                 # script, workflow and repo-level test suites
 ```
 
 ## Plugin directory layout
@@ -32,11 +32,13 @@ plugins/<plugin-name>/
   output-styles/         # output styles (.md)
   references/            # .md or workflow .js shared by two or more of its skills, reached with ../..
   scripts/               # build-time scripts, not loaded at runtime
-  skills/                # <skill-name>/SKILL.md + optional references/, scripts/, examples/, workflows/
+  skills/                # <skill-name>/SKILL.md + optional assets/, references/, scripts/, examples/, workflows/
   tests/                 # a mod's *.test.ts or *.test.tsx — every other test lives in the repo's tests/
-  themes/                # color themes
+  themes/                # color themes, made by scripts/generate-themes.mjs of catppuccin-themes, never by hand
   types/                 # a mod's $.state contract (index.d.ts)
   workflows/             # Workflow-tool scripts (.js) launched by name
+  .mcp.json              # MCP servers the plugin bundles
+  NOTICE.md              # third-party notices for adapted text
 ```
 
 ## Finding things

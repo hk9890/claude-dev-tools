@@ -10,7 +10,8 @@
     "pluginRoot": "./plugins"
   },
   "renames": {
-    "claude-catppuccin": "catppuccin-themes"
+    "claude-catppuccin": "catppuccin-themes",
+    "grill": "challenge"
   },
   "plugins": [
     {

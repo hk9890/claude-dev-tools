@@ -2,10 +2,10 @@
 """validate-routes.py — resolve @-imports and markdown links in CLAUDE.md / AGENTS.md.
 
 Importable API: load_file, extract_references, resolve_reference, iter_headings,
-heading_to_slug, strip_inline_code. Two callers load this module by file path rather
-than as a package — manifest.py in this directory, and scripts/check-internal-consistency.py
-at the repo root — so those six names and this file's path are a public interface: renaming
-either breaks `mise run check-consistency` from outside the plugin.
+heading_to_slug, strip_inline_code, unfenced_lines. Two callers load this module by file
+path rather than as a package — manifest.py in this directory, and
+scripts/check-internal-consistency.py at the repo root — so those seven names and this
+file's path are a public interface: renaming either breaks `mise run check-consistency` from outside the plugin.
 
 Usage:
     validate-routes.py <repo-root>
@@ -13,7 +13,7 @@ Usage:
     validate-routes.py <repo-root> --include-plugins
     validate-routes.py <repo-root> [--include-docs] [--include-plugins] [--json]
 
-Exits 0 if all references resolve, non-zero if any are unresolved.
+Exits 0 if all references resolve, 1 if any are unresolved, 2 on wrong arguments.
 
 Reference types detected:
   - @path/to/file  import directives (first non-whitespace char is @, outside fenced
@@ -53,6 +53,40 @@ import re
 import sys
 
 # ---------------------------------------------------------------------------
+# Fenced code blocks
+# ---------------------------------------------------------------------------
+
+# A backtick fence takes no backtick in its info string: ```x``` is inline code.
+_FENCE_OPEN_RE = re.compile(r"`{3,}(?!.*`)|~{3,}")
+# Markdown reads a marker indented this much deeper than its fence as text.
+_CODE_INDENT = 4
+
+
+def unfenced_lines(content):
+    """Yield (line number, line) for every line of *content* outside a fenced code block.
+
+    A fence closes on a line that holds only its own marker character, at least as many
+    times as the opening line, and is indented less than four columns deeper than it. Any
+    other marker line in it is text of the block.
+    """
+    fence, fence_indent = None, 0
+    for lineno, line in enumerate(content.splitlines(), 1):
+        stripped = line.strip()
+        expanded = line.expandtabs(4)
+        indent = len(expanded) - len(expanded.lstrip())
+        if fence:
+            if (stripped.startswith(fence) and not stripped.strip(fence[0])
+                    and indent < fence_indent + _CODE_INDENT):
+                fence = None
+            continue
+        opening = _FENCE_OPEN_RE.match(stripped)
+        if opening:
+            fence, fence_indent = opening.group(), indent
+            continue
+        yield lineno, line
+
+
+# ---------------------------------------------------------------------------
 # Anchor slug generation (GitHub-style)
 # ---------------------------------------------------------------------------
 
@@ -74,19 +108,8 @@ def iter_headings(content):
     ... slug suffixes in document order (the same way GitHub does).
     """
     seen = {}  # base slug → count of occurrences so far
-    in_fence = False
 
-    for line in content.splitlines():
-        stripped = line.strip()
-
-        # Track fenced code blocks
-        if stripped.startswith("```") or stripped.startswith("~~~"):
-            in_fence = not in_fence
-            continue
-
-        if in_fence:
-            continue
-
+    for _, line in unfenced_lines(content):
         m = re.match(r"^(#{1,6})\s+(.*)", line)
         if not m:
             continue
@@ -150,13 +173,11 @@ def extract_references(filepath, content):
       {source_file, line, ref, kind, raw_path, anchor}
     """
     refs = []
-    lines = content.splitlines()
-    in_fence = False
-    fence_char = None
+    lines = list(unfenced_lines(content))
 
     # First pass: collect reference definitions
     ref_defs = {}  # label (lowercase) → (line_no, url)
-    for lineno, line in enumerate(lines, 1):
+    for lineno, line in lines:
         m = _REF_DEF_RE.match(line)
         if m:
             label = m.group(1).lower()
@@ -164,21 +185,7 @@ def extract_references(filepath, content):
             ref_defs[label] = (lineno, url)
 
     # Second pass: extract references
-    for lineno, raw_line in enumerate(lines, 1):
-        stripped = raw_line.strip()
-
-        # Track fenced code blocks
-        if not in_fence:
-            if stripped.startswith("```") or stripped.startswith("~~~"):
-                in_fence = True
-                fence_char = stripped[:3]
-                continue
-        else:
-            if stripped.startswith(fence_char):
-                in_fence = False
-                fence_char = None
-            continue
-
+    for lineno, raw_line in lines:
         # --- @-import directives ---
         # Strip inline code first to avoid matching `@foo.md`
         clean_line = strip_inline_code(raw_line)
@@ -418,7 +425,7 @@ def main():
             output_json = True
         elif arg.startswith("--"):
             print(f"Unknown option: {arg}", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(2)
         else:
             positional.append(arg)
 
@@ -428,13 +435,13 @@ def main():
             f"[--include-docs] [--include-plugins] [--json]",
             file=sys.stderr,
         )
-        sys.exit(1)
+        sys.exit(2)
 
     repo_root = positional[0]
 
     if not os.path.isdir(repo_root):
         print(f"Error: {repo_root!r} is not a directory", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
     unresolved, checked = validate(
         repo_root, include_docs=include_docs, include_plugins=include_plugins

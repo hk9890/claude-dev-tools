@@ -5,8 +5,8 @@
 import type { Register, ToolCheckResult } from 'claude-code'
 
 // The mode's own question, which the mod may answer; one from a rule, a hook or a setting of the
-// user stays theirs.
-const isModeAsk = (verdict: ToolCheckResult) => verdict.decision === 'ask' && !verdict.rule && !verdict.hook && !verdict.setting
+// user, or from another mod, stays.
+const isModeAsk = (verdict: ToolCheckResult) => verdict.decision === 'ask' && !verdict.rule && !verdict.hook && !verdict.setting && !verdict.plugin
 
 export const register: Register = on => {
   // The skill's allowed-tools make the engine ask before it loads the skill, and in the default

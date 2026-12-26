@@ -11,9 +11,16 @@ export const meta = {
   ],
 }
 
-const perBucket = args?.perBucket ?? 1
-const sinceDays = args?.sinceDays ?? 7
-const host = args?.host
+// The runtime can pass args as a JSON string. One that does not parse must stop the run: the defaults review this machine.
+function parseArgs(raw) {
+  if (typeof raw !== 'string') return raw
+  try { return JSON.parse(raw) } catch { throw new Error(`args is not valid JSON: ${raw}`) }
+}
+
+const options = parseArgs(args)
+const perBucket = options?.perBucket ?? 1
+const sinceDays = options?.sinceDays ?? 7
+const host = options?.host
 // The host goes into a shell command: the pick takes the same names only.
 if (host !== undefined && !/^[A-Za-z0-9_][A-Za-z0-9._@-]*$/.test(host)) throw new Error(`not an ssh host name: ${JSON.stringify(host)}`)
 
@@ -26,6 +33,7 @@ const PICKS = {
   properties: {
     error: { type: 'string', description: 'what the command printed where it failed; absent where it printed the JSON' },
     run_dir: { type: 'string' },
+    picked: { type: 'number', description: 'the count the command printed, copied and not counted again' },
     candidates: { type: 'number' },
     already_reviewed: { type: 'number' },
     large_transcripts: {
@@ -88,7 +96,7 @@ const PICKS = {
       required: ['buckets', 'signals', 'skill_versions', 'label_source'],
     },
   },
-  required: ['run_dir', 'candidates', 'already_reviewed', 'large_transcripts', 'release', 'sessions'],
+  required: ['run_dir', 'picked', 'candidates', 'already_reviewed', 'large_transcripts', 'release', 'sessions'],
 }
 
 const FINDINGS = {
@@ -159,6 +167,35 @@ const VERDICTS = {
   required: ['verdicts', 'context_verdicts'],
 }
 
+const OUTCOMES = ['filed', 'covered', 'fixed']
+
+// An item with no verdict was not checked, so it does not survive.
+function judged(items, verdicts) {
+  return items.map((item, i) => {
+    const verdict = verdicts.find(v => v.number === i + 1)
+    return { ...item, refuted: verdict?.refuted ?? true, reason: verdict?.reason ?? 'the verifier gave no verdict' }
+  })
+}
+
+// The quote stays in the store: the filing agent gets what an issue may hold.
+function standingFindings(sessions) {
+  return sessions.flatMap(session => (session.findings ?? []).filter(finding => !finding.refuted)
+    .map(({ artifact, version, problem, fix }) => ({ session_id: session.session_id, artifact, version, problem, fix })))
+}
+
+// A finding with no outcome was not filed, and the run says so.
+function filedOutcomes(standing, answer) {
+  return standing.map(({ session_id, artifact, version }, i) => {
+    const done = answer.filed.find(f => f.number === i + 1 && OUTCOMES.includes(f.outcome))
+    return { session_id, artifact, version, outcome: done?.outcome ?? 'not filed', issue: done?.issue ?? '', reason: done?.reason ?? answer.error ?? 'the filing agent gave no outcome' }
+  })
+}
+
+// For tests/marketplace/script-tests/test-review-sessions.js. Assigned before the first agent call.
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { judged, standingFindings, filedOutcomes }
+}
+
 // The time goes into a shell command: the pick prints a transcript timestamp only.
 const reviewedUntil = pick => /^[0-9T:.Z+-]+$/.test(pick.reviewed_until ?? '') ? pick.reviewed_until : undefined
 
@@ -173,10 +210,12 @@ An earlier run reviewed this session up to ${reviewedUntil(pick)}. The render pr
 
 phase('Pick')
 const picks = await agent(
-  `Run \`mise run pick-sessions -- pick --per-bucket ${perBucket} --since-days ${sinceDays}${host ? ` --host ${host}` : ''}\` from the repository root and return the JSON it prints, unchanged.${host ? ' The pick first mirrors the host\'s transcripts over ssh, which can take minutes: give the command the longest Bash timeout, 600000 ms.' : ''} Where the command fails, return what it printed in \`error\`, with an empty run_dir and no sessions.`,
+  `Run \`mise run pick-sessions -- pick --per-bucket ${perBucket} --since-days ${sinceDays}${host ? ` --host ${host}` : ''}\` from the repository root and return the JSON it prints, unchanged.${host ? ' The pick first mirrors the host\'s transcripts over ssh, which can take minutes: give the command the longest Bash timeout, 600000 ms.' : ''} Where the command fails, return what it printed in \`error\`, with an empty run_dir, a \`picked\` of 0 and no sessions.`,
   { label: 'pick', phase: 'Pick', schema: PICKS, effort: 'low' },
 )
 if (!picks?.run_dir) throw new Error(`the pick failed: ${picks?.error ?? 'its agent returned nothing'}`)
+// The pick agent can cut the list short while it copies it.
+if (picks.sessions.length !== picks.picked) throw new Error(`the pick printed ${picks.picked} sessions and its agent returned ${picks.sessions.length}: ${picks.run_dir}/picks.json holds the full list`)
 if (picks.sessions.length && !picks.legend) throw new Error('the pick agent returned no legend')
 log(`${picks.sessions.length} of ${picks.candidates} candidate sessions picked, ${picks.already_reviewed} reviewed by an earlier run: ${picks.run_dir}`)
 log(`context cost of the window: ${picks.run_dir}/context.md`)
@@ -249,11 +288,6 @@ ${review.context.map((judgment, i) => `Context judgment ${i + 1}:\n${JSON.string
     )
     // With no verifier the review did not finish: the session stays for a later run.
     if (!check) return null
-    // An item with no verdict was not checked, so it does not survive.
-    const judged = (items, verdicts) => items.map((item, i) => {
-      const verdict = verdicts.find(v => v.number === i + 1)
-      return { ...item, refuted: verdict?.refuted ?? true, reason: verdict?.reason ?? 'the verifier gave no verdict' }
-    })
     return { findings: judged(review.findings, check.verdicts), context: judged(review.context, check.context_verdicts) }
   },
 )
@@ -283,7 +317,6 @@ ${JSON.stringify(result, null, 1)}`,
   { label: 'record', phase: 'Record', schema: RECORDED, effort: 'low' },
 ) ?? { pushed: false, report: 'the record agent returned nothing' }
 
-const OUTCOMES = ['filed', 'covered', 'fixed']
 const FILED = {
   type: 'object',
   properties: {
@@ -306,13 +339,11 @@ const FILED = {
 }
 
 // A finding that only the private store holds is lost to whoever plans the next change.
-// The quote stays in the store: the filing agent gets what an issue may hold.
-const standing = result.flatMap(session => (session.findings ?? []).filter(finding => !finding.refuted)
-  .map(({ artifact, version, problem, fix }) => ({ session_id: session.session_id, artifact, version, problem, fix })))
+const standing = standingFindings(result)
 let filed = []
 if (standing.length && !recorded.pushed) {
   log(`no finding filed: the record of the run failed, so no issue can name it. ${standing.length} findings stand in the result of this run`)
-  filed = standing.map(({ session_id, artifact, version }) => ({ session_id, artifact, version, outcome: 'not filed', issue: '', reason: 'the record of the run failed' }))
+  filed = filedOutcomes(standing, { filed: [], error: 'the record of the run failed' })
 } else if (standing.length) {
   phase('File')
   const answer = await agent(
@@ -328,11 +359,7 @@ Change no file in the repository.
 ${standing.map((finding, i) => `Finding ${i + 1}:\n${JSON.stringify(finding, null, 1)}`).join('\n\n')}`,
     { label: 'file', phase: 'File', schema: FILED },
   ) ?? { filed: [], error: 'the filing agent returned nothing' }
-  // A finding with no outcome was not filed, and the run says so.
-  filed = standing.map(({ session_id, artifact, version }, i) => {
-    const done = answer.filed.find(f => f.number === i + 1 && OUTCOMES.includes(f.outcome))
-    return { session_id, artifact, version, outcome: done?.outcome ?? 'not filed', issue: done?.issue ?? '', reason: done?.reason ?? answer.error ?? 'the filing agent gave no outcome' }
-  })
+  filed = filedOutcomes(standing, answer)
   log(`${standing.length} findings: ${filed.map(f => `${f.artifact} ${f.outcome}${f.issue ? ` ${f.issue}` : ''}`).join(', ')}${answer.error ? `. The filing stopped: ${answer.error}` : ''}`)
 }
 

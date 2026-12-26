@@ -698,6 +698,13 @@ if (typeof agent === 'function') {
     { label: 'synthesis', phase: 'Synthesis', model: 'opus', effort: 'high', schema: REPORT_SCHEMA }
   )
 
+  if (!report) {
+    return {
+      error: 'synthesis agent failed — the dimension reviews completed but no report was assembled',
+      raw: { dimensions: reviews },
+    }
+  }
+
   return {
     repoRoot,
     scope: scope || '(whole codebase)',

@@ -25,6 +25,6 @@ Without a script, the usage field shows the weekly percent of Claude Code. To sh
 | `limits` | the limits; the mod shows the first one alone |
 | `limits[].kind` | `spend` for an amount in dollars, any other text for a percent |
 | `limits[].used`, `limits[].limit` | for `spend`: shown as `$used/$limit` |
-| `limits[].used_pct` | for any other kind: shown as a percent with a meter |
+| `limits[].used_pct` | for any other kind: shown as a percent with a meter, or as `--` where it is no number |
 
 The mod rounds each number down and ignores other fields. Where the script fails, prints no valid JSON or lists no limit, the weekly percent of Claude Code shows.

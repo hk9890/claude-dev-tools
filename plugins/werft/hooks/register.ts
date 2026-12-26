@@ -56,8 +56,8 @@ const surfaceOf = ($: EngineInterface): Promise<Surface | undefined> =>
   $.process.run(['werft', '--json', 'help'], { cwd: '/', timeoutMs: 10_000 }).then(shown => (shown.exitCode === 0 ? surfaceIn(shown.stdout) : undefined))
 
 // The mode's own question, which the mod may answer; one from a rule, a hook or a setting of the
-// user stays theirs.
-const isModeAsk = (verdict: ToolCheckResult) => verdict.decision === 'ask' && !verdict.rule && !verdict.hook && !verdict.setting
+// user, or from another mod, stays.
+const isModeAsk = (verdict: ToolCheckResult) => verdict.decision === 'ask' && !verdict.rule && !verdict.hook && !verdict.setting && !verdict.plugin
 
 // More entries than a tree an agent copies into a lease holds; past it the copy keeps its question.
 const TREE_LIMIT = 10_000

@@ -2,7 +2,7 @@
 // for `revier agent focus no-such-project`. Its `tool_result` starts with DENY_REASON, in the
 // default mode too; the command moves nothing where the guard fails.
 
-import type { Register } from 'claude-code'
+import type { Register, ToolCheckResult } from 'claude-code'
 
 const DENY_REASON =
   'This revier command opens, raises or closes a window or an agent tab the user may be typing in: give the user the exact command to run, unless the project documents a run that moves no window. With --dry-run or --help it runs here.'
@@ -18,6 +18,10 @@ const HEREDOC_BODY = /((?<!<)<<-?[ \t]*(["']?)([\w-]+)\2.*\n)[\s\S]*?^[ \t]*\3$/
 const NOT_RUN = /\\(?:\r?\n|[\s\S])|(?<=^|\s)#.*|'[^']*'|"(?:\\[\s\S]|[^"\\])*"/gm
 const ESCAPED = /\\[\s\S]/g
 const SUBSTITUTION = /\$\(|`/
+
+// Stands for a quoted string, so the word it is keeps its place. A digit, which WRAPPER takes as an
+// argument (`timeout "$limit" revier`).
+const QUOTED = '0'
 
 // `revier` must sit in command position: first on a line or after `;`, `&`, `|`, `(` or a
 // backtick, then past any assignment (`A=b revier`, `A=$(date +%s) revier`), keyword (`do
@@ -36,14 +40,16 @@ const WRAPPER_VALUE_OPTION = String.raw`(?:-[uCsIadE]|--unset|--chdir|--signal|-
 const WRAPPER = String.raw`(?:command|exec|env|nohup|setsid|timeout|xargs|revier\s+each\s+--)(?:\s+(?:${WRAPPER_VALUE_OPTION}\s+\S+|(?!${WRAPPER_VALUE_OPTION})-\S+|\d\S*))*`
 const LEAD = String.raw`(?:^|[;&|(\`])\s*(?:(?:${ASSIGNMENT}|${KEYWORD}|${WRAPPER})\s+)*`
 const SUBCOMMAND = String.raw`(?:open|go|popup|shutdown|agent\s+(?:new|focus|close)|shell\s+new|session\s+restore)`
-const FOCUS_MOVER = new RegExp(String.raw`(?=${LEAD}(revier\s+${SUBCOMMAND}(?![\w-])[^;&|]*))`, 'g')
+// `--on <machine>` runs the command on another machine and opens its windows on this desktop.
+const REVIER = String.raw`revier\s+(?:--on\s+[^\s;&|]+\s+)?`
+const FOCUS_MOVER = new RegExp(String.raw`(?=${LEAD}(${REVIER}${SUBCOMMAND}(?![\w-])[^;&|]*))`, 'g')
 
 // revier reads its flags before it acts: with one of these it prints and changes no window. They
 // are read from `revier` on, so an assignment's value is no flag of it.
 const CHANGES_NO_WINDOW = /\s(?:--dry-run|--help|-h)(?![\w=-])/
 
 // `agent new` alone has `--no-focus`: with it the tab opens and nothing is focused or raised.
-const OPENS_UNFOCUSED = /^revier\s+agent\s+new\s(?:.*\s)?--no-focus(?![\w=-])/
+const OPENS_UNFOCUSED = new RegExp(String.raw`^${REVIER}agent\s+new\s(?:.*\s)?--no-focus(?![\w=-])`)
 
 // A line that ends in `\` continues on the next. A double-quoted string still runs its command
 // substitutions, so it stays from the first one on. Its escaped characters are blanked first: an
@@ -54,14 +60,18 @@ function runnable(command: string) {
       return text.endsWith('\n') ? ' ' : text
     }
 
-    if (!text.startsWith('"')) {
+    if (text.startsWith('#')) {
       return ' '
+    }
+
+    if (text.startsWith("'")) {
+      return QUOTED
     }
 
     const unescaped = text.replace(ESCAPED, '  ')
     const substitution = unescaped.search(SUBSTITUTION)
 
-    return substitution < 0 ? ' ' : unescaped.slice(substitution)
+    return substitution < 0 ? QUOTED : unescaped.slice(substitution)
   })
 }
 
@@ -73,8 +83,12 @@ function movesFocus(command: string) {
   return runs.some(run => !CHANGES_NO_WINDOW.test(run) && !OPENS_UNFOCUSED.test(run))
 }
 
-// No .catch: where the guard fails, the engine skips it, so the command runs, and reports the failure.
+// The mode's own question, which the mod may answer; one from a rule, a hook or a setting of the
+// user, or from another mod, stays.
+const isModeAsk = (verdict: ToolCheckResult) => verdict.decision === 'ask' && !verdict.rule && !verdict.hook && !verdict.setting && !verdict.plugin
+
 export const register: Register = on => {
+  // No .catch: where the guard fails, the engine skips it, so the command runs, and reports the failure.
   on('tool.call', { tool: ['Bash', 'Monitor'] }, ($, e, next) => {
     if (movesFocus(e.command ?? '')) {
       $.ui.toast('blocked a revier command that is the user\'s to run')
@@ -84,4 +98,14 @@ export const register: Register = on => {
 
     return next(e)
   })
+
+  // The skill's allowed-tools make the engine ask before it loads the skill. Where nobody can answer,
+  // in a headless run, the skill never loads. Where somebody can (`approver`), the question is theirs:
+  // the load approves commands that prompt other agents.
+  on('tool.check', { tool: 'Skill' }, async ($, e, next) => {
+    const verdict = await next(e)
+    const { skill } = e.input as { skill?: string }
+
+    return isModeAsk(verdict) && !e.approver && skill === 'revier:revier' ? { decision: 'allow' } : verdict
+  }).catch(($, e, next) => next(e))
 }

@@ -328,7 +328,7 @@ async function readUsageScript($: EngineInterface, path: string): Promise<Status
 
     const parsed = JSON.parse(ran.stdout) as {
       stale?: boolean
-      limits?: { kind: string; used?: number; limit?: number; used_pct?: number }[]
+      limits?: { kind: string; used?: number; limit?: number; used_pct?: number | null }[]
     }
 
     if (parsed.stale) {
@@ -345,7 +345,11 @@ async function readUsageScript($: EngineInterface, path: string): Promise<Status
       return { text: `$${Math.floor(first.used ?? 0)}/$${Math.floor(first.limit ?? 0)}`, percent: null }
     }
 
-    const percent = Math.floor(first.used_pct ?? 0)
+    if (typeof first.used_pct !== 'number') {
+      return { text: PLACEHOLDER, percent: null }
+    }
+
+    const percent = Math.floor(first.used_pct)
 
     return { text: `${percent}%`, percent }
   } catch {

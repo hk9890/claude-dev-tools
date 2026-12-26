@@ -11,6 +11,7 @@ only what the line means in its own domain.
 
 The review assigns this, not the relay — the workflow where one runs, the
 reviewing agent where none does. Carry each item into the group it came back in.
+Where the review's skill has its own rule for which items to settle or to ask, that rule wins.
 
 ## Relaying
 

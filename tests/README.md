@@ -1,15 +1,19 @@
 # tests
 
-Marketplace-level tests for the plugins in this repo. Tests live here (outside `plugins/`) so they do not ship with the plugin payload when installed via `/plugin install`. The one exception is a mod's `*.test.ts`, which lives in `plugins/<plugin-name>/tests/`. How to run and write a suite: [docs/TESTING.md](../docs/TESTING.md).
+Marketplace-level tests for the plugins in this repo. Tests live here (outside `plugins/`) so they do not ship with the plugin payload when installed via `/plugin install`. The one exception is a mod's `*.test.ts` or `*.test.tsx`, which lives in `plugins/<plugin-name>/tests/`. How to run and write a suite: [docs/TESTING.md](../docs/TESTING.md).
 
 ## Layout
 
 ```
 tests/
 ├── run-all.sh                       <- the runner: discovers and runs every suite
+├── lib/
+│   └── workflow-harness.js          <- the fake Workflow runtime the workflow suites share
 ├── <plugin-name>/
 │   └── script-tests/
-│       └── test-*.sh                <- individual test suites
+│       ├── test-*.sh                <- individual test suites; the runner finds only these
+│       ├── test-*.js, test-*.py     <- the body of the test-*.sh of the same name
+│       └── examples/                <- fixtures
 └── ...
 ```
 

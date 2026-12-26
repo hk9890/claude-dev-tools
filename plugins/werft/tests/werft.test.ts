@@ -366,6 +366,14 @@ test('an ask rule of the user on the werft skill stands', async ($, on) => {
   expect(verdict.decision).toBe('ask')
 })
 
+test('the question of another mod on the skill stands', async ($, on) => {
+  on('tool.check', () => ({ decision: 'ask', plugin: 'guard@inline' }))
+
+  const verdict = await $.tool.check({ tool: 'Skill', input: { skill: 'werft:werft' } })
+
+  expect(verdict.decision).toBe('ask')
+})
+
 test('a deny rule on the werft skill stands', async ($, on) => {
   engine(on, { decision: 'deny' })
 
