@@ -30,10 +30,9 @@ const QUOTED = '0"'
 // revier`, `env -u DISPLAY revier`). A development build run by path (`./bin/revier`) passes. The
 // match ends at a `;`, `&` or `|`, so it holds the arguments of that one command; the `&` of `&>` is
 // a redirect, and arguments can follow it. Lead and command are captured apart, in a lookahead: a
-// command substitution in those arguments is a match of its own. No
-// two alternatives of ASSIGNMENT or of WRAPPER match the same text, so a long lead takes no
-// exponential backtracking. An unquoted `;`, `&`, `|` or `(` ends an assignment, so a
-// start of a command does not scan past the next.
+// command substitution in those arguments is a match of its own. No two alternatives of ASSIGNMENT
+// or of WRAPPER match the same text, so a long lead takes no exponential backtracking. An unquoted
+// `;`, `&`, `|` or `(` ends an assignment, so a start of a command does not scan past the next.
 const ASSIGNMENT = String.raw`\w+=(?:\$\(\([^()]*\)\)|\$\([^()]*\)|\`[^\`]*\`|[^\s$\`;&|(]|\$(?!\([^()]*\))|\`(?![^\`]*\`))*`
 const KEYWORD = String.raw`if|then|elif|else|while|until|do|time|!|\{`
 // Like getopt, a wrapper option that takes a value takes the next word, a dash-led one too
@@ -54,16 +53,18 @@ const CHANGES_NO_WINDOW = /\s(?:--dry-run|--help|-h)(?![\w=-])/
 const OPENS_UNFOCUSED = new RegExp(String.raw`^${REVIER}agent\s+new\s(?:.*\s)?--no-focus(?![\w=-])`)
 
 // Without `--force`, `agent close` refuses an agent that works or waits for an answer. So it runs with
-// one full address, written out, and nothing after it: no flag can hide in a quote or a variable.
-const ADDRESS_PART = String.raw`\w[\w.@+-]*`
-const CLOSES_ONE_AGENT = new RegExp(String.raw`^${REVIER}agent\s+close\s+${ADDRESS_PART}:${ADDRESS_PART}:${ADDRESS_PART}\s*$`)
+// one full address, its machine too, written out, and nothing after it: no flag can hide in a quote or a
+// variable.
+const NAME = String.raw`\w[\w.@+-]*`
+const CLOSES_ONE_AGENT = new RegExp(String.raw`^revier\s+(?:--on\s+${NAME}\s+)?agent\s+close\s+${NAME}:${NAME}:${NAME}\s*$`)
 
 // xargs adds arguments that the command line does not show.
 const ADDS_ARGUMENTS = /\bxargs\s/
 
 // A line that ends in `\` continues on the next. A double-quoted string still runs its command
-// substitutions, so it stays from the first one on. Its escaped characters are blanked first: an
-// escaped `$(` or backtick is text and starts none.
+// substitutions, so it stays from the first one on. Its escaped characters are masked first: an
+// escaped `$(` or backtick is text and starts none. The mask is quotes, not spaces, so an escaped
+// `\-\-force` stays visible after an address.
 function runnable(command: string) {
   return command.replace(HEREDOC_BODY, '$1').replace(NOT_RUN, text => {
     if (text.startsWith('\\')) {
@@ -78,7 +79,7 @@ function runnable(command: string) {
       return QUOTED
     }
 
-    const unescaped = text.replace(ESCAPED, '  ')
+    const unescaped = text.replace(ESCAPED, escaped => (escaped.endsWith('\n') ? '  ' : '""'))
     const substitution = unescaped.search(SUBSTITUTION)
 
     return substitution < 0 ? QUOTED : unescaped.slice(substitution)
