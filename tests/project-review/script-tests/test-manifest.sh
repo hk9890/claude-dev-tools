@@ -19,7 +19,7 @@ assert_eq() {
 }
 assert_contains() {
   local label="$1" needle="$2" haystack="$3"
-  if grep -qF "$needle" <<<"$haystack"; then ok "$label"; else
+  if grep -qF -- "$needle" <<<"$haystack"; then ok "$label"; else
     fail "$label — expected to contain $(printf '%q' "$needle")"; fi
 }
 assert_exit() {
@@ -301,10 +301,12 @@ test_record_facts() {
   printf '# 0002: Each order carries one state\n\nThe service reads the order and its\nstatus: the state of its payment.\n\n```\nStatus: ok\n```\n' > "$t/0002-prose.md"
   printf '# 0003: Three stores became one\n\n- Replaces 0001 and 0002: two stores drifted.\n**Replaces 0004**: so did the third.\nReplaces 0003: a typo for its own number.\n' > "$t/0003-replaces.md"
   printf '# 0004: The third store\n\nA body.\n' > "$t/0004-third.md"
+  printf '# 0005: A record that shows a fence\n\n````\n```\nStatus: ok\n```\n````\n' > "$t/0005-nested.md"
   printf 'x' > "$t/.DS_Store"
   out=$("$SCRIPT" "$dir")
   assert_eq "record: a byte-order mark before the heading is no breach" "[]" "$(rec 0001-bom.md "['flags']")"
   assert_eq "record: a wrapped sentence and a fenced line that start with a status word are no status line" "[]" "$(rec 0002-prose.md "['flags']")"
+  assert_eq "record: a status line in a fence nested in a longer one is no status line" "[]" "$(rec 0005-nested.md "['flags']")"
   assert_eq "record: a Replaces line gives every number on it, behind list or bold markup, and never its own" \
     "['0001', '0002', '0004']" "$(rec 0003-replaces.md "['replaces']")"
   assert_eq "tree: each replaced record that is still there is listed" "['0001', '0002', '0004']" \
@@ -370,6 +372,9 @@ test_routes() {
   local out; out=$("$SCRIPT" "$dir")
   local n; n=$(json_val "$out" "len([r for r in d['agents_routes'] if r['target'].endswith('.md')])")
   if [[ "$n" -ge 2 ]]; then ok "routes: >=2 md routes (=$n)"; else fail "routes: too few ($n)"; fi
+  printf '\n````text\n```\nCall `demo:shown`.\n```\n````\n\nCall `demo:routed`.\n' >> "$dir/AGENTS.md"
+  assert_eq "routes: a skill named in a fence nested in a longer one is no route" "['demo:routed']" \
+    "$(json_val "$("$SCRIPT" "$dir")" "[r['target'] for r in d['agents_routes'] if r['kind'] == 'skill']")"
   rm -rf "$dir"
 }
 

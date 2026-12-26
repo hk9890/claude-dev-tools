@@ -6,6 +6,8 @@
 #   - live: full repo scan exits 0 and resolves at least one real reference
 #   - fail/section: bogus "Phrase section in file.md" reference exits non-zero
 #   - fail/version: desynced plugin.json version exits non-zero
+#   - section: a reference in a fence nested in a longer one is not read
+#   - summary: the last line counts failures, not checks
 #   - full scans of Checks A and E read the files git lists (tracked, or untracked
 #     and not ignored), filtered below the root
 set -uo pipefail
@@ -47,7 +49,7 @@ assert_output_contains() {
   shift 2
   local out
   out=$("$@" 2>&1) || true
-  if grep -qF "$needle" <<<"$out"; then
+  if grep -qF -- "$needle" <<<"$out"; then
     ok "$label"
   else
     fail "$label — expected output to contain $(printf '%q' "$needle")"
@@ -453,6 +455,32 @@ test_section_ref_walks_untracked_nested_root() {
   rm -rf "$tmp_dir"
 }
 
+test_section_ref_in_nested_fence() {
+  local tmp_dir
+  tmp_dir=$(mktemp -d) || { printf 'FAIL: mktemp -d unavailable — fixture not built\n'; exit 1; }
+  printf '# Guide\n' > "$tmp_dir/guide.md"
+  printf '# Ref\n\n````\n```\nSee the Gone Away section in guide.md.\n```\n````\n' > "$tmp_dir/ref.md"
+
+  assert_exit "section-ref-nested-fence: a reference in a fence nested in a longer one is not read" 0 \
+    python3 "$SCRIPT" --repo-root "$tmp_dir" \
+      --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-cross-plugin-calls
+
+  rm -rf "$tmp_dir"
+}
+
+test_summary_counts_failures() {
+  local tmp_dir
+  tmp_dir=$(mktemp -d) || { printf 'FAIL: mktemp -d unavailable — fixture not built\n'; exit 1; }
+  printf '# Guide\n' > "$tmp_dir/guide.md"
+  printf '# Ref\n\nSee the Gone Away section in guide.md.\n\nSee the Lost Part section in guide.md.\n' > "$tmp_dir/ref.md"
+
+  assert_output_contains "summary: two failures of one check count as two failures" "2 failure(s) found." \
+    python3 "$SCRIPT" --repo-root "$tmp_dir" \
+      --skip-versions --skip-descriptions --skip-uniformity --skip-skill-refs --skip-cross-plugin-calls
+
+  rm -rf "$tmp_dir"
+}
+
 # 23. Plugin-root layout: a folder the OVERVIEW.md layout does not list fails, in a
 #     git checkout and in a walked tree; a listed one passes.
 test_layout_unlisted_folder() {
@@ -569,6 +597,8 @@ test_section_ref_scans_listed_only
 test_section_ref_under_notes_parent
 test_section_ref_skips_deleted_tracked
 test_section_ref_walks_untracked_nested_root
+test_section_ref_in_nested_fence
+test_summary_counts_failures
 test_layout_unlisted_folder
 test_config_path
 test_cross_plugin_call

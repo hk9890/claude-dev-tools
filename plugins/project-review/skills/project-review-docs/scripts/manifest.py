@@ -199,22 +199,17 @@ def classify(rel_path):
 # Decision records
 # ---------------------------------------------------------------------------
 
-def record_facts(abs_path, rel_path):
+def record_facts(vr, abs_path, rel_path):
     """The shape of one record against the tree's contract: its number, the lines under
     its heading, the records it replaces, and a flag for each breach a script can see."""
     number = os.path.basename(rel_path)[:4]
     try:
         with open(abs_path, encoding="utf-8-sig", errors="replace") as fh:
-            lines = fh.read().splitlines()
+            content = fh.read()
     except OSError:
         return {"number": number, "body_lines": 0, "replaces": [], "flags": ["unreadable"]}
-    filled = [(n, ln.strip()) for n, ln in enumerate(lines, 1) if ln.strip()]
-    fenced, in_fence = set(), False
-    for n, ln in filled:
-        if ln.startswith(("```", "~~~")):
-            in_fence = not in_fence
-        elif in_fence:
-            fenced.add(n)
+    filled = [(n, ln.strip()) for n, ln in enumerate(content.splitlines(), 1) if ln.strip()]
+    unfenced = {n for n, _ in vr.unfenced_lines(content)}
     flags = []
     heading = _RECORD_HEADING_RE.match(filled[0][1]) if filled else None
     if not heading:
@@ -224,7 +219,7 @@ def record_facts(abs_path, rel_path):
     body = filled[1:]
     if len(body) > RECORD_BODY_LINES:
         flags.append(f"{len(body)} lines under the heading, the contract allows {RECORD_BODY_LINES}")
-    prose = [(n, ln) for n, ln in body if n not in fenced]
+    prose = [(n, ln) for n, ln in body if n in unfenced]
     flags.extend(f"line {n} is a status or date line" for n, ln in prose if _RECORD_STATUS_RE.match(ln))
     replaces = [r for m in (_RECORD_REPLACES_RE.match(ln) for _, ln in prose) if m
                 for r in re.findall(r"\b[0-9]{4}\b", m.group(1)) if r != number]
@@ -356,14 +351,7 @@ def agents_routes(vr, repo_root):
             "text": lines[idx].strip()[:300] if 0 <= idx < len(lines) else "",
         })
     # skill references (plugin:skill) — opaque, not filesystem paths
-    in_fence = False
-    for lineno, raw in enumerate(content.splitlines(), 1):
-        s = raw.strip()
-        if s.startswith("```") or s.startswith("~~~"):
-            in_fence = not in_fence
-            continue
-        if in_fence:
-            continue
+    for lineno, raw in vr.unfenced_lines(content):
         # skill refs (`plugin:skill`) live inside backticks, so match raw (not stripped) text
         for m in re.finditer(r"`([a-z0-9][\w-]*:[\w-]+)`", raw):
             routes.append({
@@ -514,7 +502,7 @@ def build(repo_root):
             "unresolved_links": [x for x in links if not x["resolved"]],
         }
         if cls == "decision":
-            entry["record"] = record_facts(abs_path, rel)
+            entry["record"] = record_facts(vr, abs_path, rel)
         if rel in SIZE_LIMITS and m:
             entry["size"] = size_facts(repo_root, rel, m["bytes"], base)
         if canon:
