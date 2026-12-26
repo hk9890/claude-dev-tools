@@ -79,7 +79,11 @@ const DENIED = [
   'X=$((1+2)) revier open demo',
   'revier --on box open demo',
   'revier --on "$machine" go web -p demo',
+  "revier --on 'box' open demo",
   'revier --on box agent new -p x',
+  'timeout "$limit" revier open demo',
+  'env "A=b c" revier open demo',
+  'A="b c" revier open demo',
   'revier --on box list; revier --on box open demo',
 ]
 
@@ -129,6 +133,8 @@ const ALLOWED = [
   'timeout 30 revier agent new -p x --no-focus',
   'revier agent new -p "$(basename "$PWD")" --no-focus',
   'revier --on box list --agents --json',
+  'revier --on "$machine" list go',
+  'revier --on go list',
   'revier --on box; open .',
   'revier --on box open --help',
   'revier --on box agent new --no-focus -p x',

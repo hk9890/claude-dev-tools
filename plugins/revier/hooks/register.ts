@@ -15,6 +15,10 @@ const NOT_RUN = /\\(?:\r?\n|[\s\S])|(?<=^|\s)#.*|'[^']*'|"(?:\\[\s\S]|[^"\\])*"/
 const ESCAPED = /\\[\s\S]/g
 const SUBSTITUTION = /\$\(|`/
 
+// Stands for a quoted string, so the word it is keeps its place. A digit, which WRAPPER takes as an
+// argument (`timeout "$limit" revier`).
+const QUOTED = '0'
+
 // `revier` must sit in command position: first on a line or after `;`, `&`, `|`, `(` or a
 // backtick, then past any assignment (`A=b revier`, `A=$(date +%s) revier`), keyword (`do
 // revier`) or wrapper that runs its arguments, with the values of its options (`timeout -s KILL 30
@@ -32,9 +36,8 @@ const WRAPPER_VALUE_OPTION = String.raw`(?:-[uCsIadE]|--unset|--chdir|--signal|-
 const WRAPPER = String.raw`(?:command|exec|env|nohup|setsid|timeout|xargs|revier\s+each\s+--)(?:\s+(?:${WRAPPER_VALUE_OPTION}\s+\S+|(?!${WRAPPER_VALUE_OPTION})-\S+|\d\S*))*`
 const LEAD = String.raw`(?:^|[;&|(\`])\s*(?:(?:${ASSIGNMENT}|${KEYWORD}|${WRAPPER})\s+)*`
 const SUBCOMMAND = String.raw`(?:open|go|popup|shutdown|agent\s+(?:new|focus|close)|shell\s+new|session\s+restore)`
-// `--on <machine>` runs the command on another machine and opens its windows on this desktop. A quoted
-// machine is blank by now (NOT_RUN).
-const REVIER = String.raw`revier\s+(?:--on\s+(?:[^\s;&|]+\s+)?)?`
+// `--on <machine>` runs the command on another machine and opens its windows on this desktop.
+const REVIER = String.raw`revier\s+(?:--on\s+[^\s;&|]+\s+)?`
 const FOCUS_MOVER = new RegExp(String.raw`(?=${LEAD}(${REVIER}${SUBCOMMAND}(?![\w-])[^;&|]*))`, 'g')
 
 // revier reads its flags before it acts: with one of these it prints and changes no window. They
@@ -53,14 +56,18 @@ function runnable(command: string) {
       return text.endsWith('\n') ? ' ' : text
     }
 
-    if (!text.startsWith('"')) {
+    if (text.startsWith('#')) {
       return ' '
+    }
+
+    if (text.startsWith("'")) {
+      return QUOTED
     }
 
     const unescaped = text.replace(ESCAPED, '  ')
     const substitution = unescaped.search(SUBSTITUTION)
 
-    return substitution < 0 ? ' ' : unescaped.slice(substitution)
+    return substitution < 0 ? QUOTED : unescaped.slice(substitution)
   })
 }
 
