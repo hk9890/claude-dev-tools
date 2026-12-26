@@ -1,3 +1,7 @@
+// Check by hand (docs/RUNNING.md has the launch): with `--output-format stream-json --verbose`, ask
+// for `revier agent focus no-such-project`. Its `tool_result` starts with DENY_REASON, in the
+// default mode too; the command moves nothing where the guard fails.
+
 import type { Register, ToolCheckResult } from 'claude-code'
 
 const DENY_REASON =

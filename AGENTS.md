@@ -38,7 +38,7 @@ Every route below is **mandatory, not advisory**. Load the document BEFORE the f
 
 ### Run a plugin to reproduce a bug or verify a change
 
-**MUST read [docs/RUNNING.md](docs/RUNNING.md) before launching a plugin locally** or driving a skill, command, or hook by hand. It owns `scripts/claude-dev`, the per-mod launch, and the check that confirms each mod's effect.
+**MUST read [docs/RUNNING.md](docs/RUNNING.md) before launching a plugin locally** or driving a skill, command, or hook by hand. It owns `scripts/claude-dev`, the per-mod launch, and where each mod states its check.
 
 ### Commit, branch, PR workflow
 

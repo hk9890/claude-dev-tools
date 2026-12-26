@@ -1,3 +1,12 @@
+// Check by hand (docs/RUNNING.md has the launch): it needs a werft with `werft run`, as the skill
+// stops on an older one. Use `--permission-mode default` and `--output-format stream-json --verbose`.
+//   - Ask for "Get a VM and run uname -a in it. Keep it running." The result event lists no
+//     `permission_denials`; after the exit the debug file has `$.process.run (werft): sh with`, and
+//     `werft --json leases` lists no lease whose owner is `claude-<session id>`.
+//   - For the desktop commands, ask for "Get a VM with its desktop logged in, run uname -a in it,
+//     take a screenshot and say what it shows." The result event lists no `permission_denials`, and
+//     the answer describes the screen.
+
 import type { EngineInterface, FsStat, ProcessRunResult, Register, ToolCheckResult } from 'claude-code'
 
 import { type AgentCommand, agentCommand, namesWerft, type Surface, surfaceIn } from './agent-commands'
