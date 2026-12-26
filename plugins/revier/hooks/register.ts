@@ -32,14 +32,17 @@ const WRAPPER_VALUE_OPTION = String.raw`(?:-[uCsIadE]|--unset|--chdir|--signal|-
 const WRAPPER = String.raw`(?:command|exec|env|nohup|setsid|timeout|xargs|revier\s+each\s+--)(?:\s+(?:${WRAPPER_VALUE_OPTION}\s+\S+|(?!${WRAPPER_VALUE_OPTION})-\S+|\d\S*))*`
 const LEAD = String.raw`(?:^|[;&|(\`])\s*(?:(?:${ASSIGNMENT}|${KEYWORD}|${WRAPPER})\s+)*`
 const SUBCOMMAND = String.raw`(?:open|go|popup|shutdown|agent\s+(?:new|focus|close)|shell\s+new|session\s+restore)`
-const FOCUS_MOVER = new RegExp(String.raw`(?=${LEAD}(revier\s+${SUBCOMMAND}(?![\w-])[^;&|]*))`, 'g')
+// `--on <machine>` runs the command on another machine and opens its windows on this desktop. A quoted
+// machine is blank by now (NOT_RUN).
+const REVIER = String.raw`revier\s+(?:--on\s+(?:[^\s;&|]+\s+)?)?`
+const FOCUS_MOVER = new RegExp(String.raw`(?=${LEAD}(${REVIER}${SUBCOMMAND}(?![\w-])[^;&|]*))`, 'g')
 
 // revier reads its flags before it acts: with one of these it prints and changes no window. They
 // are read from `revier` on, so an assignment's value is no flag of it.
 const CHANGES_NO_WINDOW = /\s(?:--dry-run|--help|-h)(?![\w=-])/
 
 // `agent new` alone has `--no-focus`: with it the tab opens and nothing is focused or raised.
-const OPENS_UNFOCUSED = /^revier\s+agent\s+new\s(?:.*\s)?--no-focus(?![\w=-])/
+const OPENS_UNFOCUSED = new RegExp(String.raw`^${REVIER}agent\s+new\s(?:.*\s)?--no-focus(?![\w=-])`)
 
 // A line that ends in `\` continues on the next. A double-quoted string still runs its command
 // substitutions, so it stays from the first one on. Its escaped characters are blanked first: an
