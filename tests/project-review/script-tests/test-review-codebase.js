@@ -2,15 +2,6 @@
 // test-review-codebase.js — unit tests for the pure helpers in
 // plugins/project-review/skills/project-review-codebase/workflows/review-codebase.js.
 //
-// review-codebase.js is a Workflow-tool script: it begins with `export const meta` (ESM
-// syntax) and uses top-level `await`/`return`, so stock require()/import() cannot load it.
-// We strip the lone `export ` keyword and run the body inside an async-function wrapper —
-// the same shape the Workflow runtime uses. The script assigns module.exports before its
-// orchestration block, so:
-//   - load({ agent, ... })  → `agent` present → orchestration runs, its return captured,
-//                             and the helpers are on .exports either way
-//   - load()                → no `agent` global → the script throws (the loud-fail guard)
-//
 // Coverage:
 //   - normalizeArgs parses a JSON-*string* args payload (the silent-wrong-repo regression)
 //   - a missing repoRoot is rejected here rather than reaching the dimension prompts
@@ -19,67 +10,21 @@
 //   - the vocabulary file appears in the architecture procedure only when supplied
 //   - missingDimensions detects a dimension agent that never came back
 //   - the report schema carries the rules dimension and its optional verdict
+//   - a dead synthesis agent returns an error whose raw keeps the completed reviews
 //   - the bad-args bailout returns the diagnostic error object without spawning agents
 //   - a broken runtime (no agent hook) fails loudly instead of no-op
 
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
+const { ok, bad, eq, truthy, runSuite, workflow } = require('../../lib/workflow-harness');
 
-const SCRIPT = path.resolve(
-  __dirname,
-  '../../../plugins/project-review/skills/project-review-codebase/workflows/review-codebase.js'
+const { run, runWithBadArgs, assertMissingAgentHookThrows } = workflow(
+  'plugins/project-review/skills/project-review-codebase/workflows/review-codebase.js'
 );
-
-async function load(globals = {}) {
-  const src = fs.readFileSync(SCRIPT, 'utf8').replace(/^export const meta/m, 'const meta');
-  const moduleObj = { exports: {} };
-  const names = Object.keys(globals);
-  const wrapper = `(async function(module, exports${names.length ? ', ' + names.join(', ') : ''}) {\n${src}\n})`;
-  const fn = vm.runInThisContext(wrapper, { filename: SCRIPT });
-  const ret = await fn(moduleObj, moduleObj.exports, ...names.map((n) => globals[n]));
-  return { exports: moduleObj.exports, ret };
-}
-
-let pass = 0;
-let fail = 0;
-
-function ok(label) {
-  console.log(`PASS: ${label}`);
-  pass += 1;
-}
-
-function bad(label, detail) {
-  console.log(`FAIL: ${label}${detail ? ' — ' + detail : ''}`);
-  fail += 1;
-}
-
-function eq(label, expected, actual) {
-  const e = JSON.stringify(expected);
-  const a = JSON.stringify(actual);
-  if (e === a) ok(label);
-  else bad(label, `expected ${e}, got ${a}`);
-}
-
-function truthy(label, value, detail) {
-  if (value) ok(label);
-  else bad(label, detail);
-}
 
 async function main() {
   // One load serves both the helper tests and the bailout assertions: `agent` is present
   // so the runtime guard passes, but args carry no repoRoot, so the orchestration bails
   // out before spawning anything.
-  let agentCalled = false;
-  const throwIfCalled = (name) => () => { throw new Error(`${name} must not be called on the bad-args path`); };
-  const { exports: helpers, ret } = await load({
-    agent: () => { agentCalled = true; throw new Error('agent must not be called on the bad-args path'); },
-    args: '{}',
-    log: () => {},
-    phase: throwIfCalled('phase'),
-    parallel: throwIfCalled('parallel'),
-    pipeline: throwIfCalled('pipeline'),
-  });
+  const { exports: helpers, ret, calls } = await runWithBadArgs();
 
   const { normalizeArgs, dimensionSchema, buildDimensions, dimensionPrompt, missingDimensions, scopeLine } = helpers;
 
@@ -87,8 +32,7 @@ async function main() {
   const missingExport = Object.keys(required).filter((k) => typeof required[k] !== 'function');
   if (missingExport.length) {
     bad('review-codebase.js exposes its pure helpers', `missing or not a function: ${missingExport.join(', ')}`);
-    console.log(`\nResults: ${pass} passed, ${fail} failed`);
-    process.exit(1);
+    return;
   }
   ok('review-codebase.js exposes its pure helpers');
 
@@ -277,8 +221,7 @@ async function main() {
     ret && typeof ret.error === 'string' && /repoRoot/.test(ret.error),
     `got ${JSON.stringify(ret)}`);
   eq('bailout: the error object echoes the received args type', 'string', ret && ret.got && ret.got.type);
-  if (!agentCalled) ok('bailout: no agent spawned on the bad-args path');
-  else bad('bailout: no agent spawned on the bad-args path');
+  eq('bailout: no agent spawned on the bad-args path', 0, calls.length);
 
   // ── orchestration ────────────────────────────────────────────────────────────
   // Drive the FULL review → (ultra) refute → synthesis pipeline through stubbed hooks.
@@ -287,15 +230,7 @@ async function main() {
   // variable dropped from its destructure throws a ReferenceError only on the first
   // agent call, and every assertion above would still pass.
   const runReview = async (level, over = {}) => {
-    const labels = [];
-    const reviewEfforts = [];
-    const prompts = [];
-    const synthesis = {};
     const agent = async (prompt, opts = {}) => {
-      labels.push(opts.label);
-      if (opts.label.startsWith('review:')) reviewEfforts.push(opts.effort);
-      prompts.push(prompt);
-      if (opts.label === 'synthesis') Object.assign(synthesis, { prompt, schema: opts.schema });
       if (opts.label.startsWith('review:')) {
         return {
           dimension: opts.label.split(':')[1],
@@ -314,22 +249,22 @@ async function main() {
         recommended_actions: [], report_markdown: '# report',
       };
     };
-    const { ret } = await load({
+    const { ret, calls } = await run({
       agent,
+      answers: over.answers,
       args: {
         repoRoot: '/repo', scope: 'the api layer', vocabFile: '/v.md', level,
         ...(over.rulesFile ? { rulesFile: over.rulesFile } : {}),
       },
-      log: () => {},
-      phase: () => {},
-      parallel: async (thunks) => Promise.all(thunks.map((t) => t())),
-      pipeline: async (items, ...stages) => Promise.all(items.map(async (item, i) => {
-        let v = item;
-        for (const s of stages) v = await s(v, item, i);
-        return v;
-      })),
     });
-    return { ret, labels, reviewEfforts, prompts, synthesis };
+    const synthesis = calls.find((c) => c.label === 'synthesis');
+    return {
+      ret,
+      labels: calls.map((c) => c.label),
+      reviewEfforts: calls.filter((c) => c.label.startsWith('review:')).map((c) => c.opts.effort),
+      prompts: calls.map((c) => c.prompt),
+      synthesis: synthesis ? { prompt: synthesis.prompt, schema: synthesis.opts.schema } : {},
+    };
   };
 
   const deep = await runReview('ultra');
@@ -440,38 +375,23 @@ async function main() {
     shallow.ret && shallow.ret.report && shallow.ret.report.report_markdown);
 
   // Every dimension agent dying is distinct from a bad-args failure and must say so.
-  const { ret: allDead } = await load({
-    agent: async () => null,
-    args: { repoRoot: '/repo' },
-    log: () => {},
-    phase: () => {},
-    parallel: async (thunks) => Promise.all(thunks.map((t) => t())),
-    pipeline: async (items, ...stages) => Promise.all(items.map(async (item, i) => {
-      let v = item;
-      for (const s of stages) v = await s(v, item, i);
-      return v;
-    })),
-  });
+  const { ret: allDead } = await run({ agent: () => null, args: { repoRoot: '/repo' } });
   truthy('orchestration: no dimension completing returns its own error',
     allDead && /no dimension review completed/.test(allDead.error || ''), `got ${JSON.stringify(allDead)}`);
+  eq('orchestration: an error where no review completed carries no raw', undefined, allDead && allDead.raw);
+
+  const deadSynthesis = await runReview('medium', { answers: { synthesis: null, 'review:structure': null } });
+  truthy('orchestration: a dead synthesis agent returns an error that names it',
+    /synthesis agent failed/.test(deadSynthesis.ret.error || ''), `got ${JSON.stringify(deadSynthesis.ret)}`);
+  eq('orchestration: a dead synthesis agent leaves the completed reviews in raw',
+    [['consistency', 1], ['architecture', 1]],
+    ((deadSynthesis.ret.raw || {}).dimensions || []).map((d) => [d.dimension, d.findings.length]));
+  eq('orchestration: a dead synthesis agent returns no report and no got', ['error', 'raw'], Object.keys(deadSynthesis.ret));
 
   // ── broken-runtime guard ─────────────────────────────────────────────────────
   // No `agent` hook → the script must throw, not silently return undefined (which the
   // harness would record as a successful no-op).
-  let threw = false;
-  try {
-    await load();
-  } catch (err) {
-    threw = /did not inject the .agent. hook/.test(String(err && err.message));
-  }
-  if (threw) ok('broken-runtime: missing agent hook fails loudly');
-  else bad('broken-runtime: missing agent hook fails loudly', 'expected a throw');
-
-  console.log(`\nResults: ${pass} passed, ${fail} failed`);
-  if (fail > 0) process.exit(1);
+  await assertMissingAgentHookThrows();
 }
 
-main().catch((err) => {
-  console.log(`FAIL: unexpected error — ${err && err.stack ? err.stack : err}`);
-  process.exit(1);
-});
+runSuite(main);

@@ -2,12 +2,6 @@
 // test-test-app.js — unit tests for the pure helpers and the loop control flow in
 // plugins/project-auto-work/skills/test-app/workflows/test-app.js.
 //
-// test-app.js is a Workflow-tool script: it begins with `export const meta` (ESM syntax)
-// and uses top-level `await`/`return`, so stock require()/import() cannot load it. We strip
-// the lone `export ` keyword and run the body inside an async-function wrapper — the same
-// shape the Workflow runtime uses. The script assigns module.exports before its
-// orchestration block, so the helpers are reachable whichever path that takes.
-//
 // This matters more here than in any sibling workflow: the only other way to exercise this
 // control flow is a real run, and a real run launches the user's application and uses it
 // for real — creating, changing and deleting live data. Every branch below is therefore
@@ -39,49 +33,11 @@
 //     report keeps that entry where synthesis dropped it
 //   - a broken runtime (no agent hook) fails loudly instead of no-op
 
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
+const { ok, bad, eq, truthy, runSuite, workflow } = require('../../lib/workflow-harness');
 
-const SCRIPT = path.resolve(
-  __dirname,
-  '../../../plugins/project-auto-work/skills/test-app/workflows/test-app.js'
+const { run, runWithBadArgs, assertMissingAgentHookThrows } = workflow(
+  'plugins/project-auto-work/skills/test-app/workflows/test-app.js'
 );
-
-async function load(globals = {}) {
-  const src = fs.readFileSync(SCRIPT, 'utf8').replace(/^export const meta/m, 'const meta');
-  const moduleObj = { exports: {} };
-  const names = Object.keys(globals);
-  const wrapper = `(async function(module, exports${names.length ? ', ' + names.join(', ') : ''}) {\n${src}\n})`;
-  const fn = vm.runInThisContext(wrapper, { filename: SCRIPT });
-  const ret = await fn(moduleObj, moduleObj.exports, ...names.map((n) => globals[n]));
-  return { exports: moduleObj.exports, ret };
-}
-
-let pass = 0;
-let fail = 0;
-
-function ok(label) {
-  console.log(`PASS: ${label}`);
-  pass += 1;
-}
-
-function bad(label, detail) {
-  console.log(`FAIL: ${label}${detail ? ' — ' + detail : ''}`);
-  fail += 1;
-}
-
-function eq(label, expected, actual) {
-  const e = JSON.stringify(expected);
-  const a = JSON.stringify(actual);
-  if (e === a) ok(label);
-  else bad(label, `expected ${e}, got ${a}`);
-}
-
-function truthy(label, value, detail) {
-  if (value) ok(label);
-  else bad(label, detail);
-}
 
 // A recon result that trips no abort gate. Each gate test spreads one bad field over it.
 const healthyRecon = (flows = 12) => ({
@@ -110,13 +66,7 @@ const healthyRecon = (flows = 12) => ({
 });
 
 async function main() {
-  let agentCalled = false;
-  const { exports: helpers, ret } = await load({
-    agent: () => { agentCalled = true; throw new Error('agent must not be called on the bad-args path'); },
-    args: '{}',
-    log: () => {},
-    phase: () => { throw new Error('phase must not be called on the bad-args path'); },
-  });
+  const { exports: helpers, ret, calls } = await runWithBadArgs();
 
   const {
     normalizeArgs, dialFor, reconAbort, composeBatch, leadId, isDry,
@@ -133,8 +83,7 @@ async function main() {
   const missingExport = Object.keys(required).filter((k) => typeof required[k] !== 'function');
   if (missingExport.length) {
     bad('test-app.js exposes its pure helpers', `missing or not a function: ${missingExport.join(', ')}`);
-    console.log(`\nResults: ${pass} passed, ${fail} failed`);
-    process.exit(1);
+    return;
   }
   ok('test-app.js exposes its pure helpers');
 
@@ -436,8 +385,7 @@ async function main() {
     ret && typeof ret.error === 'string' && /repoRoot and referencesDir/.test(ret.error),
     `got ${JSON.stringify(ret)}`);
   eq('bailout: the error object echoes the received args type', 'string', ret && ret.got && ret.got.type);
-  if (!agentCalled) ok('bailout: no agent spawned on the bad-args path');
-  else bad('bailout: no agent spawned on the bad-args path');
+  eq('bailout: no agent spawned on the bad-args path', 0, calls.length);
 
   // ── orchestration ────────────────────────────────────────────────────────────
   // Drive the FULL recon → loop → confirm → synthesis pipeline through stubbed hooks.
@@ -447,13 +395,9 @@ async function main() {
   const BATCH_IDS = /\[((?:flow|lead)-[0-9-]+)\]/g;
 
   const runTest = async (over, opts = {}) => {
-    const labels = [];
-    const prompts = [];
     const analystFor = opts.analyst || (() => ({ findings: [], questions: [], leads: [] }));
     let iteration = 0;
     const agent = async (prompt, o = {}) => {
-      labels.push(o.label);
-      prompts.push(prompt);
       if (o.label === 'recon') return opts.recon || healthyRecon();
       if (o.label && o.label.startsWith('driver-')) {
         iteration = Number(o.label.split('-')[1]);
@@ -503,13 +447,11 @@ async function main() {
         stop_reason: 's',
       };
     };
-    const { ret: r } = await load({
+    const { ret: r, calls: made } = await run({
       agent,
       args: { repoRoot: '/repo', referencesDir: '/s/references', guard: '/p/libexec/bounded-run.py', scratchDir: '/tmp/sc', ...over },
-      log: () => {},
-      phase: () => {},
     });
-    return { ret: r, labels, prompts };
+    return { ret: r, labels: made.map((c) => c.label), prompts: made.map((c) => c.prompt) };
   };
 
   const finding = () => ({
@@ -1095,20 +1037,7 @@ async function main() {
   }
 
   // ── broken-runtime guard ─────────────────────────────────────────────────────
-  let threw = false;
-  try {
-    await load();
-  } catch (err) {
-    threw = /did not inject the .agent. hook/.test(String(err && err.message));
-  }
-  if (threw) ok('broken-runtime: missing agent hook fails loudly');
-  else bad('broken-runtime: missing agent hook fails loudly', 'expected a throw');
-
-  console.log(`\nResults: ${pass} passed, ${fail} failed`);
-  if (fail > 0) process.exit(1);
+  await assertMissingAgentHookThrows();
 }
 
-main().catch((err) => {
-  console.log(`FAIL: unexpected error — ${err && err.stack ? err.stack : err}`);
-  process.exit(1);
-});
+runSuite(main);

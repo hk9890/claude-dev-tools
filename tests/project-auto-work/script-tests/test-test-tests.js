@@ -2,12 +2,6 @@
 // test-test-tests.js — unit tests for the pure helpers in
 // plugins/project-auto-work/skills/test-tests/workflows/test-tests.js.
 //
-// test-tests.js is a Workflow-tool script: it begins with `export const meta` (ESM syntax)
-// and uses top-level `await`/`return`, so stock require()/import() cannot load it. We strip
-// the lone `export ` keyword and run the body inside an async-function wrapper — the same
-// shape the Workflow runtime uses. The script assigns module.exports before its
-// orchestration block, so the helpers are reachable whichever path that takes.
-//
 // This matters more here than in the sibling workflows: the only other way to exercise
 // these gates is a full audit run, and an audit run mutates production code.
 //
@@ -32,52 +26,19 @@
 //     almost none of the probed code cannot reach the top verdict
 //   - the two audit-wide probes (coverage-truth, unit-isolation denial) are spawned once
 //     per audit, are level-gated, and a killed coverage-truth mutant caps the verdict
+//   - a dead synthesis agent leaves a null report and the worker records in raw
+//   - the time cap and the memory rule copied from bounded-run.py match what it prints
 //   - the bad-args bailout returns the diagnostic error object without spawning agents
 //   - a broken runtime (no agent hook) fails loudly instead of no-op
 
-const fs = require('fs');
+const { execFileSync } = require('child_process');
 const path = require('path');
-const vm = require('vm');
 
-const SCRIPT = path.resolve(
-  __dirname,
-  '../../../plugins/project-auto-work/skills/test-tests/workflows/test-tests.js'
+const { REPO_ROOT, ok, bad, eq, truthy, runSuite, workflow } = require('../../lib/workflow-harness');
+
+const { run, runWithBadArgs, assertMissingAgentHookThrows } = workflow(
+  'plugins/project-auto-work/skills/test-tests/workflows/test-tests.js'
 );
-
-async function load(globals = {}) {
-  const src = fs.readFileSync(SCRIPT, 'utf8').replace(/^export const meta/m, 'const meta');
-  const moduleObj = { exports: {} };
-  const names = Object.keys(globals);
-  const wrapper = `(async function(module, exports${names.length ? ', ' + names.join(', ') : ''}) {\n${src}\n})`;
-  const fn = vm.runInThisContext(wrapper, { filename: SCRIPT });
-  const ret = await fn(moduleObj, moduleObj.exports, ...names.map((n) => globals[n]));
-  return { exports: moduleObj.exports, ret };
-}
-
-let pass = 0;
-let fail = 0;
-
-function ok(label) {
-  console.log(`PASS: ${label}`);
-  pass += 1;
-}
-
-function bad(label, detail) {
-  console.log(`FAIL: ${label}${detail ? ' — ' + detail : ''}`);
-  fail += 1;
-}
-
-function eq(label, expected, actual) {
-  const e = JSON.stringify(expected);
-  const a = JSON.stringify(actual);
-  if (e === a) ok(label);
-  else bad(label, `expected ${e}, got ${a}`);
-}
-
-function truthy(label, value, detail) {
-  if (value) ok(label);
-  else bad(label, detail);
-}
 
 // A baseline that trips no abort gate. Each gate test spreads one bad field over it.
 const healthyBaseline = () => ({
@@ -99,16 +60,7 @@ const healthyBaseline = () => ({
 });
 
 async function main() {
-  let agentCalled = false;
-  const throwIfCalled = (name) => () => { throw new Error(`${name} must not be called on the bad-args path`); };
-  const { exports: helpers, ret } = await load({
-    agent: () => { agentCalled = true; throw new Error('agent must not be called on the bad-args path'); },
-    args: '{}',
-    log: () => {},
-    phase: throwIfCalled('phase'),
-    parallel: throwIfCalled('parallel'),
-    pipeline: throwIfCalled('pipeline'),
-  });
+  const { exports: helpers, ret, calls } = await runWithBadArgs();
 
   const { normalizeArgs, dialFor, baselineAbort, scoreabilityAbort, notCheckedList, findingSignals,
     reachabilitySummary, firstRunLimits, guardedRun, guardRules, limitsStep, workerJobs, unprovenRuns, applyGuardCheck, applyTruthGuardCheck,
@@ -119,8 +71,7 @@ async function main() {
   const missingExport = Object.keys(required).filter((k) => typeof required[k] !== 'function');
   if (missingExport.length) {
     bad('test-tests.js exposes its pure helpers', `missing or not a function: ${missingExport.join(', ')}`);
-    console.log(`\nResults: ${pass} passed, ${fail} failed`);
-    process.exit(1);
+    return;
   }
   ok('test-tests.js exposes its pure helpers');
 
@@ -264,6 +215,22 @@ async function main() {
   eq('guard: fewer workers run at once where the memory holds fewer', 2, workerJobs(true, 6, { ...healthyBaseline(), memory_limit_mb: 4096, worktree_peak_mb: 900 }));
   eq('guard: one worker runs where the memory holds not even one at twice its peak', 1, workerJobs(true, 6, { ...healthyBaseline(), memory_limit_mb: 1000 }));
   eq('guard: serialized workers run one at a time', 1, workerJobs(false, 6, healthyBaseline()));
+
+  // The workflow cannot import the guard, so it holds copies of the guard's time cap and
+  // of its memory rule. The guard's own answers are the expected values here.
+  const guardLimits = (wallS, peakMb) => {
+    const printed = execFileSync('python3', [path.join(REPO_ROOT, 'plugins/project-auto-work/libexec/bounded-run.py'),
+      'limits', '--wall', String(wallS), '--peak-mb', String(peakMb), '--share-mb', '1000000'], { encoding: 'utf8' });
+    const [, time, memory] = printed.match(/^time=(\d+) memory_mb=(\d+)$/m);
+    return { timeS: Number(time), memoryMb: Number(memory) };
+  };
+  eq('guard copies: the time of a first run is the longest time the guard gives', guardLimits(100000, 0).timeS, FIRST_RUN_TIME_S);
+  for (const peakMb of [0, 511, 513, 3000]) {
+    const perRunMb = guardLimits(0, peakMb).memoryMb;
+    const jobsWith = (memoryLimitMb) => workerJobs(true, 100, { wall_s: 0, peak_mb: peakMb, memory_limit_mb: memoryLimitMb });
+    eq(`guard copies: at a peak of ${peakMb} MiB, each worker counts for the memory the guard gives its runs`,
+      [3, 2], [jobsWith(3 * perRunMb), jobsWith(3 * perRunMb - 1)]);
+  }
 
   // The guard is enforced by detection.
   const guarded = { component: 'core', audited: true, mutants: [{ run_label: 'w2-m1' }, { run_label: 'w2-m2' }] };
@@ -484,8 +451,7 @@ async function main() {
     ret && typeof ret.error === 'string' && /repoRoot, scriptsDir and guard/.test(ret.error),
     `got ${JSON.stringify(ret)}`);
   eq('bailout: the error object echoes the received args type', 'string', ret && ret.got && ret.got.type);
-  if (!agentCalled) ok('bailout: no agent spawned on the bad-args path');
-  else bad('bailout: no agent spawned on the bad-args path');
+  eq('bailout: no agent spawned on the bad-args path', 0, calls.length);
 
   // ── orchestration ────────────────────────────────────────────────────────────
   // Drive the FULL baseline → grouping → workers → (verify) → synthesis pipeline through
@@ -493,15 +459,8 @@ async function main() {
   // dropped from its destructure would throw a ReferenceError only mid-audit — after
   // workers have already mutated production files.
   const runAudit = async (over, agentOver = {}) => {
-    const labels = [];
-    const prompts = [];
-    const efforts = [];
     const agent = async (prompt, opts = {}) => {
-      labels.push(opts.label);
-      prompts.push(prompt);
-      efforts.push(opts.effort);
-      if (agentOver[opts.label]) return agentOver[opts.label];
-      if (opts.label === 'baseline') return agentOver.baseline || healthyBaseline();
+      if (opts.label === 'baseline') return healthyBaseline();
       if (opts.label === 'grouping') {
         return { components: [{ name: 'core', prod_paths: ['src/a.js'], test_selector: 'make test' }] };
       }
@@ -535,20 +494,12 @@ async function main() {
       if (opts.label.startsWith('verify-mutant:')) return (agentOver.__verify || (() => ({ refuted: false })))(prompt);
       return { verdict: 'adequate', headline: 'h', findings: [], proposals: [], checked: 'c', not_checked: [] };
     };
-    const { ret } = await load({
+    const { ret, calls: made } = await run({
       agent,
+      answers: agentOver,
       args: { repoRoot: '/repo', scriptsDir: '/s/scripts', guard: '/g/bounded-run.py', scratchDir: '/tmp/sc', ...over },
-      log: () => {},
-      phase: () => {},
-      // The runtime returns copies of what the thunks return, never the same objects.
-      parallel: async (thunks) => JSON.parse(JSON.stringify(await Promise.all(thunks.map((t) => t())))),
-      pipeline: async (items, ...stages) => Promise.all(items.map(async (item, i) => {
-        let v = item;
-        for (const s of stages) v = await s(v, item, i);
-        return v;
-      })),
     });
-    return { ret, labels, prompts, efforts };
+    return { ret, labels: made.map((c) => c.label), prompts: made.map((c) => c.prompt), efforts: made.map((c) => c.opts.effort) };
   };
   const promptsOf = (run, prefix) => run.prompts.filter((p, i) => run.labels[i].startsWith(prefix));
 
@@ -576,6 +527,12 @@ async function main() {
   truthy('orchestration: a worktree worker proves each edit landed before the run',
     deep.prompts.some((p, i) => deep.labels[i].startsWith('worker:') &&
       /LANDING CHECK: .*git -C \/tmp\/sc\/wt-\d+ diff --quiet -- <relpath>` must exit 1 .*name it in notes\. After each revert the same command must exit 0/.test(p)));
+
+  const deadSynthesis = await runAudit({ level: 'medium' }, { synthesis: null });
+  eq('orchestration: a dead synthesis agent gives a null report with no error and no abort',
+    [null, undefined, undefined], [deadSynthesis.ret.report, deadSynthesis.ret.error, deadSynthesis.ret.aborted]);
+  eq('orchestration: a dead synthesis agent leaves the worker records in raw',
+    [['core', 'w0-m1']], deadSynthesis.ret.raw.workers.map((w) => [w.component, w.mutants[0].run_label]));
 
   // ── the verify verdicts reach the worker records ────────────────────────────
   const verified = await runAudit({ level: 'high' }, {
@@ -862,13 +819,19 @@ async function main() {
   truthy('guard: serialized workers each get the whole share',
     promptsOf(noCap, 'worker:').every((p) => p.includes('--time 560 --memory 16384M') && p.includes('--peak-mb <peak_mb> --share-mb 16384')));
   let active = 0, mostActive = 0;
-  const slowWorker = { then(done) { active++; mostActive = Math.max(mostActive, active); setTimeout(() => { active--; done(null); }, 5); } };
+  const slowWorker = async () => {
+    active++;
+    mostActive = Math.max(mostActive, active);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    active--;
+    return null;
+  };
   await runAudit({ level: 'medium' }, {
     grouping: manyComponents(6), baseline: { ...healthyBaseline(), memory_limit_mb: 2048 },
     ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`worker:comp-${n}`, slowWorker])),
   });
   eq('guard: no more workers run at once than the memory holds', 2, mostActive);
-  const oneThrows = await runAudit({ level: 'low' }, { grouping: manyComponents(3), 'worker:comp-1': { then(_, fail) { fail(new Error('boom')); } } });
+  const oneThrows = await runAudit({ level: 'low' }, { grouping: manyComponents(3), 'worker:comp-1': new Error('boom') });
   eq('workers: one that throws does not stop the components after it', 3, promptsOf(oneThrows, 'worker:').length);
   const lowRun = await runAudit({ level: 'low' }, { grouping: manyComponents(3) });
   truthy('guard: level=low runs its workers one at a time, each in a worktree',
@@ -986,20 +949,7 @@ async function main() {
   }
 
   // ── broken-runtime guard ─────────────────────────────────────────────────────
-  let threw = false;
-  try {
-    await load();
-  } catch (err) {
-    threw = /did not inject the .agent. hook/.test(String(err && err.message));
-  }
-  if (threw) ok('broken-runtime: missing agent hook fails loudly');
-  else bad('broken-runtime: missing agent hook fails loudly', 'expected a throw');
-
-  console.log(`\nResults: ${pass} passed, ${fail} failed`);
-  if (fail > 0) process.exit(1);
+  await assertMissingAgentHookThrows();
 }
 
-main().catch((err) => {
-  console.log(`FAIL: unexpected error — ${err && err.stack ? err.stack : err}`);
-  process.exit(1);
-});
+runSuite(main);

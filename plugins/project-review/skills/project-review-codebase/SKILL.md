@@ -61,11 +61,14 @@ modes are actually exercised.
 5. Write the artifact. If the workflow returned `{ error: … }` instead of a report
    there is no `report_markdown`: say the review did not complete, relay the error
    **verbatim**, and **stop here** — do not write a file and do not improvise
-   findings. Distinguish the two cases rather than guessing: an error carrying
+   findings. Distinguish the three cases rather than guessing: an error carrying
    `got` means the run never started because an argument was wrong, and `got.keys`
    lists the arguments that actually arrived — surface it, since that is what shows
-   a misspelled key. An error without `got` means the agents ran and every dimension
-   failed. Otherwise
+   a misspelled key. An error carrying `raw` means dimension reviews completed and the
+   synthesis agent died: after the error, relay the findings of each entry in
+   `raw.dimensions` as not synthesized (no dedupe, no final check), and name each
+   dimension of the run that has no entry there. An error with neither means the agents
+   ran and every dimension failed. Otherwise
    `report.report_markdown` is the whole review as a standalone Markdown document
    with Mermaid diagrams. Write it **verbatim** — never summarised, reformatted, or
    truncated — to a fresh temp file, then print the path:
@@ -108,11 +111,11 @@ One change rather than the whole tree — a branch, a pull request, the working 
 catches the duties a change created and did not discharge. Documentation accuracy and
 staleness → `project-review-docs`; empirical test-suite
 strength — mutation kill rate, flakiness, unit-test isolation, which lines the tests
-actually execute → `project-auto-work:test-tests`, which proves what this skill can
-only read; pure formatting → linters; a retrospective on one coding session →
-`project-review-session`. Challenging a single design decision
-interactively is `challenge:kiss` — the architecture dimension here is
-its audit-mode counterpart, not a replacement.
+actually execute → `/project-auto-work:test-tests` for the user to type (needs the
+separate `project-auto-work` plugin), which proves what this skill can only read; pure
+formatting → linters; a retrospective on one coding session → `project-review-session`. Challenging
+a single design decision interactively is `/challenge:kiss` for the user to type (needs the separate `challenge`
+plugin) — the architecture dimension here is its audit-mode counterpart, not a replacement.
 
 **Implementing a candidate is not part of this skill.** Deepening candidates are
 proposals; the review never edits. If the user picks some ("implement 2 and 4"),
