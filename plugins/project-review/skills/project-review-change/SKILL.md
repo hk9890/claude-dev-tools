@@ -94,7 +94,6 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
 
    It prints each line of a record's shape that breaks the contract of the
    `instruction-writing:writing-project-docs` standard, then how many records it checked.
-   Where it fails, or `python3` is missing, say in step 4 that the record check did not run.
 
    Done when `ls` printed the three paths, and the record check ran, failed, or had no path
    to check.
@@ -131,8 +130,8 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    > The record check, a script, printed for the decision records of this change: `<its
    > output | not run>`. Where a project document names the
    > `instruction-writing:writing-project-docs` standard, or states the rule itself, each
-   > `<path>: <breach>` line is a proven finding, and that line is its quote. Take the line
-   > count of a record from this output alone.
+   > `<path>: <breach>` line is a proven finding, and that line is its quote. Where the check
+   > ran, take the line count of a record from this output alone.
    >
    > Grade every finding `proven` or `plausible` in its Observation.
    >
@@ -165,7 +164,10 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    For a "did you really check X?" follow-up, **re-run the skill**; never answer from the
    review text alone.
 
-   Done when every open item has been put to the user and the settled batch has been named.
+   Where the record check of step 2 failed, or `python3` is missing, say that it did not run.
+
+   Done when every open item has been put to the user, the settled batch has been named, and
+   a record check that did not run is reported.
 
 5. **Apply the settled batch**, with `--fix` only. Without it the run ends at step 4.
 
@@ -179,6 +181,9 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    tree, except those listed as could not run, and report each result. A command that passed, in the review or in the caller's
    run, and fails now goes first in the report: the batch stays in the tree, for the
    caller to correct.
+
+   Where the batch edited a file under `docs/decisions/`, run the record check of step 2 again
+   too, and report what it prints.
 
    Leave the result uncommitted: the commit belongs to whoever asked for the review.
 
