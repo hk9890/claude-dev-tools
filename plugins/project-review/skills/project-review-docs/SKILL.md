@@ -108,7 +108,7 @@ workflow returns a structured report; relay it, then apply what the user approve
      not `HEAD`.
 
 5. Relay the report. The workflow returns `{ report: { verdict, headline, findings[], … }, sizes, growth_base, raw, … }`,
-   under `result` in its task output file — surface `.report`, and do not re-derive it beyond the code read below.
+   under `result` in its task output file — surface `.report`, and do not re-derive it beyond the search for answers below.
    `raw.not_reviewed` names any file no review agent reported back on; when it is
    non-empty, say which files went unreviewed, whatever the report says. Show `sizes` as a table:
    each file the standard gives a size limit, its bytes now and on `growth_base.date` (`bytes_then`,
@@ -137,17 +137,41 @@ workflow returns a structured report; relay it, then apply what the user approve
 
    On either path, stop: steps 6 and 7 do not run.
 
-   Before you put the open findings to the user, take each open finding whose options turn
-   on a fact in the code (it says to check the code first, or an option holds only if the
-   code does something): read the code, and make the option the fact picks its
-   recommendation, with the `file:line`. A finding that asks which of a doc and a decision
-   record is in force, or whose option edits a record, keeps the review's recommendation.
-   Then follow `<SKILL_DIR>/../../references/decision-split.md` over the open findings.
-   "The docs audit" is what was reviewed.
+   Before you put an open finding to the user, look for its answer in the standard, the code,
+   the git history (`git log -S '<text>'`, and the description of the PR a commit came in) and
+   this repository's old sessions, in that order. This prints the sessions' index and writes
+   the user's messages, each with the `file` of its transcript, to `prompts-*.json`:
 
-   Done when each open finding that turns on a fact in the code carries the recommendation
-   that fact picks, the size table is shown and each file still over its limit after the cuts is
-   named, every open item has been put to the user, and the settled batch has been named.
+   ```bash
+   python3 "<SKILL_DIR>/scripts/history.py" prompts "<the step-1 path>" --out "<the scratch path>/sessions" --max-chars 4000
+   ```
+
+   Only those messages are the user's words: a transcript also holds tool results and the
+   findings of earlier audits.
+
+   Where a source shows the answer, the finding is settled: move it to the settled batch with
+   the source (`file:line`, commit, PR or session). So:
+   - where a doc contradicts itself, another doc or the code, and a source shows that the
+     present behavior is intended, or where it contradicts a decision record that the code
+     follows, the fix corrects the doc;
+   - where a decision record lacks its reason, the fix is the reason a source holds. Derive
+     none yourself: a weak reason that no source improves stays as it is, and is no question.
+
+   Ask the user, under **Needs you**, only the following, the last three whatever a source shows:
+   - a finding no source answers with certainty, and for which you have no recommendation
+     you stand behind;
+   - a decision record that gives no reason, where no source holds one: ask whether it can go;
+   - a real choice: security, data sent out, legal, product behavior, a public interface;
+   - a change to what a decision record decides, its deletion, or a conflict between two records;
+   - the move of a personal file.
+
+   Every other open finding is **Done on "go"**. Relay both lists as
+   `<SKILL_DIR>/../../references/decision-split.md` says. "The docs audit" is what was reviewed.
+
+   Done when each finding moved to the settled batch names its source, each open finding names
+   the sources searched or the choice that makes it the user's, the size table is shown and
+   each file still over its limit after the cuts is named, every open item has been put to the
+   user, and the settled batch has been named.
 
 6. Apply what the user approved. After the user's reply, call the Skill tool with
    `instruction-writing:writing-project-docs`, even where it loaded earlier in this session,
@@ -162,7 +186,7 @@ workflow returns a structured report; relay it, then apply what the user approve
 
 7. Record what the user declined. Skip this step where the step-1 path holds no `AGENTS.md`:
    a decision line there routes nowhere, so say that the declined items come back in the
-   next audit. Take each declined item: an open item about where content
+   next audit. Take each declined item: an item, settled or open, about where content
    sits, how much of it a doc holds, or a gap, that step 6 did not apply. Show the line it gets among the
    decisions of `docs/DOCUMENTING.md` under the step-1 path: the file, the content that
    stays or what stays undocumented, and why it stays. The why is the reason the user gave,
@@ -176,7 +200,7 @@ workflow returns a structured report; relay it, then apply what the user approve
    Where `AGENTS.md` does not route to it, add the route in the form that folder's example
    of `AGENTS.md` gives its `docs/DOCUMENTING.md` route, in place of a route for the same
    use case to `instruction-writing:writing-project-docs`. Where the folder holds no such
-   example, stop and say the `instruction-writing` install is broken. Each other open item that step 6
+   example, stop and say the `instruction-writing` install is broken. Each other item that step 6
    did not apply gets no line, because no decision settles it: say that it comes back in the
    next audit.
 

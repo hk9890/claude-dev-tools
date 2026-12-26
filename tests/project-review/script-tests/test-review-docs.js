@@ -278,6 +278,10 @@ async function main() {
     ['1. HEADING AND BODY', '2. ONE DECISION', '3. FORCE', '4. REJECTED', '5. EARNS A FILE', '6. READS ON ITS OWN',
       '7. NOT INSIDE', '8. CONFLICT', '9. TWICE', '10. Find that route'],
     [...recordsAsk.matchAll(/^ {2}(\d+\. (?:[A-Z ]+(?= —)|Find that route))/gm)].map((m) => m[1]));
+  truthy('recordsPrompt: a heading and a body that state different decisions name no winner',
+    /1\. HEADING AND BODY[^\n]*Where the two state different decisions, recommend no winner/.test(recordsAsk));
+  truthy('recordsPrompt: no fix for a record is a new record made to tidy',
+    /2\. ONE DECISION[^\n]*a heading that names both, or a move of the rule into the existing record[^\n]*never a new record/.test(recordsAsk));
   truthy('recordsPrompt: a conflict between two records names no winner',
     recordsAsk.includes("is the user's call") && recordsAsk.includes('recommend no winner'));
   // The manifest flags a MADR file in the tree on each status line and on its length; read
@@ -547,8 +551,9 @@ async function main() {
     reviewPrompts[0].includes('SEVERITY — assign every finding'));
   truthy('read-review: AGENTS.md is judged for trigger edge without needing transcripts',
     reviewPrompts[0].includes('TRIGGER EDGE') && reviewPrompts[0].includes('is there a single, recognizable instant'));
-  truthy('read-review: the AGENTS.md section carries both a sharp and an edgeless example',
-    reviewPrompts[0].includes('before ANY git operation') && reviewPrompts[0].includes('before searching this repository'));
+  truthy('read-review: a search of the repository is a sharp trigger, and a list of its tools is a finding',
+    /Has an edge:[^\n]*"before searching this repository"/.test(reviewPrompts[0]) &&
+    /Has NO edge: "before judging whether a change is verified"/.test(reviewPrompts[0]) && reviewPrompts[0].includes('TOOL LIST'));
   truthy('read-review: the non-standard doc is judged for placement',
     reviewPrompts[0].includes('NON-STANDARD doc'));
   truthy('read-review: a misplaced decision record is judged for placement, with the registered home exempt',
@@ -649,6 +654,8 @@ async function main() {
   const privateWorkflow = await runAudit({ manifest: { ...manifest, private: true, files: [...manifest.files, workflowFile] } });
   truthy('review step: a private docs/CHANGE-WORKFLOW.md is not asked for the step',
     !privateWorkflow.prompts.some((p) => p.includes('C. REVIEW STEP')));
+  truthy('review step: the default review rule is asked of no project',
+    withWorkflow.prompts.some((p) => /C\. REVIEW STEP[^\n]*it holds unwritten: its absence here is no finding/.test(p)));
   // The check compares CHANGE-WORKFLOW.md with the skip list in REVIEWING.md, so the batch
   // that judges it reads REVIEWING.md even where packing puts that file in another batch.
   const big = { ...metrics, bytes: 110000 };
@@ -833,6 +840,10 @@ async function main() {
     treeSynthesis.includes('being a record does not make it the right side'));
   truthy('records: a fix that changes a record\'s decision is open, never settled',
     treeSynthesis.includes("changes a decision record's decision (removes or replaces a rejected option"));
+  truthy('synthesis: what the standard answers is settled, and only a real choice or an unanswered finding is open',
+    /SETTLED is what the standard or the evidence above answers:[^\n]*content the standard gives to another file/.test(treeSynthesis) &&
+    treeSynthesis.includes('a real choice: security, data sent out, legal, product behavior, a public interface') &&
+    !treeSynthesis.includes('who owns a topic is a judgement'));
   truthy('records: a record that contradicts itself or another record stays major or above',
     treeSynthesis.includes('a record contradicts itself, another record or another doc stays at major or above'));
   eq('records: a set under the context budget is read by the doc batches, and raw says so', true, tree.ret.raw.records_as_context);

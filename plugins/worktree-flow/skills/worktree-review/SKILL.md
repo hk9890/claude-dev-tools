@@ -17,6 +17,8 @@ Run it in a session that has the Agent tool, which a subagent can lack, one PR a
 
 ## 1. Check the PR
 
+**No review needed** — a Dependabot PR with no commit by anyone else (author `app/dependabot`), and a PR that changes only version numbers for a release bump, with the lockfile entries that follow, merge without a review: report that and stop, unless the user typed this call, asks for the review or answers one, or the project's rules require it.
+
 Stop and report at the first failure:
 
 - `gh auth status` succeeds.
@@ -28,7 +30,7 @@ Stop and report at the first failure:
 
 **New commits only** — where the user asks for only the commits after `through`, do the full run with `<through>...HEAD` in place of `<pr-number>` in both review calls, or `<merge commit>...HEAD` where each of them came after a merge of the base without hand edits. Where neither range holds exactly the new commits, review the whole PR and say so.
 
-Done when the checks hold and the run is known: the full review, the new commits only, the rules review with the threads, or the threads and the report.
+Done when no review is needed and the report says so, or when the checks hold and the run is known: the full review, the new commits only, the rules review with the threads, or the threads and the report.
 
 ## 2. Gates
 

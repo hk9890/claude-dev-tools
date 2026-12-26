@@ -36,14 +36,14 @@ The homes most often got wrong:
 | Fact | Home |
 |---|---|
 | Routing — which doc to load for which task | `AGENTS.md`, alone. No topic doc re-lists the files, docs or skills it routes to, or restates its summary. Binds `OVERVIEW.md` hardest, which is next to it in subject. |
-| How a change lands — commit, branch, PR, merge, and a link to the gates a PR needs | `CHANGE-WORKFLOW.md` |
+| How a change lands — commit, branch, PR, merge, and a link to the gates | `CHANGE-WORKFLOW.md` |
 | How finished code must look, and what a reviewer must check in this repo | `REVIEWING.md`, never scattered into `CODING.md`, which holds only what a change needs in order to work |
 | How this repository's own docs are written, what it decided not to document, and the audit findings it declined | `DOCUMENTING.md`, never `CODING.md`, which owns the source tree |
 | Driving the built product by hand | `RUNNING.md` — not `TESTING.md`, which owns the automated suites, and not `MONITORING.md`, which owns reading the evidence afterwards |
-| A gate — its name, its command, what counts as a pass (the exit status or the report to read, not what the script checks), and the lists of gates a PR and a release need | `TESTING.md`, doc gates excepted (`DOCUMENTING.md`). `CHANGE-WORKFLOW.md` and `RELEASING.md` link to the list they need |
+| A gate — its name, its command, what counts as a pass (the exit status or the report to read, not what the script checks), the list that runs before each push, and what a release adds | `TESTING.md`, once, doc gates included. Every other doc links to it |
 | A safety rule, such as what the agent must never start or kill | The one file whose action it guards; every other file links to it |
 | "Update the doc in the same change as the code" | `REVIEWING.md`; `CHANGE-WORKFLOW.md` links to it |
-| Which changes merge without the review step, and why | `REVIEWING.md`, its skip list; `CHANGE-WORKFLOW.md` states the step and links to the list |
+| Where the project differs from the standard's default on which PRs need no review, and why | `REVIEWING.md`, its skip list; `CHANGE-WORKFLOW.md` states only the step |
 
 ## Local delta
 
@@ -119,8 +119,8 @@ The test for each line has two parts, and a line that is true and anchored can s
 - **It earns its reach.** The doc loads on every task of its kind, so a typical task of that kind
   needs the line, or a change anywhere can break what it guards with no check to say so. A line
   that only one feature, one rare job or one past finding needs goes where that one reader meets
-  it: a comment at the code it guards, a decision record for a choice, or a doc of its own behind
-  a route that fires only for that work. A route in `AGENTS.md` and a decision in
+  it: a comment at the code it guards, a decision record for a choice that earns one, or a doc of
+  its own behind a route that fires only for that work. A route in `AGENTS.md` and a decision in
   `docs/DOCUMENTING.md` pass: each serves one case by its contract.
 
 Replace a hand-written list of files, functions or tests with the search expression that finds
@@ -132,12 +132,14 @@ that it still finds every match when one is added — no fixed line counts.
 An `AGENTS.md` route exists because the doc behind it holds something the agent needs for that kind
 of work. State it that way: **`MUST read <doc> before <the action that triggers it>`** — cutting a
 release loads `RELEASING.md` first, touching a file in the source tree loads `CODING.md` first,
-a first `grep`, `rg` or `Glob` in the repository loads `OVERVIEW.md` first. There are no optional routes.
+a search of the repository loads `OVERVIEW.md` first. There are no optional routes.
 
 Two things make the obligation fire:
 
 - **Name the triggering action, not the topic.** "before you create or edit ANY file under `src/`"
-  fires at a moment the agent can recognize; "for implementation guidance" does not.
+  fires at a moment the agent can recognize; "for implementation guidance" does not. Name the
+  action, not the tools that do it: "before searching this repository", "before writing, changing
+  or running a test". A list of tools misses the tool the agent uses next.
 - **Say once, in a preamble, that loading afterwards does not count.** Otherwise the route is
   satisfied retroactively by reading the doc once the work is done, which is not routing.
 

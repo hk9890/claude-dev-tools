@@ -17,11 +17,14 @@
 # 3. worktree-ship names the issues a PR resolves on the **Issues:** line of
 #    pr-body.md, and worktree-merge closes them after the merge.
 #
-# 4. The guards of revier and web-dev each read a Bash command with their own copy of
+# 4. instruction-writing states which PRs need no review, and worktree-review obeys
+#    it. Each plugin owns its copy, so this test keeps the two exceptions the same.
+#
+# 5. The guards of revier and web-dev each read a Bash command with their own copy of
 #    one parser. Eight constants must stay equal as text. WRAPPER is left out on
 #    purpose: `revier each --` runs its arguments, and web-dev lets `command -v` pass.
 #
-# 5. history.py (project-review) and past-tasks.py (instruction-writing) each decide
+# 6. history.py (project-review) and past-tasks.py (instruction-writing) each decide
 #    what the user typed in a transcript record. They must keep and drop the same
 #    records, except where the list below states a deliberate difference.
 #
@@ -104,7 +107,18 @@ if [[ -f "$MERGE" ]]; then
   fi
 fi
 
-# ── 4. The shell-parser constants of the two command guards ──────────────────
+# ── 4. The PRs that need no review ───────────────────────────────────────────
+STANDARD="$REPO_ROOT/plugins/instruction-writing/skills/writing-project-docs/references/project-setup.md"
+phrase='a Dependabot PR with no commit by anyone else.* a PR that changes only version numbers for a release bump, with the lockfile entries that follow'
+for f in "$STANDARD" "$REVIEW"; do
+  if grep -q "$phrase" "$f"; then
+    ok "no review needed: ${f#"$REPO_ROOT"/} names both exceptions"
+  else
+    fail "no review needed: ${f#"$REPO_ROOT"/} lost \"${phrase}\""
+  fi
+done
+
+# ── 5. The shell-parser constants of the two command guards ──────────────────
 REVIER_GUARD="$REPO_ROOT/plugins/revier/hooks/register.ts"
 WEB_GUARD="$REPO_ROOT/plugins/web-dev/hooks/register.ts"
 
@@ -122,7 +136,7 @@ for name in HEREDOC_BODY NOT_RUN ESCAPED SUBSTITUTION ASSIGNMENT KEYWORD WRAPPER
   fi
 done
 
-# ── 5. What the user typed in a transcript record ────────────────────────────
+# ── 6. What the user typed in a transcript record ────────────────────────────
 HISTORY="$REPO_ROOT/plugins/project-review/skills/project-review-docs/scripts/history.py"
 PAST_TASKS="$REPO_ROOT/plugins/instruction-writing/skills/writing-prove-change/scripts/past-tasks.py"
 

@@ -35,8 +35,8 @@ Read what the project already carries and record two lists.
 |---|---|
 | `OVERVIEW.md` | any repo past a trivial layout — earned by default |
 | `CODING.md` | a build or code-generation config or task, or a mechanism every change of a kind must use — a registration step, a layer boundary |
-| `DOCUMENTING.md` | a docs lint or link gate, a doc tree beyond `docs/*.md`, or a stated doc convention |
-| `TESTING.md` | a test suite, a test task, a lint or format gate, or a CI job that runs one |
+| `DOCUMENTING.md` | a doc tree beyond `docs/*.md`, or a stated doc convention |
+| `TESTING.md` | a test suite, a test task, a lint, format or link gate for code or docs, or a CI job that runs one |
 | `RELEASING.md` | a release workflow, a publish or tag script, or a version manifest the project bumps |
 | `CHANGE-WORKFLOW.md` | earned by default: it carries the review step the standard requires; beyond it, a PR template, commit hooks, branch protection, or a stated commit/branch convention |
 | `REVIEWING.md` | earned by default: it carries the doc rule the standard requires; beyond it, a review rule or a source-wide convention — comments, naming, error handling — where no tool checks it and a generic reviewer could not guess it |
