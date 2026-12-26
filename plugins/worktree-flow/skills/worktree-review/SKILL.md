@@ -17,7 +17,7 @@ Run it in a session that has the Agent tool, which a subagent can lack, one PR a
 
 ## 1. Check the PR
 
-**No review needed** — a Dependabot PR with no commit by anyone else (author `app/dependabot`), and a PR that changes only version files for a release bump, merge without a review: report that and stop, unless the user typed this call, asks for the review or answers one, or the project's rules require it.
+**No review needed** — a Dependabot PR with no commit by anyone else (author `app/dependabot`), and a PR that changes only version numbers for a release bump, with the lockfile entries that follow, merge without a review: report that and stop, unless the user typed this call, asks for the review or answers one, or the project's rules require it.
 
 Stop and report at the first failure:
 

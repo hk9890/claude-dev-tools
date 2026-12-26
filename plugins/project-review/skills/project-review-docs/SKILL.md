@@ -138,30 +138,40 @@ workflow returns a structured report; relay it, then apply what the user approve
    On either path, stop: steps 6 and 7 do not run.
 
    Before you put an open finding to the user, look for its answer in the standard, the code,
-   the git history (`git log -S '<text>'`) and this repository's old sessions (`*.jsonl` under
-   `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/`, in the folders named after its path), in that
-   order. In a session, the user's words and the work count, never the findings of an earlier audit. Where one shows the answer,
-   the finding is settled: move it to the settled batch with the source (`file:line`, commit or
-   session). So where a doc contradicts itself, another doc or the code, and a source shows that
-   the present behavior is intended, or where it contradicts a decision record that the code
-   follows, the fix corrects the doc; and where a decision record lacks its reason, the fix is
-   the reason a source holds.
+   the git history (`git log -S '<text>'`, and the description of the PR a commit came in) and
+   this repository's old sessions, in that order. This prints the sessions' index and writes
+   the user's messages, each with the `file` of its transcript, to `prompts-*.json`:
+
+   ```bash
+   python3 "<SKILL_DIR>/scripts/history.py" prompts "<the step-1 path>" --out "<the scratch path>/sessions" --max-chars 4000
+   ```
+
+   Only those messages are the user's words: a transcript also holds tool results and the
+   findings of earlier audits.
+
+   Where a source shows the answer, the finding is settled: move it to the settled batch with
+   the source (`file:line`, commit, PR or session). So:
+   - where a doc contradicts itself, another doc or the code, and a source shows that the
+     present behavior is intended, or where it contradicts a decision record that the code
+     follows, the fix corrects the doc;
+   - where a decision record lacks its reason, the fix is the reason a source holds. Derive
+     none yourself: a weak reason that no source improves stays as it is, and is no question.
 
    Ask the user, under **Needs you**, only the following, the last three whatever a source shows:
    - a finding no source answers with certainty, and for which you have no recommendation
      you stand behind;
-   - a decision record that gives no reason, where no source holds one: ask whether the record
-     can go, and derive no reason yourself;
+   - a decision record that gives no reason, where no source holds one: ask whether it can go;
    - a real choice: security, data sent out, legal, product behavior, a public interface;
-   - a change to what a decision record decides, or a conflict between two records;
+   - a change to what a decision record decides, its deletion, or a conflict between two records;
    - the move of a personal file.
 
    Every other open finding is **Done on "go"**. Relay both lists as
    `<SKILL_DIR>/../../references/decision-split.md` says. "The docs audit" is what was reviewed.
 
    Done when each finding moved to the settled batch names its source, each open finding names
-   the sources searched or the choice that makes it the user's, the size table is shown and each file still over its limit after the cuts is
-   named, every open item has been put to the user, and the settled batch has been named.
+   the sources searched or the choice that makes it the user's, the size table is shown and
+   each file still over its limit after the cuts is named, every open item has been put to the
+   user, and the settled batch has been named.
 
 6. Apply what the user approved. After the user's reply, call the Skill tool with
    `instruction-writing:writing-project-docs`, even where it loaded earlier in this session,

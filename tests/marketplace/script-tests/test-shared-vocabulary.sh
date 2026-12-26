@@ -101,7 +101,7 @@ fi
 
 # ── 4. The PRs that need no review ───────────────────────────────────────────
 STANDARD="$REPO_ROOT/plugins/instruction-writing/skills/writing-project-docs/references/project-setup.md"
-phrase='a Dependabot PR with no commit by anyone else.* a PR that changes only version files for a release bump'
+phrase='a Dependabot PR with no commit by anyone else.* a PR that changes only version numbers for a release bump, with the lockfile entries that follow'
 for f in "$STANDARD" "$REVIEW"; do
   if grep -q "$phrase" "$f"; then
     ok "no review needed: ${f#"$REPO_ROOT"/} names both exceptions"

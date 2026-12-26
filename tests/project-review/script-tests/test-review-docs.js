@@ -332,6 +332,8 @@ async function main() {
     ['1. HEADING AND BODY', '2. ONE DECISION', '3. FORCE', '4. REJECTED', '5. EARNS A FILE', '6. READS ON ITS OWN',
       '7. NOT INSIDE', '8. CONFLICT', '9. TWICE', '10. Find that route'],
     [...recordsAsk.matchAll(/^ {2}(\d+\. (?:[A-Z ]+(?= —)|Find that route))/gm)].map((m) => m[1]));
+  truthy('recordsPrompt: a heading and a body that state different decisions name no winner',
+    /1\. HEADING AND BODY[^\n]*Where the two state different decisions, recommend no winner/.test(recordsAsk));
   truthy('recordsPrompt: no fix for a record is a new record made to tidy',
     /2\. ONE DECISION[^\n]*a heading that names both, or a move of the rule into the existing record[^\n]*never a new record/.test(recordsAsk));
   truthy('recordsPrompt: a conflict between two records names no winner',
