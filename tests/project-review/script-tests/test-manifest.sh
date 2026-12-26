@@ -328,13 +328,27 @@ test_records_option() {
     "$("$SCRIPT" "$dir" --records docs/decisions/0001-at-the-limit.md)"
   assert_eq "records: 9 lines print the file, the count and the limit" "$over"$'\nrecords checked: 1' \
     "$("$SCRIPT" "$dir" --records docs/decisions/0002-over.md)"
-  assert_eq "records: a path that is no record, or is gone, is left out" "records checked: 0" \
-    "$("$SCRIPT" "$dir" --records AGENTS.md docs/decisions/README.md docs/decisions/0003-gone.md)"
+  assert_eq "records: a path that is no record, or is gone, is named as left out" $'left out: docs/decisions/README.md\nleft out: docs/decisions/0003-gone.md\nrecords checked: 0' \
+    "$("$SCRIPT" "$dir" --records docs/decisions/README.md docs/decisions/0003-gone.md)"
   assert_exit "records: no path: exit 2" 2 "$SCRIPT" "$dir" --records
   assert_exit "records: --rev without --records: exit 2" 2 "$SCRIPT" "$dir" --rev=HEAD
   # The record of a commit, not the one in the working tree.
   git -C "$dir" init -q && git -C "$dir" add -A &&
     git -C "$dir" -c user.name=t -c user.email=t@example.com commit -qm fixture
+  # With --base, a breach from before the change is told apart from a new one.
+  local old="already in the base: $over"
+  sed -i 's/^Line 1\.$/Line one./' "$t/0002-over.md"
+  printf 'Line 9.\n' >> "$t/0001-at-the-limit.md"
+  assert_eq "records: --base marks a breach the record already had" "$old"$'\nrecords checked: 1' \
+    "$("$SCRIPT" "$dir" --records --base=HEAD docs/decisions/0002-over.md)"
+  assert_eq "records: a record that grows past the limit has a new breach" \
+    "docs/decisions/0001-at-the-limit.md: 9 lines under the heading, the contract allows 8"$'\nrecords checked: 1' \
+    "$("$SCRIPT" "$dir" --records --base=HEAD docs/decisions/0001-at-the-limit.md)"
+  printf 'Line 10.\n\nDate: 2020-01-01\n' >> "$t/0002-over.md"
+  assert_eq "records: a long record that grows, and a new date line, are new breaches" \
+    "docs/decisions/0002-over.md: 11 lines under the heading, the contract allows 8"$'\ndocs/decisions/0002-over.md: line 14 is a status or date line\nrecords checked: 1' \
+    "$("$SCRIPT" "$dir" --records --base=HEAD docs/decisions/0002-over.md)"
+  assert_exit "records: an unknown base: exit 2" 2 "$SCRIPT" "$dir" --records --base=no-such-commit docs/decisions/0002-over.md
   rm "$t/0002-over.md"
   assert_eq "records: --rev reads the record from the commit" "$over"$'\nrecords checked: 1' \
     "$("$SCRIPT" "$dir" --records --rev=HEAD docs/decisions/0002-over.md)"

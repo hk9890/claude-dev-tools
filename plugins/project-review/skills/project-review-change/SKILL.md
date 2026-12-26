@@ -85,15 +85,19 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    file is missing, stop and say the install is broken.
 
    Where the file list holds a path under `docs/decisions/`, run the record check over
-   those paths, from the top of the repository, with `--rev=<head>` for a subject not
-   checked out here:
+   those paths, from the top of the repository. Take each path relative to there and
+   unquoted, as `git -c core.quotePath=false` prints it. `--base` is `<base>`, or `HEAD`
+   for the default subject on a dirty tree; `--rev=<head>` is for a subject not checked out
+   here:
 
    ```bash
-   python3 "<the manifest.py path>" . --records [--rev=<head>] <each path, quoted>
+   python3 "<the manifest.py path>" . --records --base=<base> [--rev=<head>] <each path, in shell quotes>
    ```
 
    It prints each line of a record's shape that breaks the contract of the
    `instruction-writing:writing-project-docs` standard, then how many records it checked.
+   A `left out:` line is right for a deleted file or one that is no record; for any other,
+   correct the path and run it again.
 
    Done when `ls` printed the three paths, and the record check ran, failed, or had no path
    to check.
@@ -130,8 +134,12 @@ subject's commits. With `--fix`, step 5 then applies the fixes it settled.
    > The record check, a script, printed for the decision records of this change: `<its
    > output | not run>`. Where a project document names the
    > `instruction-writing:writing-project-docs` standard, or states the rule itself, each
-   > `<path>: <breach>` line is a proven finding, and that line is its quote. Where the check
-   > ran, take the line count of a record from this output alone.
+   > `<path>: <breach>` line is a proven finding, and that line is its quote. An
+   > `already in the base:` line is a breach from before this change: no finding, only one
+   > line that routes it to `project-review-docs`. A record written in another format, such
+   > as an ADR with its own sections, is misplaced, not a record to cut down: fold its lines
+   > into one finding whose action moves it to a folder outside `docs/decisions/`, tagged
+   > `open`. Where the check ran, take the line count of a record from this output alone.
    >
    > Grade every finding `proven` or `plausible` in its Observation.
    >

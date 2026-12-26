@@ -3,7 +3,7 @@
 
 Usage:
     manifest.py <repo-root> [--format=json|text] [--brief]
-    manifest.py <repo-root> --records [--rev=<commit>] <path>...
+    manifest.py <repo-root> --records [--rev=<commit>] [--base=<commit>] <path>...
 
 Emits ONE structured manifest describing every Markdown doc in <repo-root>. This
 is the entire hand-off from the deterministic layer to the review workflow: the
@@ -35,9 +35,10 @@ content is accurate, belongs where it sits, or is well-written. That is the
 workflow's per-file reading agents. Scripts do facts; agents do judgment.
 
 --records checks only the decision records among the paths, each relative to <repo-root>,
-in the working tree or in <commit>, and prints one `<path>: <flag>` line per breach, then
-the count of records it checked. A path that is no record, or is gone from that tree, is
-left out.
+in the working tree or in the --rev commit, and prints one `<path>: <flag>` line per breach,
+then the count of records it checked. With --base, a breach the record already had where the
+change left that commit starts with `already in the base: `. A path that is no record, or is
+gone from that tree, gets a `left out: <path>` line.
 
 Exits 0 on success, 2 on bad invocation. Never non-zero for doc problems — this
 is an inventory, not a gate.
@@ -243,16 +244,38 @@ def record_facts(vr, content, rel_path):
     return {"number": number, "body_lines": len(body), "replaces": replaces, "flags": flags}
 
 
-def check_records(repo_root, paths, rev=None):
+def old_flags(now, before):
+    """The flags of now that the record had before: the same breach, on whatever line it
+    stands today. A record over the limit that grew has a new breach."""
+    left = [re.sub(r"[0-9]+", "", f) for f in before["flags"]]
+    old = []
+    for flag in now["flags"]:
+        kind = re.sub(r"[0-9]+", "", flag)
+        grew = flag.startswith(f"{now['body_lines']} lines ") and now["body_lines"] > before["body_lines"]
+        if kind in left and not grew:
+            left.remove(kind)
+            old.append(flag)
+    return old
+
+
+def check_records(repo_root, paths, rev=None, base=None):
     """The --records output for the decision records among paths."""
     vr = _load_validate_routes()
     lines, checked = [], 0
+    if base:
+        base = _git(repo_root, "merge-base", base, rev or "HEAD") or base
     for rel in paths:
         content = read_record(repo_root, rel, rev) if DECISION_FILE_RE.match(rel) else None
         if content is None:
+            lines.append(f"left out: {rel}")
             continue
         checked += 1
-        lines.extend(f"{rel}: {flag}" for flag in record_facts(vr, content, rel)["flags"])
+        facts = record_facts(vr, content, rel)
+        before = read_record(repo_root, rel, base) if base else None
+        old = old_flags(facts, record_facts(vr, before, rel)) if before is not None else []
+        for flag in facts["flags"]:
+            known = flag in old
+            lines.append(f"{'already in the base: ' if known else ''}{rel}: {flag}")
     return "\n".join([*lines, f"records checked: {checked}"])
 
 
@@ -685,7 +708,7 @@ def main():
     fmt = "json"
     brief = False
     records = False
-    rev = None
+    rev = base = None
     positional = []
     for a in args:
         if a.startswith("--format="):
@@ -696,6 +719,8 @@ def main():
             records = True
         elif a.startswith("--rev="):
             rev = a.split("=", 1)[1]
+        elif a.startswith("--base="):
+            base = a.split("=", 1)[1]
         elif a in ("-h", "--help"):
             print(__doc__)
             return
@@ -704,11 +729,11 @@ def main():
             sys.exit(2)
         else:
             positional.append(a)
-    if not positional or (records and len(positional) == 1) or (rev is not None and not records):
+    if not positional or (records and len(positional) == 1) or ((rev, base) != (None, None) and not records):
         name = os.path.basename(sys.argv[0])
         print(
             f"Usage: {name} <repo-root> [--format=json|text] [--brief]\n"
-            f"       {name} <repo-root> --records [--rev=<commit>] <path>...",
+            f"       {name} <repo-root> --records [--rev=<commit>] [--base=<commit>] <path>...",
             file=sys.stderr,
         )
         sys.exit(2)
@@ -717,10 +742,11 @@ def main():
         print(f"Error: {repo_root!r} is not a directory", file=sys.stderr)
         sys.exit(2)
     if records:
-        if rev is not None and not _git(repo_root, "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}"):
-            print(f"Error: {rev!r} is not a commit of {repo_root}", file=sys.stderr)
-            sys.exit(2)
-        print(check_records(repo_root, positional[1:], rev))
+        for commit in (rev, base):
+            if commit is not None and not _git(repo_root, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}"):
+                print(f"Error: {commit!r} is not a commit of {repo_root}", file=sys.stderr)
+                sys.exit(2)
+        print(check_records(repo_root, positional[1:], rev, base))
         return
     data = build(repo_root)
     if fmt == "text":
