@@ -103,7 +103,7 @@ stays over it does so by a decision in `docs/DOCUMENTING.md` that names the file
 
 ### `docs/OVERVIEW.md`
 
-- **Audience**: AI agents — read before searching, so they find things in the repo quickly instead of grepping blind.
+- **Audience**: AI agents — read before searching, so they find things in the repo quickly instead of searching blind.
 - **Purpose**: a *findability map* — lets an agent locate things in and outside the repo without duplicating what the repo already contains.
 - **Stays small.** A map, not a survey: it points at where things live and how to search for them. Anything it describes in full is a second copy of the source, stale from the next rename.
 - **Inside**: high-level structure and architecture — the modules or packages and what each owns, one clause per entry, at directory or module depth; important external links; search expressions (`grep`/`rg`) for finding things.

@@ -1,3 +1,9 @@
+// Check by hand (docs/RUNNING.md has the launch), with `--output-format stream-json --verbose`:
+//   - With `--permission-mode default`, so a guard that fails opens no window, ask for
+//     `xdg-open https://example.com`: its `tool_result` starts with OPENS_WINDOW.
+//   - From a throwaway directory, with `--plugin-dir <repo root>/plugins/web-dev` and
+//     `--permission-mode bypassPermissions`, ask for `playwright-cli list` and see it run.
+
 import type { EngineInterface, Register, ToolCheckResult } from 'claude-code'
 
 const OPENS_WINDOW =
